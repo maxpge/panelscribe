@@ -1,0 +1,7 @@
+id: growth-model2
+kind: extended
+parent: survival
+file: growth-model2.png
+status: idea
+panels:
+  - { id: volume }

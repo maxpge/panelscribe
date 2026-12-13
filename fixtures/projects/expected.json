@@ -1,0 +1,253 @@
+{
+  "minimal": {
+    "description": "A valid project with no errors and no warnings.",
+    "errors": 0,
+    "warnings": 0
+  },
+  "invalid-yaml-syntax": {
+    "description": "panelscribe.yaml has a YAML syntax error (a list with no closing bracket).",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "yaml.syntax",
+      "path": "panelscribe.yaml"
+    }
+  },
+  "invalid-project-file-missing": {
+    "description": "The folder has no panelscribe.yaml file.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "project.file_missing",
+      "path": "panelscribe.yaml"
+    }
+  },
+  "invalid-field-missing": {
+    "description": "panelscribe.yaml has no title field.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "schema.required",
+      "path": "panelscribe.yaml",
+      "params": {
+        "field": "title"
+      }
+    }
+  },
+  "invalid-format-version": {
+    "description": "panelscribe.yaml has format_version 2.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "schema.format_version",
+      "path": "panelscribe.yaml"
+    }
+  },
+  "invalid-figure-id-mismatch": {
+    "description": "The ID in figures/growth-model2/figure.yaml is not the folder name.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "id.folder_mismatch",
+      "path": "figures/growth-model2/figure.yaml"
+    }
+  },
+  "invalid-result-id-mismatch": {
+    "description": "The ID in results/growth.md is not the file name.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "id.file_mismatch",
+      "path": "results/growth.md"
+    }
+  },
+  "invalid-story-unknown-result": {
+    "description": "The story contains a result that has no file.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "story.unknown_result",
+      "path": "panelscribe.yaml",
+      "params": {
+        "id": "model"
+      }
+    }
+  },
+  "invalid-story-duplicate": {
+    "description": "The story contains x-up two times.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "story.duplicate",
+      "path": "panelscribe.yaml",
+      "params": {
+        "id": "x-up"
+      }
+    }
+  },
+  "invalid-result-unknown-figure": {
+    "description": "A result refers to a figure that does not exist.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "result.unknown_figure",
+      "path": "results/growth.md",
+      "params": {
+        "figure": "survival"
+      }
+    }
+  },
+  "invalid-result-figure-not-main": {
+    "description": "A result contains an Extended Data figure.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "result.figure_not_main",
+      "path": "results/growth.md",
+      "params": {
+        "figure": "growth-model2"
+      }
+    }
+  },
+  "invalid-figure-no-result": {
+    "description": "The main figure x-up is in no result.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "figure.no_result",
+      "path": "figures/x-up/figure.yaml"
+    }
+  },
+  "invalid-figure-multiple-results": {
+    "description": "The main figure x-up is in two results.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "figure.multiple_results",
+      "path": "figures/x-up/figure.yaml"
+    }
+  },
+  "invalid-parent-unknown": {
+    "description": "The parent of growth-model2 does not exist.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "parent.unknown",
+      "path": "figures/growth-model2/figure.yaml",
+      "params": {
+        "parent": "survival"
+      }
+    }
+  },
+  "invalid-parent-not-main": {
+    "description": "The parent of growth-model3 is an Extended Data figure.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "parent.not_main",
+      "path": "figures/growth-model3/figure.yaml",
+      "params": {
+        "parent": "growth-model2"
+      }
+    }
+  },
+  "invalid-parent-on-main": {
+    "description": "The main figure growth has a parent.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "parent.on_main",
+      "path": "figures/growth/figure.yaml"
+    }
+  },
+  "invalid-panel-id": {
+    "description": "A panel ID contains an uppercase letter.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "id.invalid",
+      "path": "figures/growth/figure.yaml",
+      "params": {
+        "id": "Volume",
+        "reason": "uppercase"
+      }
+    }
+  },
+  "invalid-panel-reserved-name": {
+    "description": "A panel ID is a Windows reserved name.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "id.invalid",
+      "path": "figures/growth/figure.yaml",
+      "params": {
+        "id": "aux",
+        "reason": "reserved_name"
+      }
+    }
+  },
+  "invalid-panel-duplicate": {
+    "description": "Two panels of the figure growth have the same ID.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "panel.duplicate_id",
+      "path": "figures/growth/figure.yaml",
+      "params": {
+        "id": "volume"
+      }
+    }
+  },
+  "invalid-duplicate-id": {
+    "description": "A table and a figure have the same ID.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "id.duplicate",
+      "path": "tables/growth/table.yaml",
+      "params": {
+        "id": "growth"
+      }
+    }
+  },
+  "invalid-front-matter-missing": {
+    "description": "results/growth.md has no front matter.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "front_matter.missing",
+      "path": "results/growth.md"
+    }
+  },
+  "invalid-schema-enum": {
+    "description": "The status of the figure growth is not a permitted value.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "schema.enum",
+      "path": "figures/growth/figure.yaml",
+      "params": {
+        "field": "status",
+        "value": "done"
+      }
+    }
+  },
+  "invalid-lock-json": {
+    "description": "The reference lock file has a JSON syntax error (a comma after the last item).",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "json.syntax",
+      "path": "references/references.lock.json"
+    }
+  },
+  "invalid-figure-yaml-missing": {
+    "description": "The folder figures/survival has no figure.yaml file.",
+    "errors": 1,
+    "warnings": 0,
+    "issue": {
+      "code": "item.yaml_missing",
+      "path": "figures/survival"
+    }
+  }
+}

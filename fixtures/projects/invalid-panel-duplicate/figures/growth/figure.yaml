@@ -1,0 +1,14 @@
+id: growth
+kind: main
+parent: null
+file: growth.png
+source:
+  script: ../../../analysis/fig2.R
+source_data: []
+status: draft
+todo:
+  - { text: Add n per group, done: false }
+panels:
+  - { id: volume, box: [0.02, 0.03, 0.31, 0.46] }
+  - { id: weight }
+  - { id: volume }

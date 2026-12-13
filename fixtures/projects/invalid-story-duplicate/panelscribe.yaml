@@ -1,0 +1,16 @@
+format_version: 1
+project_id: 3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b
+title: X drives tumour growth in mice
+authors:
+  - name: Ada Example
+    affiliations:
+      - Institute of Example Biology, Example City
+    orcid: 0000-0002-1825-0097
+    email: ada@example.org
+    corresponding: true
+  - name: Ben Sample
+    affiliations:
+      - Institute of Example Biology, Example City
+profile: nature
+sections: [abstract, introduction, results, discussion, methods, statements]
+story: [x-up, growth, x-up]

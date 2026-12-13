@@ -639,9 +639,13 @@ MVP = M0 to M9.
 | D5 | Figure files | Link to the file that your script writes (live). Use "Collect files" before you send the project. Other option: always copy the file into the project. |
 | D6 | Signing and sidecars | Alpha with no signature for you and your lab. The installer contains pandoc and Typst. Buy the Apple and Windows certificates before a wider release. |
 
-**Also tell me:**
-1. Your operating system.
-2. Your Zotero version.
-3. Do you use Better BibTeX?
+**Status of the decisions (2026-12-13).** You approved the defaults for D1 to D6. The repository is `maxpge/panelscribe`.
 
-Then approve or change this plan. I start M0 after your approval.
+**Your setup**
+| Item | Value | Effect on the plan |
+|---|---|---|
+| Primary operating system | macOS 26 Tahoe | macOS is the first test platform. CI builds for Apple silicon and Intel. The e2e tests also run in WebKit, because the macOS WebView is WebKit. |
+| Zotero | 10.0.8 | M6 tests Zotero 10 first: native `citationKey` field and `If-Modified-Since-Version`. Zotero 7 to 9 support stays, with recorded responses. |
+| Better BibTeX | Not known | The application operates without it. If it is present, the application also uses the CAYW picker. |
+
+**Unsigned alpha builds on macOS.** Gatekeeper stops an application with no Apple signature. To open the alpha build: open the application one time, then go to System Settings → Privacy & Security and click "Open Anyway". Decision D6 adds the Apple signature before a wider release.

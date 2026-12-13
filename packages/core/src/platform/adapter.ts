@@ -45,3 +45,10 @@ export interface PlatformAdapter {
    */
   readProjectFile(projectRoot: string, relativePath: string): Promise<string>;
 }
+
+/** Return true if the value has the shape of an AdapterError. */
+export function isAdapterError(value: unknown): value is AdapterError {
+  if (value === null || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.code === 'string' && typeof record.messageKey === 'string';
+}
