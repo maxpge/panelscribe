@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+.vite/
+# Sidecar binaries. scripts/fetch-sidecars.mjs downloads them.
+apps/desktop/src-tauri/binaries/*
+!apps/desktop/src-tauri/binaries/.gitkeep
+.sidecar-cache/
+apps/desktop/src-tauri/gen/schemas/
+.DS_Store

@@ -1,0 +1,7 @@
+{
+  "app.name": "Panelscribe",
+  "error.path_outside_project": "The path {path} is outside the project folder. Use a path inside the project folder.",
+  "error.path_not_found": "The file {path} does not exist. Check the path.",
+  "error.path_not_utf8": "The file {path} is not UTF-8 text. Save the file as UTF-8.",
+  "error.io_failed": "The application cannot read or write {path}. Check the file permissions."
+}
