@@ -1,0 +1,25 @@
+{
+  "$comment": "Pinned sidecar programs. scripts/fetch-sidecars.mjs reads this file. Change versions only together with the golden export tests.",
+  "pandoc": {
+    "version": "3.14",
+    "licence": "GPL-2.0-or-later",
+    "assets": {
+      "x86_64-unknown-linux-gnu": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "aarch64-unknown-linux-gnu": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "x86_64-apple-darwin": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "aarch64-apple-darwin": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "x86_64-pc-windows-msvc": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" }
+    }
+  },
+  "typst": {
+    "version": "0.15.1",
+    "licence": "Apache-2.0",
+    "assets": {
+      "x86_64-unknown-linux-gnu": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "aarch64-unknown-linux-gnu": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "x86_64-apple-darwin": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "aarch64-apple-darwin": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" },
+      "x86_64-pc-windows-msvc": { "url": "TBD", "sha256": "TBD", "archivePath": "TBD" }
+    }
+  }
+}
