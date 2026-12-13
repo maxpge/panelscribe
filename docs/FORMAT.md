@@ -292,6 +292,8 @@ With this profile, 2 Extended Data figures and 2 Supplementary figures become Fi
 |---|---|---|
 | `project.file_missing` | error | The folder contains `panelscribe.yaml`. |
 | `yaml.syntax`, `yaml.duplicate_key`, `json.syntax` | error | Each file has correct syntax. A key occurs one time only. |
+| `yaml.warning` | warning | The YAML parser finds no possible problem, for example an unknown tag. |
+| `file.read_failed`, `path.*`, `io.failed` | error | The reader can read each file. The `path.*` and `io.failed` codes come from the platform adapter (see `docs/IPC.md`). |
 | `schema.*` | error | Each file agrees with its JSON Schema. |
 | `schema.unknown_field` | warning | Each field is a known field. The application keeps unknown fields. |
 | `schema.format_version` | error | The format version is 1. |

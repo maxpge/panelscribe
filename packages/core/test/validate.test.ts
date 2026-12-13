@@ -159,6 +159,18 @@ describe('validateProjectFolder with projects in memory', () => {
     expect(report.index.profiles).toHaveLength(1);
   });
 
+  it('reports a figure folder with no figure.yaml one time only', async () => {
+    const result =
+      base['results/growth.md']?.replace('figures: [growth]', 'figures: [growth, survival]') ?? '';
+    const report = await run({
+      'figures/survival/legend.md': '# Survival.\n',
+      'results/growth.md': result,
+    });
+    expect(report.issues.map((item) => [item.code, item.path])).toEqual([
+      ['item.yaml_missing', 'figures/survival'],
+    ]);
+  });
+
   it('ignores hidden files and files in the figures folder', async () => {
     const report = await run({
       'figures/.DS_Store': 'x',
