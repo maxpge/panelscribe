@@ -541,22 +541,8 @@ impl Session {
                 remove_temporary_files(&root, now, min_age);
                 remove_move_leftovers(&panelscribe, now, min_age);
                 remove_move_leftovers(dir, now, Duration::ZERO);
-                if let Some(old) = settings.old_store.clone() {
-                    let old_path = PathBuf::from(&old);
-                    let known_stores = [panelscribe.join("history"), dir.join("history")];
-                    if known_stores.contains(&old_path) {
-                        let removed = match fs::symlink_metadata(&old_path) {
-                            Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(&old_path),
-                            Ok(_) => fs::remove_file(&old_path),
-                            Err(_) => Ok(()),
-                        };
-                        if removed.is_ok() {
-                            settings.old_store = None;
-                        }
-                    } else {
-                        settings.old_store = None;
-                    }
-                }
+                // Section 5.6, step 7, of an interrupted change. Step 13 saves the settings.
+                finish_old_store_removal(&mut settings, &root, dir, location, in_cloud);
                 // Step 9.
                 info.case_sensitive = !volume_ignores_case(&root);
                 // Step 10.
@@ -1381,10 +1367,13 @@ impl Session {
         let now = self.clock.now();
         let target = store_path(&self.root, &project_dir, location);
 
+        let in_cloud = self.cloud.is_some();
         // Step 2.
         if history.location == location && history.store.is_some() {
             if let Some(settings) = history.settings.as_mut() {
                 settings.history_location = Some(location);
+                // The open did not remove the old store of an interrupted change. Try again.
+                finish_old_store_removal(settings, &self.root, &project_dir, location, in_cloud);
                 self.app_data.save_settings(settings).map_err(io_error)?;
             }
             let mut info = lock(&self.info);
@@ -1415,7 +1404,6 @@ impl Session {
         }
         // Step 6.
         step("settings").map_err(io_error)?;
-        let in_cloud = self.cloud.is_some();
         let old_is_shared_project_store = history.location == HistoryLocation::Project && in_cloud;
         if let Some(settings) = history.settings.as_mut() {
             settings.history_location = Some(location);
@@ -1427,16 +1415,10 @@ impl Session {
         }
         // Step 7.
         step("remove").map_err(io_error)?;
-        if let (Some(source), Some(settings)) = (&source, history.settings.as_mut())
-            && settings.old_store.is_some()
+        if let Some(settings) = history.settings.as_mut()
+            && finish_old_store_removal(settings, &self.root, &project_dir, location, in_cloud)
         {
-            match fs::remove_dir_all(source.path()) {
-                Ok(()) => {
-                    settings.old_store = None;
-                    let _ = self.app_data.save_settings(settings);
-                }
-                Err(error) => log::warn!("history: cannot remove the old store: {error}"),
-            }
+            let _ = self.app_data.save_settings(settings);
         }
         // Step 8.
         step("open").map_err(io_error)?;
@@ -1962,6 +1944,88 @@ pub fn store_path(root: &Path, project_dir: &Path, location: HistoryLocation) ->
     match location {
         HistoryLocation::Project => root.join(".panelscribe").join("history"),
         HistoryLocation::AppData => project_dir.join("history"),
+    }
+}
+
+/// The location that is not `location`.
+fn other_location(location: HistoryLocation) -> HistoryLocation {
+    match location {
+        HistoryLocation::Project => HistoryLocation::AppData,
+        HistoryLocation::AppData => HistoryLocation::Project,
+    }
+}
+
+/// The store that `oldStore` of `settings.json` names (Section 5.6, step 6), or `None`.
+///
+/// Only the store of the location that is not `active` can be the old store. Thus the backend never
+/// removes the active store, also if `settings.json` is damaged. In a cloud folder, the store in
+/// `.panelscribe/history/` can belong to a different person. It is never an old store.
+///
+/// `oldStore` has the text of [`display_path`]. On Windows, that text has no `\\?\` prefix, but the
+/// path below the canonical root has it, and `Path` comparison sees two different prefixes. Thus the
+/// function compares the two display texts. It gives the path that the backend made, not the text
+/// from the file.
+fn recorded_old_store(
+    recorded: &str,
+    root: &Path,
+    project_dir: &Path,
+    active: HistoryLocation,
+    in_cloud: bool,
+) -> Option<PathBuf> {
+    let location = other_location(active);
+    if in_cloud && location == HistoryLocation::Project {
+        return None;
+    }
+    let candidate = store_path(root, project_dir, location);
+    (display_path(&candidate) == display_path(Path::new(recorded))).then_some(candidate)
+}
+
+/// Remove an old store. The removal never follows a link: it removes the link itself. On Windows, a
+/// different program (for example an antivirus program or a sync program) can hold a file for a
+/// short time. Then the removal tries again after a delay.
+fn remove_old_store(path: &Path) -> io::Result<()> {
+    crate::atomic::with_retry(|| match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path),
+        // Windows removes a junction or a link to a folder only with `remove_dir`.
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            fs::remove_file(path).or_else(|_| fs::remove_dir(path))
+        }
+        Ok(_) => fs::remove_file(path),
+        Err(error) if crate::paths::is_missing(&error) => Ok(()),
+        Err(error) => Err(error),
+    })
+}
+
+/// Section 5.6, step 7: remove the store that `oldStore` names, then clear `oldStore`.
+///
+/// If the removal fails, `oldStore` stays. Then the next open and the next change of the location try
+/// again. All snapshots of the old store are in the active store before step 6 writes `oldStore`.
+/// If `oldStore` names no old store, the function clears it and removes nothing. Returns true if the
+/// settings changed.
+fn finish_old_store_removal(
+    settings: &mut ProjectSettings,
+    root: &Path,
+    project_dir: &Path,
+    active: HistoryLocation,
+    in_cloud: bool,
+) -> bool {
+    let Some(recorded) = settings.old_store.clone() else {
+        return false;
+    };
+    let Some(path) = recorded_old_store(&recorded, root, project_dir, active, in_cloud) else {
+        log::warn!("history: oldStore names no old store, the backend removes nothing: {recorded}");
+        settings.old_store = None;
+        return true;
+    };
+    match remove_old_store(&path) {
+        Ok(()) => {
+            settings.old_store = None;
+            true
+        }
+        Err(error) => {
+            log::warn!("history: cannot remove the old store {recorded}, the next open tries again: {error}");
+            false
+        }
     }
 }
 

@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use gix::ObjectId;
 
@@ -292,8 +292,19 @@ impl HistoryStore {
         .map_err(damaged)
     }
 
-    /// Take a snapshot (Section 5.1). The caller holds the history gate.
+    /// Take a snapshot (Section 5.1) with the quiet period [`collect::QUIET_PERIOD`]. The caller holds
+    /// the history gate.
     pub fn write_snapshot(&self, input: SnapshotInput<'_>) -> Result<SnapshotResult, HistoryError> {
+        self.write_snapshot_with(input, collect::QUIET_PERIOD)
+    }
+
+    /// Take a snapshot (Section 5.1) with a different quiet period. Tests use a shorter or a longer
+    /// period. The caller holds the history gate.
+    pub fn write_snapshot_with(
+        &self,
+        input: SnapshotInput<'_>,
+        quiet_period: Duration,
+    ) -> Result<SnapshotResult, HistoryError> {
         let repo = self.repo()?;
         let start = SystemTime::now();
         let mut writer = ObjectWriter::new(&repo, &self.path);
@@ -301,7 +312,8 @@ impl HistoryStore {
         let mut skipped = walk.skipped.clone();
         let mut large_files = Vec::new();
         let mut hash_only_files = Vec::new();
-        let mut files: Vec<(String, TreeFile)> = Vec::new();
+        // The project files that the snapshot stores: the path, the execute bit and the read check.
+        let mut read_files: Vec<(String, bool, usize)> = Vec::new();
 
         for item in walk.files() {
             let path = input.root.join(&item.relative);
@@ -336,22 +348,7 @@ impl HistoryStore {
                 continue;
             }
             match writer.store_file(&path, Some(&item.metadata), input.cache, start, false) {
-                Ok(stored) => {
-                    if stored.size > input.warn_above {
-                        large_files.push(LargeFile {
-                            path: item.relative.clone(),
-                            size: stored.size,
-                            stored: true,
-                        });
-                    }
-                    files.push((
-                        item.relative.clone(),
-                        TreeFile {
-                            blob: stored.blob,
-                            executable,
-                        },
-                    ));
-                }
+                Ok(check) => read_files.push((item.relative.clone(), executable, check)),
                 Err(StoreFileError::Read) => skipped.push(SkippedFile {
                     path: item.relative.clone(),
                     reason: SkipReason::ReadFailed,
@@ -359,26 +356,64 @@ impl HistoryStore {
                 Err(StoreFileError::Store(error)) => return Err(error),
             }
         }
-        skipped.sort_by(|a, b| a.path.cmp(&b.path));
 
         // Linked files (Section 5.4).
         let mut policy = input.links.clone();
         policy.max_size = input.hash_only_above;
-        let mut linked_records = Vec::new();
-        let mut linked_not_stored = Vec::new();
-        let mut linked_entries: Vec<(String, ObjectId)> = Vec::new();
+        let mut linked_reads = Vec::new();
         for declaration in find_link_declarations(input.root) {
             let result = match linked::check_link(&declaration, &policy) {
                 LinkCheck::Ignore => continue,
                 LinkCheck::NotStored(reason) => Err(reason),
                 LinkCheck::Store(target, metadata) => {
                     match writer.store_file(&target, Some(&metadata), input.cache, start, true) {
-                        Ok(stored) => Ok(stored),
+                        Ok(check) => Ok(check),
                         Err(StoreFileError::Read) => Err(crate::types::LinkedReason::ReadFailed),
                         Err(StoreFileError::Store(error)) => return Err(error),
                     }
                 }
             };
+            linked_reads.push((declaration, result));
+        }
+
+        // The check after the quiet period (step 7).
+        let checked = writer.check_after_quiet_period(quiet_period, input.cache, start)?;
+        let mut files: Vec<(String, TreeFile)> = Vec::new();
+        for (relative, executable, check) in read_files {
+            let Some(stored) = &checked[check] else {
+                skipped.push(SkippedFile {
+                    path: relative,
+                    reason: SkipReason::ReadFailed,
+                });
+                continue;
+            };
+            if stored.size > input.warn_above {
+                large_files.push(LargeFile {
+                    path: relative.clone(),
+                    size: stored.size,
+                    stored: true,
+                });
+            }
+            files.push((
+                relative,
+                TreeFile {
+                    blob: stored.blob,
+                    executable,
+                },
+            ));
+        }
+        skipped.sort_by(|a, b| a.path.cmp(&b.path));
+        large_files.sort_by(|a, b| a.path.cmp(&b.path));
+
+        let mut linked_records = Vec::new();
+        let mut linked_not_stored = Vec::new();
+        let mut linked_entries: Vec<(String, ObjectId)> = Vec::new();
+        for (declaration, result) in linked_reads {
+            let result = result.and_then(|check| {
+                checked[check]
+                    .clone()
+                    .ok_or(crate::types::LinkedReason::ReadFailed)
+            });
             match result {
                 Ok(stored) => {
                     let entry = format!("{LINKED_PREFIX}{}", linked_entries.len());
@@ -1161,6 +1196,7 @@ fn hash_only(path: &Path, walked: &fs::Metadata) -> Option<(ContentHash, u64)> {
 }
 
 /// The result of a stored file.
+#[derive(Clone)]
 struct StoredFile {
     blob: ObjectId,
     size: u64,
@@ -1168,10 +1204,38 @@ struct StoredFile {
 }
 
 enum StoreFileError {
-    /// The read failed or the file changed two times.
+    /// The read failed.
     Read,
     /// The store failed.
     Store(HistoryError),
+}
+
+/// The state of the read of one file of a snapshot (Section 5.1, steps 5 and 7).
+enum ReadState {
+    /// The blob is final. It comes from the blob cache, or the check after the quiet period found the
+    /// same content again.
+    Done(StoredFile),
+    /// The read stored a blob. The check after the quiet period must find the same content again.
+    Waiting {
+        stored: StoredFile,
+        /// The metadata of the open file after the read.
+        after: fs::Metadata,
+        /// The end of the read on the monotonic clock.
+        done: Instant,
+    },
+    /// The read or the check found a change. The file gets one more read, if it had only one.
+    Again,
+    /// The file changed in two reads, or a read failed.
+    Failed,
+}
+
+/// The read of one file of a snapshot.
+struct SnapshotRead {
+    path: PathBuf,
+    walked: Option<fs::Metadata>,
+    want_sha256: bool,
+    reads: u8,
+    state: ReadState,
 }
 
 /// The writer of the objects of one snapshot. It keeps the path of each new object for the flush.
@@ -1180,6 +1244,10 @@ struct ObjectWriter<'r> {
     objects: PathBuf,
     new_files: Vec<PathBuf>,
     folders: BTreeSet<PathBuf>,
+    /// The reads of the files of the snapshot, for the check after the quiet period.
+    reads: Vec<SnapshotRead>,
+    /// A file larger than this limit goes through `write_stream`. Tests use a small limit.
+    memory_limit: u64,
 }
 
 impl<'r> ObjectWriter<'r> {
@@ -1189,6 +1257,8 @@ impl<'r> ObjectWriter<'r> {
             objects: dir.join("objects"),
             new_files: Vec::new(),
             folders: BTreeSet::new(),
+            reads: Vec::new(),
+            memory_limit: MAX_MEMORY_BLOB,
         }
     }
 
@@ -1226,7 +1296,8 @@ impl<'r> ObjectWriter<'r> {
         Ok(id)
     }
 
-    /// Store one file with the read rules of Section 5.1, step 5.
+    /// Store one file with the read rules of Section 5.1, step 5. The result is the index of the read
+    /// in the result of [`Self::check_after_quiet_period`].
     fn store_file(
         &mut self,
         path: &Path,
@@ -1234,92 +1305,180 @@ impl<'r> ObjectWriter<'r> {
         cache: Option<&BlobCache>,
         start: SystemTime,
         want_sha256: bool,
-    ) -> Result<StoredFile, StoreFileError> {
+    ) -> Result<usize, StoreFileError> {
         let trusted_time = walked
             .is_some_and(|metadata| !collect::is_recent(metadata, start, collect::RECENT_WINDOW));
-        if let (Some(cache), Some(metadata), false) = (cache, walked, want_sha256)
+        let state = if let (Some(cache), Some(metadata), false) = (cache, walked, want_sha256)
             && trusted_time
             && let Some(id) = cache.get(path, &StatKey::of(metadata))
             && self.repo.has_object(id)
         {
-            return Ok(StoredFile {
+            ReadState::Done(StoredFile {
                 blob: id,
                 size: metadata.len(),
                 sha256: None,
-            });
-        }
-        let size = walked.map(fs::Metadata::len).unwrap_or(0);
-        let stored = if size <= MAX_MEMORY_BLOB {
-            match collect::read_stable(path, walked, MAX_MEMORY_BLOB) {
-                Ok(Some((bytes, after))) => {
-                    let blob = self.write_blob(&bytes).map_err(StoreFileError::Store)?;
-                    Some((
-                        blob,
-                        bytes.len() as u64,
-                        want_sha256.then(|| ContentHash::of_bytes(&bytes)),
-                        after,
-                    ))
-                }
-                Ok(None) => None,
-                Err(ReadProblem::Changed) | Err(ReadProblem::Failed(_)) => {
-                    return Err(StoreFileError::Read);
-                }
-            }
+            })
         } else {
-            None
+            self.read_once(path, walked, want_sha256)?
         };
-        let (blob, size, sha256, after) = match stored {
-            Some(stored) => stored,
-            None => self.store_stream(path, walked)?,
-        };
-        if let Some(cache) = cache
-            && !collect::is_recent(&after, start, collect::RECENT_WINDOW)
-        {
-            cache.put(path.to_path_buf(), StatKey::of(&after), blob);
-        }
-        Ok(StoredFile { blob, size, sha256 })
+        self.reads.push(SnapshotRead {
+            path: path.to_path_buf(),
+            walked: walked.cloned(),
+            want_sha256,
+            reads: 1,
+            state,
+        });
+        Ok(self.reads.len() - 1)
     }
 
-    /// Store a file larger than 64 MiB with `write_stream`. Two attempts.
-    fn store_stream(
+    /// Read a file one time and store its blob. A file of 64 MiB or less goes through memory. A larger
+    /// file goes through `write_stream`.
+    fn read_once(
         &mut self,
         path: &Path,
         walked: Option<&fs::Metadata>,
-    ) -> Result<(ObjectId, u64, Option<ContentHash>, fs::Metadata), StoreFileError> {
-        for _ in 0..2 {
-            let Ok(Some((mut file, before))) = collect::open_checked(path, walked) else {
-                return Err(StoreFileError::Read);
-            };
-            let size = before.len();
-            let mut hasher = StreamHasher::default();
-            let written = {
-                let mut reader = ExactReader::new(&mut file, size, &mut hasher);
-                gix::objs::Write::write_stream(
-                    &self.repo.objects,
-                    gix::objs::Kind::Blob,
-                    size,
-                    &mut reader,
-                )
-            };
-            let Ok(id) = written else {
-                continue;
-            };
-            // The stream write does not know the ID before the write. Keep the path for the flush.
-            if self.object_path(id).exists() {
-                self.keep(id);
+        want_sha256: bool,
+    ) -> Result<ReadState, StoreFileError> {
+        let size = walked.map(fs::Metadata::len).unwrap_or(0);
+        if size <= self.memory_limit {
+            match collect::read_checked(path, walked, self.memory_limit) {
+                Ok(Some(read)) => {
+                    let blob = self.write_blob(&read.bytes).map_err(StoreFileError::Store)?;
+                    return Ok(ReadState::Waiting {
+                        stored: StoredFile {
+                            blob,
+                            size: read.bytes.len() as u64,
+                            sha256: want_sha256.then(|| ContentHash::of_bytes(&read.bytes)),
+                        },
+                        after: read.metadata,
+                        done: read.done,
+                    });
+                }
+                // The file grew above the limit after the walk.
+                Ok(None) => {}
+                Err(ReadProblem::Changed) => return Ok(ReadState::Again),
+                Err(ReadProblem::Failed(_)) => return Err(StoreFileError::Read),
             }
-            if !collect::unchanged(&file, &before) {
-                continue;
-            }
-            if collect::is_recent(&before, SystemTime::now(), collect::RECENT_WINDOW)
-                && crate::hash::git_blob_id_of_file(path).ok() != Some(id)
-            {
-                continue;
-            }
-            let (sha256, _) = hasher.finish();
-            return Ok((id, size, Some(sha256), before));
         }
-        Err(StoreFileError::Read)
+        self.stream_once(path, walked)
+    }
+
+    /// Store a file larger than 64 MiB with `write_stream`, one time.
+    fn stream_once(
+        &mut self,
+        path: &Path,
+        walked: Option<&fs::Metadata>,
+    ) -> Result<ReadState, StoreFileError> {
+        let (mut file, before) = match collect::open_checked(path, walked) {
+            Ok(Some(open)) => open,
+            Ok(None) => return Ok(ReadState::Again),
+            Err(_) => return Err(StoreFileError::Read),
+        };
+        let size = before.len();
+        let mut hasher = StreamHasher::default();
+        let written = {
+            let mut reader = ExactReader::new(&mut file, size, &mut hasher);
+            gix::objs::Write::write_stream(
+                &self.repo.objects,
+                gix::objs::Kind::Blob,
+                size,
+                &mut reader,
+            )
+        };
+        let Ok(id) = written else {
+            return Ok(ReadState::Again);
+        };
+        // The stream write does not know the ID before the write. Keep the path for the flush.
+        if self.object_path(id).exists() {
+            self.keep(id);
+        }
+        if !collect::unchanged(&file, &before) {
+            return Ok(ReadState::Again);
+        }
+        let done = Instant::now();
+        let (sha256, _) = hasher.finish();
+        Ok(ReadState::Waiting {
+            stored: StoredFile {
+                blob: id,
+                size,
+                sha256: Some(sha256),
+            },
+            after: before,
+            done,
+        })
+    }
+
+    /// The check after the quiet period (Section 5.1, step 7).
+    ///
+    /// 1. Wait one time, until `quiet_period` has passed after the last read.
+    /// 2. Calculate the blob ID of each read file again. If it is the ID of the stored blob, the blob
+    ///    is final. Put it in the cache if the cache rules permit it.
+    /// 3. Read each changed file one more time and do steps 1 and 2 again. A file that changes again
+    ///    is not stored.
+    ///
+    /// Thus the extra time of a snapshot is at most two quiet periods and the second reads, also for
+    /// many files. The result has one item for each call of [`Self::store_file`]. `None` means
+    /// `read_failed`.
+    fn check_after_quiet_period(
+        &mut self,
+        quiet_period: Duration,
+        cache: Option<&BlobCache>,
+        start: SystemTime,
+    ) -> Result<Vec<Option<StoredFile>>, HistoryError> {
+        for _round in 0..2 {
+            let last = self
+                .reads
+                .iter()
+                .filter_map(|read| match &read.state {
+                    ReadState::Waiting { done, .. } => Some(*done),
+                    _ => None,
+                })
+                .max();
+            if let Some(last) = last {
+                collect::wait_until(last + quiet_period);
+            }
+            for read in &mut self.reads {
+                let ReadState::Waiting { stored, after, .. } = &read.state else {
+                    continue;
+                };
+                if collect::current_blob_id(&read.path, after) != Some(stored.blob) {
+                    read.state = ReadState::Again;
+                    continue;
+                }
+                if let Some(cache) = cache
+                    && !collect::is_recent(after, start, collect::RECENT_WINDOW)
+                {
+                    cache.put(read.path.clone(), StatKey::of(after), stored.blob);
+                }
+                read.state = ReadState::Done(stored.clone());
+            }
+            for index in 0..self.reads.len() {
+                if !matches!(self.reads[index].state, ReadState::Again) {
+                    continue;
+                }
+                if self.reads[index].reads >= 2 {
+                    self.reads[index].state = ReadState::Failed;
+                    continue;
+                }
+                let path = self.reads[index].path.clone();
+                let walked = self.reads[index].walked.clone();
+                let want_sha256 = self.reads[index].want_sha256;
+                let state = match self.read_once(&path, walked.as_ref(), want_sha256) {
+                    Ok(state) => state,
+                    Err(StoreFileError::Read) => ReadState::Failed,
+                    Err(StoreFileError::Store(error)) => return Err(error),
+                };
+                self.reads[index].reads = 2;
+                self.reads[index].state = state;
+            }
+        }
+        Ok(std::mem::take(&mut self.reads)
+            .into_iter()
+            .map(|read| match read.state {
+                ReadState::Done(stored) => Some(stored),
+                _ => None,
+            })
+            .collect())
     }
 
     /// Flush the new objects, their fan-out folders and the `objects` folder (Section 5.2).
@@ -1728,6 +1887,120 @@ mod tests {
             content.manifest.hash_only_files[0].sha256,
             ContentHash::of_bytes(&[7u8; 300])
         );
+    }
+
+    /// Store one file with an object writer and do the check after the quiet period. `memory_limit`
+    /// selects the read through memory or the read through `write_stream`.
+    fn store_one(
+        store: &HistoryStore,
+        path: &Path,
+        memory_limit: u64,
+        quiet_period: Duration,
+    ) -> Option<Vec<u8>> {
+        let repo = store.repo().unwrap();
+        let mut writer = ObjectWriter::new(&repo, store.path());
+        writer.memory_limit = memory_limit;
+        let walked = fs::symlink_metadata(path).unwrap();
+        let check = match writer.store_file(path, Some(&walked), None, SystemTime::now(), true) {
+            Ok(check) => check,
+            Err(StoreFileError::Read) => return None,
+            Err(StoreFileError::Store(error)) => panic!("{error}"),
+        };
+        let checked = writer
+            .check_after_quiet_period(quiet_period, None, SystemTime::now())
+            .unwrap();
+        writer.flush().unwrap();
+        let stored = checked[check].clone()?;
+        let bytes = store.read_blob(stored.blob).unwrap();
+        assert_eq!(stored.size, bytes.len() as u64);
+        assert_eq!(stored.sha256, Some(ContentHash::of_bytes(&bytes)));
+        Some(bytes)
+    }
+
+    /// A writer stops in the middle of a version for a time shorter than the quiet period. Both read
+    /// paths give a complete version or `read_failed`, never a mix.
+    #[test]
+    fn a_stop_in_a_write_gives_no_mix_in_both_read_paths() {
+        use std::io::Write as _;
+        const SIZE: usize = 256 * 1024;
+        for memory_limit in [MAX_MEMORY_BLOB, 1024] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("moving.bin");
+            fs::write(&path, vec![1u8; SIZE]).unwrap();
+            let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+            let (stopped, wait) = std::sync::mpsc::channel();
+            let writer = {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    let mut file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+                    file.write_all(&[2u8; SIZE / 2]).unwrap();
+                    stopped.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(50));
+                    file.write_all(&[2u8; SIZE / 2]).unwrap();
+                })
+            };
+            wait.recv().unwrap();
+            let result = store_one(&store, &path, memory_limit, Duration::from_millis(400));
+            writer.join().unwrap();
+            if let Some(bytes) = result {
+                assert_eq!(bytes.len(), SIZE);
+                assert!(
+                    bytes.iter().all(|byte| *byte == bytes[0]),
+                    "limit {memory_limit}: a mix of versions"
+                );
+            }
+        }
+    }
+
+    /// A file that changes in each quiet period gets two reads, then `read_failed`. The check waits at
+    /// most two quiet periods.
+    #[test]
+    fn a_file_that_changes_in_each_quiet_period_is_not_stored() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        const QUIET: Duration = Duration::from_millis(200);
+        for memory_limit in [MAX_MEMORY_BLOB, 1024] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("moving.bin");
+            fs::write(&path, [0u8; 4096]).unwrap();
+            let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+            let stop = std::sync::Arc::new(AtomicBool::new(false));
+            let writer = {
+                let path = path.clone();
+                let stop = stop.clone();
+                std::thread::spawn(move || {
+                    let mut version = 0u8;
+                    while !stop.load(Ordering::SeqCst) {
+                        version = version.wrapping_add(1);
+                        fs::write(&path, [version; 4096]).unwrap();
+                        std::thread::sleep(Duration::from_millis(2));
+                    }
+                })
+            };
+            let started = std::time::Instant::now();
+            let result = store_one(&store, &path, memory_limit, QUIET);
+            let took = started.elapsed();
+            stop.store(true, Ordering::SeqCst);
+            writer.join().unwrap();
+            assert!(result.is_none(), "limit {memory_limit}: the file was stored");
+            assert!(took >= QUIET, "{took:?}");
+            assert!(took < 2 * QUIET + Duration::from_secs(5), "{took:?}");
+        }
+    }
+
+    /// A file with no change is stored after one quiet period, in both read paths.
+    #[test]
+    fn a_quiet_file_is_stored_in_both_read_paths() {
+        for memory_limit in [MAX_MEMORY_BLOB, 1024] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("still.bin");
+            let bytes: Vec<u8> = (0..70_000u32).map(|n| (n % 253) as u8).collect();
+            fs::write(&path, &bytes).unwrap();
+            let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+            let started = std::time::Instant::now();
+            let stored = store_one(&store, &path, memory_limit, Duration::from_millis(100));
+            assert!(started.elapsed() >= Duration::from_millis(100));
+            assert_eq!(stored, Some(bytes));
+        }
     }
 
     #[test]

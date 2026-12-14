@@ -117,7 +117,15 @@ fn paths_outside_the_project_are_refused() {
     let manager = common::manager(&project.app);
     let session = common::open(&manager, &project.root);
     let root = session.root().to_path_buf();
-    for path in ["../x.md", "notes/../../x.md", "/etc/hostname"] {
+    // On Windows, `C:x.md` and `D:x.md` are drive-relative paths. A join with such a path replaces the
+    // project root, so each command must refuse them, also `delete_to_trash`.
+    for path in [
+        "../x.md",
+        "notes/../../x.md",
+        "/etc/hostname",
+        "C:x.md",
+        "D:x.md",
+    ] {
         for (command, error) in all_commands(&session, &root, path) {
             assert!(
                 matches!(

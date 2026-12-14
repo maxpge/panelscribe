@@ -54,10 +54,7 @@ pub fn check_windows_name(name: &str) -> Option<NameProblem> {
     if DEVICE_NAMES.contains(&device_part.as_str()) {
         return Some(NameProblem::WindowsReserved);
     }
-    if let Some(character) = name
-        .chars()
-        .find(|&c| INVALID_CHARACTERS.contains(&c) || u32::from(c) < 0x20)
-    {
+    if let Some(character) = invalid_character(name) {
         return Some(NameProblem::InvalidCharacter(character));
     }
     if name.ends_with(['.', ' ']) {
@@ -67,6 +64,15 @@ pub fn check_windows_name(name: &str) -> Option<NameProblem> {
         return Some(NameProblem::NameTooLong);
     }
     None
+}
+
+/// The first character of `name` that Windows does not accept in a name (rule 2), or `None`.
+///
+/// No file on Windows has such a name. On Windows, a colon also starts the name of an NTFS stream,
+/// and a letter and a colon at the start make a drive-relative path, for example `a:b.md`.
+pub fn invalid_character(name: &str) -> Option<char> {
+    name.chars()
+        .find(|&c| INVALID_CHARACTERS.contains(&c) || u32::from(c) < 0x20)
 }
 
 /// Check each part of a relative path, then the length of the full path.

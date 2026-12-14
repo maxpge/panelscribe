@@ -9,6 +9,27 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use crate::errors::AdapterError;
+use crate::names::{NameProblem, invalid_character, name_error};
+
+/// The name rules that the resolution applies to each part before it reads the disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartRules {
+    /// Linux and macOS. A name can contain each character except `/` and the null character.
+    Unix,
+    /// Windows. A part with a character that Windows does not accept in a name gives
+    /// `path.invalid_name`. No file on Windows has such a name. Without this rule, Windows reads
+    /// `a:b.md` as a drive-relative path and `a.md:x` as an NTFS stream of `a.md`.
+    Windows,
+}
+
+impl PartRules {
+    /// The rules of the platform of this build.
+    pub const CURRENT: PartRules = if cfg!(windows) {
+        PartRules::Windows
+    } else {
+        PartRules::Unix
+    };
+}
 
 /// Resolve a relative path in a project. Return an absolute path inside the project root.
 ///
@@ -20,6 +41,11 @@ use crate::errors::AdapterError;
 /// - symbolic links that point outside the root,
 /// - symbolic links whose target does not exist (the function cannot examine the target).
 ///
+/// On Windows, a part with a character from `<>:"|?*` or a control character gives `path.invalid_name`
+/// (see [`PartRules::Windows`]). Linux and macOS accept these characters in a name. There, the session
+/// applies the Windows name rules to a new name after the resolution. Thus a new name such as
+/// `notes/a:b.md` gives `path.invalid_name` on all platforms.
+///
 /// Both `/` and `\` are separators on all platforms. Thus a project gives the same result on all platforms.
 ///
 /// The returned path starts with the canonical root. Each part of the path that exists is canonical.
@@ -29,7 +55,7 @@ use crate::errors::AdapterError;
 ///
 /// Limit: another process can change a symbolic link after the check. The check does not prevent this.
 pub fn resolve_in_project(root: &Path, relative: &str) -> Result<PathBuf, AdapterError> {
-    let parts = relative_parts(relative)?;
+    let parts = split_relative(relative, PartRules::CURRENT)?;
     let canonical_root = canonical_root(root)?;
 
     let mut candidate = canonical_root.clone();
@@ -51,7 +77,11 @@ pub fn resolve_in_project(root: &Path, relative: &str) -> Result<PathBuf, Adapte
 }
 
 /// Split the relative path into normal parts. Remove `.` parts. Apply `..` parts.
-fn relative_parts(relative: &str) -> Result<Vec<&str>, AdapterError> {
+///
+/// The function examines the parts in their sequence. The first problem gives the error:
+/// `path.outside_project` for an absolute path, a drive prefix or a `..` part above the root, and the
+/// error of [`check_part`] for a part. Each returned part is safe to join to a folder path.
+pub fn split_relative(relative: &str, rules: PartRules) -> Result<Vec<&str>, AdapterError> {
     let outside = || AdapterError::outside_project(relative);
 
     // An absolute path, a UNC path or a device path starts with a separator.
@@ -74,19 +104,38 @@ fn relative_parts(relative: &str) -> Result<Vec<&str>, AdapterError> {
                 }
             }
             _ => {
-                // The platform must read the part as one normal name.
-                // On Windows, for example, "C:" in the middle of a path is a drive prefix.
-                let mut components = Path::new(part).components();
-                let one_normal_part = matches!(components.next(), Some(Component::Normal(_)))
-                    && components.next().is_none();
-                if !one_normal_part {
-                    return Err(outside());
-                }
+                check_part(relative, part, rules)?;
                 parts.push(part);
             }
         }
     }
     Ok(parts)
+}
+
+/// Check one normal part of `relative` (not empty, not `.` and not `..`).
+///
+/// 1. With [`PartRules::Windows`], a character that Windows does not accept in a name gives
+///    `path.invalid_name`. This rule comes first: such a part is a bad name, not a path outside.
+/// 2. The platform must read the part as one normal name, else `path.outside_project`. On Windows,
+///    for example, `C:` in the middle of a path is a drive prefix, and a join with it replaces the
+///    full path. Rule 1 refuses such a part on Windows before this rule.
+pub fn check_part(relative: &str, part: &str, rules: PartRules) -> Result<(), AdapterError> {
+    if rules == PartRules::Windows
+        && let Some(character) = invalid_character(part)
+    {
+        return Err(name_error(
+            relative,
+            part,
+            &NameProblem::InvalidCharacter(character),
+        ));
+    }
+    let mut components = Path::new(part).components();
+    let one_normal_part =
+        matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none();
+    if !one_normal_part {
+        return Err(AdapterError::outside_project(relative));
+    }
+    Ok(())
 }
 
 /// Canonicalize the project root. The root must be a folder.
@@ -280,6 +329,83 @@ mod tests {
             "//?/C:/x",
         ] {
             assert_outside(dir.path(), relative);
+        }
+    }
+
+    /// The Windows rules on all platforms: a bad name gives the name error, not the outside error.
+    #[test]
+    fn windows_rules_give_the_name_error_before_the_outside_error() {
+        for (relative, name, character) in [
+            // Windows reads these parts as drive-relative paths.
+            ("notes/a:b.md", "a:b.md", ":"),
+            ("notes/C:/x.md", "C:", ":"),
+            ("notes\\C:x", "C:x", ":"),
+            // Windows reads this part as an NTFS stream of `a.md`.
+            ("notes/a.md:x", "a.md:x", ":"),
+            ("notes/a?.md", "a?.md", "?"),
+            ("a*/b.md", "a*", "*"),
+            ("notes/a\u{1}.md", "a\u{1}.md", "U+0001"),
+        ] {
+            let error = split_relative(relative, PartRules::Windows).unwrap_err();
+            assert_eq!(error.code, ErrorCode::PathInvalidName, "{relative}");
+            assert_eq!(error.message_key, "error.name_invalid_character");
+            assert_eq!(error.params["path"], relative.into());
+            assert_eq!(error.params["name"], name.into());
+            assert_eq!(error.params["character"], character.into());
+        }
+        // The check does not change the outside rules. The first problem in the path gives the error.
+        for relative in ["C:x", "c:/x", "../a:b.md", "/a:b.md", "notes/../../a:b.md"] {
+            assert_eq!(
+                split_relative(relative, PartRules::Windows)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::PathOutsideProject,
+                "{relative}"
+            );
+        }
+        assert_eq!(
+            split_relative("a:b.md/../../x", PartRules::Windows)
+                .unwrap_err()
+                .code,
+            ErrorCode::PathInvalidName
+        );
+        assert_eq!(
+            split_relative("./notes//a.md", PartRules::Windows).unwrap(),
+            vec!["notes", "a.md"]
+        );
+    }
+
+    /// Linux and macOS accept these characters in a name. A drive prefix at the start stays outside.
+    #[cfg(not(windows))]
+    #[test]
+    fn unix_rules_accept_the_windows_characters() {
+        assert_eq!(
+            split_relative("notes/a:b.md", PartRules::Unix).unwrap(),
+            vec!["notes", "a:b.md"]
+        );
+        assert_eq!(
+            split_relative("notes/C:x/a?.md", PartRules::Unix).unwrap(),
+            vec!["notes", "C:x", "a?.md"]
+        );
+        assert_eq!(
+            split_relative("C:x", PartRules::Unix).unwrap_err().code,
+            ErrorCode::PathOutsideProject
+        );
+        let dir = project();
+        let resolved = resolve_in_project(dir.path(), "results/a:b.md").unwrap();
+        assert_eq!(resolved, canonical(dir.path()).join("results").join("a:b.md"));
+    }
+
+    /// The resolution on Windows gives the name error for a part that is a drive-relative path or a
+    /// stream name. Before the name rule, `notes/a:b.md` gave `path.outside_project` on Windows.
+    #[cfg(windows)]
+    #[test]
+    fn windows_resolution_gives_the_name_error() {
+        let dir = project();
+        for relative in ["results/a:b.md", "results/growth.md:x", "results/C:"] {
+            let error = resolve_in_project(dir.path(), relative).unwrap_err();
+            assert_eq!(error.code, ErrorCode::PathInvalidName, "{relative}");
+            assert_eq!(error.message_key, "error.name_invalid_character");
         }
     }
 

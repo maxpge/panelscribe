@@ -626,3 +626,61 @@ fn a_restore_moves_a_link_at_a_file_path_to_the_trash() {
     assert_eq!(fs::read(&outside).unwrap(), b"outside\n");
     manager.close_all();
 }
+
+/// The input of a snapshot directly in the store, with the blob cache of a session.
+fn store_input<'a>(
+    root: &'a Path,
+    cache: &'a panelscribe_backend::history::collect::BlobCache,
+) -> panelscribe_backend::history::SnapshotInput<'a> {
+    panelscribe_backend::history::SnapshotInput {
+        root,
+        kind: SnapshotKind::Milestone,
+        name: Some("Paused"),
+        project_id: "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
+        now: panelscribe_backend::clock::Timestamp::from_system_time(std::time::SystemTime::now()),
+        hash_only_above: panelscribe_backend::history::HASH_ONLY_ABOVE,
+        warn_above: panelscribe_backend::history::WARN_ABOVE,
+        dedupe: false,
+        links: panelscribe_backend::history::linked::LinkPolicy {
+            root: root.to_path_buf(),
+            ..Default::default()
+        },
+        cache: Some(cache),
+    }
+}
+
+#[test]
+fn repro_paused_writer() {
+    use std::io::Write;
+    const SIZE: usize = 4 * 1024 * 1024;
+    let project = common::Project::new();
+    project.write("data/moving.bin", &vec![1u8; SIZE]);
+    let root = project.canonical();
+    let store = HistoryStore::open_or_create(&root.join(".panelscribe/history")).unwrap();
+    let cache = panelscribe_backend::history::collect::BlobCache::default();
+    let (paused, wait) = std::sync::mpsc::channel();
+    let path = root.join("data/moving.bin");
+    let writer = std::thread::spawn(move || {
+        let mut file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        file.write_all(&vec![2u8; SIZE / 2]).unwrap();
+        paused.send(()).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        file.write_all(&vec![2u8; SIZE / 2]).unwrap();
+    });
+    wait.recv().unwrap();
+    let started = std::time::Instant::now();
+    let result = store.write_snapshot(store_input(&root, &cache)).unwrap();
+    let took = started.elapsed();
+    writer.join().unwrap();
+    let content = store.load(&result.snapshot.snapshot_id).unwrap();
+    match content.files.get("data/moving.bin") {
+        None => println!("REPRO: read_failed after {took:?}: {:?}", result.skipped_files),
+        Some(file) => {
+            let bytes = store.read_blob(file.blob).unwrap();
+            let ones = bytes.iter().filter(|b| **b == 1).count();
+            let twos = bytes.iter().filter(|b| **b == 2).count();
+            println!("REPRO: stored after {took:?}: {ones} bytes of version 1, {twos} bytes of version 2");
+            assert!(ones == 0 || twos == 0, "a mix of versions");
+        }
+    }
+}

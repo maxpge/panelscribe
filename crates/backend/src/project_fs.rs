@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::errors::AdapterError;
 use crate::exclude::is_git_name;
 use crate::hash::ContentHash;
-use crate::paths::{is_missing, resolve_in_project};
+use crate::paths::{PartRules, is_missing, resolve_in_project, split_relative};
 use crate::types::TextFile;
 
 /// The maximum size of a text file that the backend reads or writes: 64 MiB.
@@ -128,13 +128,13 @@ pub fn check_not_reserved_allow_hidden(relative: &str) -> Result<(), AdapterErro
 }
 
 /// Normal form: `/` separators, no `.` parts, no empty parts. `""` is the root.
-/// A `..` part that goes above the root gives `path.outside_project`.
+///
+/// The function applies the rules of [`split_relative`] with the rules of this platform. An absolute
+/// path, a drive prefix and a `..` part that goes above the root give `path.outside_project`. On
+/// Windows, a part with a character that Windows does not accept in a name gives `path.invalid_name`.
+/// Thus a caller can join each part of the result to a folder path.
 pub fn normalize_relative(relative: &str) -> Result<String, AdapterError> {
-    let parts = normal_parts(relative);
-    if parts.contains(&"..") || relative.starts_with(['/', '\\']) {
-        return Err(AdapterError::outside_project(relative));
-    }
-    Ok(parts.join("/"))
+    Ok(split_relative(relative, PartRules::CURRENT)?.join("/"))
 }
 
 /// The canonical form of a project root.
@@ -508,6 +508,34 @@ mod tests {
             normalize_relative("/x").unwrap_err().code,
             ErrorCode::PathOutsideProject
         );
+        // On Windows, a join with a drive-relative path such as `C:x` replaces the full path. Thus the
+        // normal form refuses a drive prefix, as `resolve_in_project` does.
+        for path in ["C:x", "d:/x", "c:"] {
+            assert_eq!(
+                normalize_relative(path).unwrap_err().code,
+                ErrorCode::PathOutsideProject,
+                "{path}"
+            );
+        }
+        // A name with a colon later in the path is a Windows name problem. Only Windows refuses it here.
+        let colon = normalize_relative("notes/C:x");
+        if cfg!(windows) {
+            assert_eq!(colon.unwrap_err().code, ErrorCode::PathInvalidName);
+        } else {
+            assert_eq!(colon.unwrap(), "notes/C:x");
+        }
+    }
+
+    #[test]
+    fn item_path_of_a_drive_relative_name_is_refused() {
+        let dir = project();
+        for path in ["C:x", "D:secret.txt"] {
+            assert_eq!(
+                resolve_frontend_item(dir.path(), path).unwrap_err().code,
+                ErrorCode::PathOutsideProject,
+                "{path}"
+            );
+        }
     }
 
     #[test]
