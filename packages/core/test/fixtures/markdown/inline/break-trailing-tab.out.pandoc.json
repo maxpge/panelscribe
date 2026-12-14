@@ -1,0 +1,58 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        },
+        {
+          "k": "break",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "abc b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "ab",
+              "marks": []
+            },
+            {
+              "k": "break",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "c",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

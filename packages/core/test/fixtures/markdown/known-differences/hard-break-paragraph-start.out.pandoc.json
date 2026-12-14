@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The growth was faster in the treated group.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

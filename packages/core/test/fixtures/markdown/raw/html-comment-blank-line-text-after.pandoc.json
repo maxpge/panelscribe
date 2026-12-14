@@ -1,0 +1,33 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- a\n\nb -->"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "after more",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Next paragraph.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

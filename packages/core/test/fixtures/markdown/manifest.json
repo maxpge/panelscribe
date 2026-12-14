@@ -1406,6 +1406,22 @@
       "description": "A long row makes a table wide. The delimiter cells give the widths."
     },
     {
+      "name": "width-at-limit",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": [],
+      "raw": [],
+      "description": "A row of 72 characters does not make a table wide."
+    },
+    {
+      "name": "width-over-limit",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": [],
+      "raw": [],
+      "description": "A row of 73 characters makes a table wide."
+    },
+    {
       "name": "wide-scaled",
       "group": "tables",
       "rules": ["T10", "N12"],
@@ -1760,6 +1776,14 @@
       "tags": [],
       "raw": ["html-inline", "html-inline"],
       "description": "An inline HTML tag over two lines is one raw inline."
+    },
+    {
+      "name": "html-inline-tab",
+      "group": "raw",
+      "rules": ["P1"],
+      "tags": [],
+      "raw": ["html-inline", "html-inline"],
+      "description": "A tab in an inline HTML tag stays a tab."
     },
     {
       "name": "html-inline-tags",
@@ -2529,38 +2553,6 @@
       "description": "Emphasis in emphasis has the CommonMark nesting. The marks join."
     },
     {
-      "name": "item-ordered-marker-number",
-      "group": "known-differences",
-      "rules": ["B6", "B9", "P5"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
-      "raw": [],
-      "description": "An ordered marker that does not start at 1 in a list item is paragraph text."
-    },
-    {
-      "name": "item-ordered-marker-letter",
-      "group": "known-differences",
-      "rules": ["B6", "B8"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
-      "raw": [],
-      "description": "A letter marker in a list item is paragraph text."
-    },
-    {
-      "name": "item-ordered-marker-parentheses",
-      "group": "known-differences",
-      "rules": ["B6", "B8"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
-      "raw": [],
-      "description": "A marker in parentheses in a list item is paragraph text."
-    },
-    {
-      "name": "item-ordered-marker-hash",
-      "group": "known-differences",
-      "rules": ["B6", "B8"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
-      "raw": [],
-      "description": "A hash marker in a list item is paragraph text."
-    },
-    {
       "name": "empty-item-then-blank-line",
       "group": "known-differences",
       "rules": ["B6", "L4"],
@@ -2611,10 +2603,10 @@
     {
       "name": "heading-end-backslash",
       "group": "known-differences",
-      "rules": ["B2", "W5"],
+      "rules": ["B2", "N2", "P14"],
       "tags": ["known-difference", "pandoc-changes", "not-canonical"],
       "raw": [],
-      "description": "A backslash at the end of a heading is text. The writer escapes it."
+      "description": "Pandoc reads a backslash at the end of a heading as a hard break. Step N2 removes the hard break."
     },
     {
       "name": "footnote-heading",
@@ -2642,11 +2634,11 @@
     },
     {
       "name": "autolink-unknown-scheme",
-      "group": "known-differences",
-      "rules": ["I4"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
-      "raw": [],
-      "description": "An autolink with a scheme that Pandoc does not know is a link in CommonMark. Pandoc reads raw HTML."
+      "group": "raw",
+      "rules": ["I4", "P1"],
+      "tags": [],
+      "raw": ["html-inline"],
+      "description": "An autolink with a scheme that Pandoc does not know is a raw HTML inline."
     },
     {
       "name": "table-key-dollar",
@@ -2655,6 +2647,22 @@
       "tags": ["known-difference"],
       "raw": [],
       "description": "A dollar sign in a braced key starts inline math when Pandoc splits the cells. The math can continue into the next row."
+    },
+    {
+      "name": "hard-break-paragraph-start",
+      "group": "known-differences",
+      "rules": ["N2"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A hard break at the start of a paragraph goes. Pandoc reads a line break before the first word."
+    },
+    {
+      "name": "list-depth-limit",
+      "group": "known-differences",
+      "rules": ["M7", "W4"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A list marker at list depth 101 is text. Pandoc reads 101 nested lists."
     },
     {
       "name": "prototype-citation-keys",
@@ -2860,9 +2868,9 @@
       "name": "item-step-numbers",
       "group": "manuscript",
       "rules": ["B6", "B9"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "tags": ["not-canonical"],
       "raw": [],
-      "description": "A second step number in a list item is paragraph text."
+      "description": "A second step number in a list item starts a new paragraph."
     },
     {
       "name": "citation-locators",
@@ -3063,6 +3071,440 @@
       "tags": [],
       "raw": [],
       "description": "Display math on more than one line."
+    },
+    {
+      "name": "setext-heading-crossref",
+      "group": "manuscript",
+      "rules": ["B3", "C1"],
+      "tags": ["not-canonical"],
+      "raw": ["heading-attributes", "heading-attributes"],
+      "description": "A setext heading with an attribute block. The ID stays, so the crossref to the section still works."
+    },
+    {
+      "name": "heading-attributes-closing-hashes",
+      "group": "blocks",
+      "rules": ["B2"],
+      "tags": ["not-canonical"],
+      "raw": ["heading-attributes"],
+      "description": "Pandoc reads a closing # run only before the attribute block. After the attribute block, the run makes the attribute block text."
+    },
+    {
+      "name": "setext-underline-indented",
+      "group": "blocks",
+      "rules": ["B3", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads an underline with indentation as paragraph text. Thus the paragraph and the text of the underline stay."
+    },
+    {
+      "name": "html-comment-before-text",
+      "group": "manuscript",
+      "rules": ["B14", "P1", "P13"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block", "html-block"],
+      "description": "A draft comment at the start of a paragraph line. Pandoc reads the comment as a raw block and the text as a paragraph. The save keeps the lines of the paragraph together."
+    },
+    {
+      "name": "html-markup-text-after",
+      "group": "blocks",
+      "rules": ["B14", "P1"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block"],
+      "description": "Text after the end of a comment or of <?...?> on the first line of a block. Pandoc reads a raw block, then a new block. A rest that is not a paragraph stays raw with the comment."
+    },
+    {
+      "name": "html-markup-indented",
+      "group": "raw",
+      "rules": ["B14"],
+      "tags": [],
+      "raw": ["html-block", "html-block"],
+      "description": "A comment or <?...?> after white space at the start of a paragraph. Pandoc reads one paragraph with raw HTML. The full paragraph is a raw block with the white space."
+    },
+    {
+      "name": "html-comment-blank-line-text-after",
+      "group": "raw",
+      "rules": ["B14"],
+      "tags": [],
+      "raw": ["html-block"],
+      "description": "A comment with a blank line in it, then text after the end of the comment. The raw block keeps the next line, so that the save keeps the lines together."
+    },
+    {
+      "name": "item-ordered-marker-number",
+      "group": "lists",
+      "rules": ["B6", "B9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "In a list item, an ordered marker that does not start at 1 ends the paragraph. The line is a new paragraph."
+    },
+    {
+      "name": "item-ordered-marker-letter",
+      "group": "lists",
+      "rules": ["B6", "B8", "B9"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "In a list item, a letter marker after 'a' ends the paragraph. The line is a raw block."
+    },
+    {
+      "name": "item-ordered-marker-parentheses",
+      "group": "lists",
+      "rules": ["B6", "B8", "B9", "L6"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "In a list item, a marker in parentheses starts a raw block with no blank line before it."
+    },
+    {
+      "name": "item-ordered-marker-hash",
+      "group": "lists",
+      "rules": ["B6", "B8", "B9", "L6"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "In a list item, a hash marker starts a raw block with no blank line before it."
+    },
+    {
+      "name": "item-ordered-marker-zero",
+      "group": "lists",
+      "rules": ["B6", "B9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "In a list item, the marker 01 starts a list at 1."
+    },
+    {
+      "name": "item-marker-after-nested-item",
+      "group": "lists",
+      "rules": ["B6", "B9"],
+      "tags": ["not-canonical"],
+      "raw": ["list-marker"],
+      "description": "A marker line in the outer item ends the nested list. The line is a raw block in the outer item."
+    },
+    {
+      "name": "item-marker-in-quote",
+      "group": "lists",
+      "rules": ["B6", "B9"],
+      "tags": ["not-canonical"],
+      "raw": ["list-marker"],
+      "description": "In a block quote in a list item, a letter marker ends the paragraph."
+    },
+    {
+      "name": "item-marker-in-code-span",
+      "group": "lists",
+      "rules": ["B9", "B1"],
+      "tags": ["not-canonical"],
+      "raw": ["list-marker"],
+      "description": "In a list item, a marker line ends the paragraph also in an open code span."
+    },
+    {
+      "name": "item-marker-in-math",
+      "group": "lists",
+      "rules": ["B9", "B1"],
+      "tags": [],
+      "raw": [],
+      "description": "In a list item, a marker line in math does not end the paragraph."
+    },
+    {
+      "name": "marker-column-zero-after-item",
+      "group": "lists",
+      "rules": ["B6", "B9"],
+      "tags": ["not-canonical"],
+      "raw": ["list-marker", "list-marker"],
+      "description": "A marker at the start of a line after a list item ends the list. The line starts a new list."
+    },
+    {
+      "name": "protocol-letter-steps",
+      "group": "manuscript",
+      "rules": ["B6", "B8", "B9", "L6"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Letter sub-steps in a numbered step are a raw block with no blank line before it."
+    },
+    {
+      "name": "protocol-roman-aims",
+      "group": "manuscript",
+      "rules": ["B6", "B8", "L6"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Roman sub-items in a list item are a raw block with no blank line before it."
+    },
+    {
+      "name": "item-example-label",
+      "group": "manuscript",
+      "rules": ["B6", "B8", "B9"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "In a list item, an example label at the start of a line ends the paragraph."
+    },
+    {
+      "name": "numbered-point-then-letter",
+      "group": "manuscript",
+      "rules": ["B6", "B9"],
+      "tags": ["not-canonical"],
+      "raw": ["list-marker"],
+      "description": "A letter marker at the start of a line after a list item starts a new list."
+    },
+    {
+      "name": "textual-key-punctuation-end",
+      "group": "citations",
+      "rules": ["C1"],
+      "tags": [],
+      "raw": [],
+      "description": "A bare key can end with ':' or '/' before '/'. The key keeps the character."
+    },
+    {
+      "name": "paragraph-end-backslash",
+      "group": "known-differences",
+      "rules": ["N2", "P14"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads a backslash at the end of a paragraph as a hard break. Step N2 removes the hard break."
+    },
+    {
+      "name": "cell-backslash-end",
+      "group": "tables",
+      "rules": ["T6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A backslash at the end of a cell before the padding is text. It is not a non-breaking space."
+    },
+    {
+      "name": "reference-definition-spaces",
+      "group": "manuscript",
+      "rules": ["B22"],
+      "tags": [],
+      "raw": ["reference-link", "reference-definition"],
+      "description": "Pandoc reads a reference definition with spaces in the destination. The definition and the reference are raw."
+    },
+    {
+      "name": "reference-definition-attributes",
+      "group": "raw",
+      "rules": ["B22"],
+      "tags": [],
+      "raw": ["image", "reference-definition"],
+      "description": "Pandoc reads a reference definition with an attribute block. The definition is a raw block."
+    },
+    {
+      "name": "character-reference-before-citation",
+      "group": "inline",
+      "rules": ["C3", "X2", "I8"],
+      "tags": [],
+      "raw": [],
+      "description": "A letter before a citation and a digit after math are character references in the output."
+    },
+    {
+      "name": "fenced-div-open-text",
+      "group": "blocks",
+      "rules": ["B24"],
+      "tags": [],
+      "raw": [],
+      "description": "A colon that opens a fenced div at the start of a paragraph gets a backslash."
+    },
+    {
+      "name": "byte-order-mark-text",
+      "group": "inline",
+      "rules": ["I8"],
+      "tags": [],
+      "raw": [],
+      "description": "U+FEFF at the start of the text is a character reference. The parser removes a byte order mark."
+    },
+    {
+      "name": "grid-separator-alone",
+      "group": "tables",
+      "rules": ["B16"],
+      "tags": [],
+      "raw": ["pandoc-table"],
+      "description": "A grid separator line alone is a paragraph. A grid table needs a last separator line."
+    },
+    {
+      "name": "html-block-tab-in-prefix",
+      "group": "raw",
+      "rules": ["B14"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block"],
+      "description": "The value of an HTML block starts at the tag. A tab before the tag is not in the value."
+    },
+    {
+      "name": "percent-raw-block-first",
+      "group": "raw",
+      "rules": ["P12", "W18"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block"],
+      "description": "A raw block that starts with '%' at the start of the text comes after an empty line. Else Pandoc reads a title block."
+    },
+    {
+      "name": "break-before-comment",
+      "group": "inline",
+      "rules": ["N2", "B14"],
+      "tags": [],
+      "raw": ["html-inline"],
+      "description": "A hard break before a comment at the start of a paragraph stays. Else the comment is a raw block."
+    },
+    {
+      "name": "strong-label-colon",
+      "group": "manuscript",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bold label with a colon and no space after it is text in CommonMark. Pandoc reads strong emphasis."
+    },
+    {
+      "name": "strong-panel-letter",
+      "group": "manuscript",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bold panel letter in parentheses with no space after it is text in CommonMark. Pandoc reads strong emphasis."
+    },
+    {
+      "name": "strong-figure-title",
+      "group": "manuscript",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bold figure title with a full stop and no space after it is text in CommonMark. Pandoc reads strong emphasis."
+    },
+    {
+      "name": "strong-percent",
+      "group": "manuscript",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bold percentage with no space after it is text in CommonMark. Pandoc reads strong emphasis."
+    },
+    {
+      "name": "tex-text-after-end",
+      "group": "raw",
+      "rules": ["B20", "P13"],
+      "tags": [],
+      "raw": ["tex-block"],
+      "description": "Text after the end of a TeX environment and the next line are a paragraph in Pandoc. The raw block keeps these lines."
+    },
+    {
+      "name": "tex-text-after-end-in-quote",
+      "group": "raw",
+      "rules": ["B20", "P13", "W17"],
+      "tags": ["not-canonical"],
+      "raw": ["tex-block"],
+      "description": "In a block quote, the raw block of a TeX environment with text after its end keeps the next line."
+    },
+    {
+      "name": "tex-text-after-end-in-item",
+      "group": "raw",
+      "rules": ["B20", "P13", "W17"],
+      "tags": ["not-canonical"],
+      "raw": ["tex-block"],
+      "description": "In a list item, the raw block of a TeX environment with text after its end keeps the next line."
+    },
+    {
+      "name": "cell-width-emoji-joiner",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An emoji sequence with a zero width joiner has a width of 2, as in Pandoc. The table is not wide."
+    },
+    {
+      "name": "cell-width-emoji-forms",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An emoji with a skin tone modifier or variation selector 16 has a width of 2, as in Pandoc. The table is not wide."
+    },
+    {
+      "name": "cell-width-soft-hyphen",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A soft hyphen has no width, as in Pandoc. The table is not wide."
+    },
+    {
+      "name": "break-trailing-tab",
+      "group": "inline",
+      "rules": ["I5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Pandoc expands a tab to the next tab stop of 4 columns. White space with a width of 2 or more at the line end is a hard break."
+    },
+    {
+      "name": "task-marker-line-end",
+      "group": "lists",
+      "rules": ["P7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A task marker with no text after it on its line is text if the paragraph continues. The writer keeps the text with a character reference."
+    },
+    {
+      "name": "task-marker-escaped",
+      "group": "lists",
+      "rules": ["P7"],
+      "tags": [],
+      "raw": ["task-marker", "task-marker"],
+      "description": "Pandoc reads a task marker with escaped brackets as a task box."
+    },
+    {
+      "name": "lazy-line-after-empty-item",
+      "group": "known-differences",
+      "rules": ["B5", "B6"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads a lazy line after an empty item or an empty block quote as its content."
+    },
+    {
+      "name": "lazy-item-after-quote",
+      "group": "known-differences",
+      "rules": ["B5", "B6"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc continues the list in the block quote with a list marker that has no prefix."
+    },
+    {
+      "name": "footnote-empty-first-line",
+      "group": "known-differences",
+      "rules": ["F4"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads an indented line after an empty first line of a note as the note text."
+    },
+    {
+      "name": "item-tab-after-marker",
+      "group": "known-differences",
+      "rules": ["B6", "B14"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": ["html-block", "html-block"],
+      "description": "Pandoc and CommonMark calculate the content indentation after a tab differently."
+    },
+    {
+      "name": "quote-lazy-definition-line",
+      "group": "known-differences",
+      "rules": ["B5", "W17"],
+      "tags": ["known-difference"],
+      "raw": [],
+      "description": "Pandoc reads a definition line after a lazy line in a block quote as a definition list. The writer keeps the lazy line."
+    },
+    {
+      "name": "reference-link-undefined-then-link",
+      "group": "known-differences",
+      "rules": ["I3"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads a reference link with no definition as text, also with a link destination after it."
+    },
+    {
+      "name": "byte-order-mark-second",
+      "group": "files",
+      "source": "file",
+      "rules": ["I8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The parser removes one byte order mark. A second U+FEFF is text, as in Pandoc."
+    },
+    {
+      "name": "byte-order-mark-raw-block",
+      "group": "files",
+      "source": "file",
+      "rules": ["P12", "W18"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block"],
+      "description": "A raw block that starts with U+FEFF at the start of the text comes after an empty line."
     }
   ]
 }

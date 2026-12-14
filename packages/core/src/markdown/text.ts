@@ -100,15 +100,37 @@ function isWide(codePoint: number): boolean {
 }
 
 /**
- * The display width of a text, as Pandoc calculates it for tables (`realLength`): a wide East
- * Asian character counts 2 and a combining character counts 0.
+ * The display width of a text, as Pandoc calculates it for tables (`realLength`). A wide East
+ * Asian character counts 2. A combining character, U+00AD and U+200B count 0. An emoji sequence
+ * with a zero width joiner, a skin tone modifier or variation selector 16 counts 2.
  */
 export function displayWidth(text: string): number {
   let width = 0;
+  // The width of the last character that has a width.
+  let last = 0;
+  let joined = false;
   for (const char of text) {
     const codePoint = char.codePointAt(0) ?? 0;
-    if (/\p{M}/u.test(char) || codePoint === 0x200b || codePoint === 0x200d) continue;
-    width += isWide(codePoint) ? 2 : 1;
+    // Variation selector 16 gives the emoji form, with a width of 2.
+    if (codePoint === 0xfe0f) {
+      if (last === 1) width += 1;
+      last = 2;
+      continue;
+    }
+    if (/\p{M}/u.test(char) || codePoint === 0x200b || codePoint === 0xad) continue;
+    // An emoji skin tone modifier has no width of its own.
+    if (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) continue;
+    // The character after a zero width joiner joins the emoji before it.
+    if (codePoint === 0x200d) {
+      joined = true;
+      continue;
+    }
+    if (joined) {
+      joined = false;
+      continue;
+    }
+    last = isWide(codePoint) ? 2 : 1;
+    width += last;
   }
   return width;
 }

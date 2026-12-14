@@ -1,0 +1,85 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth -",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Volume -",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Weight ===",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Item ---",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Quote ===",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "heading",
+            "level": 2,
+            "content": [
+              {
+                "k": "text",
+                "text": "Heading in an item",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

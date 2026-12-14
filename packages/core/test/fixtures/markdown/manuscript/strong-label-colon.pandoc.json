@@ -1,0 +1,24 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Note:",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "the data are from 2024.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

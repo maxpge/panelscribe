@@ -4,6 +4,7 @@
 // document can have deep nesting (Section 12.5).
 
 import { findReservedPrefix } from '../ids.js';
+import { childPath, type PathLink } from './path.js';
 import { trimMath } from './syntax/math-grammar.js';
 import { collectRuns, joinRuns, releaseSpanSpaces, runsToInline, sameMarks } from './runs.js';
 import type {
@@ -51,8 +52,8 @@ interface Collected {
   tables: MdTable[];
 }
 
-/** A map from each node of the copy to the path of its node in the input tree. */
-export type OriginMap = WeakMap<object, number[]>;
+/** A map from each node of the copy to the path of its node in the input tree (null is the root). */
+export type OriginMap = WeakMap<object, PathLink | null>;
 
 function isSpaceOrTab(char: string | undefined): boolean {
   return char === ' ' || char === '\t';
@@ -77,7 +78,7 @@ interface Frame {
   owner: MdRoot | MdBlock | MdListItem;
   index: number;
   inNote: boolean;
-  path: number[];
+  path: PathLink | null;
   visited: boolean;
 }
 
@@ -88,9 +89,17 @@ interface Frame {
 function collect(tree: MdRoot, origins: OriginMap | undefined): Collected {
   const root: MdRoot = { type: 'root', children: [] };
   const result: Collected = { root, holders: [], blockLists: [], definitions: [], tables: [] };
-  origins?.set(root, []);
+  origins?.set(root, null);
   const stack: Frame[] = [
-    { source: tree.children, target: root.children, owner: root, index: 0, inNote: false, path: [], visited: false },
+    {
+      source: tree.children,
+      target: root.children,
+      owner: root,
+      index: 0,
+      inNote: false,
+      path: null,
+      visited: false,
+    },
   ];
   while (stack.length > 0) {
     const frame = stack[stack.length - 1];
@@ -104,7 +113,7 @@ function collect(tree: MdRoot, origins: OriginMap | undefined): Collected {
       stack.pop();
       continue;
     }
-    const path = [...frame.path, frame.index];
+    const path = childPath(frame.path, frame.index);
     frame.index += 1;
     const frames: Frame[] = [];
     const copy = copyBlock(block, frame.inNote, path, result, frames);
@@ -122,11 +131,15 @@ function collect(tree: MdRoot, origins: OriginMap | undefined): Collected {
 function copyBlock(
   block: MdBlock,
   inNote: boolean,
-  path: number[],
+  path: PathLink,
   result: Collected,
   frames: Frame[],
 ): MdBlock {
-  const addInline = (node: { children: MdInline[] }, kind: InlineKind, source: MdInline[]): void => {
+  const addInline = (
+    node: { children: MdInline[] },
+    kind: InlineKind,
+    source: MdInline[],
+  ): void => {
     result.holders.push({ node, kind, inNote, runs: collectRuns(source) });
   };
   const addBlocks = (
@@ -134,7 +147,7 @@ function copyBlock(
     source: readonly MdBlock[],
     target: MdBlock[],
     note: boolean,
-    at: number[],
+    at: PathLink,
   ): void => {
     frames.push({ source, target, owner, index: 0, inNote: note, path: at, visited: false });
   };
@@ -173,7 +186,7 @@ function copyBlock(
       block.children.forEach((item, index) => {
         const itemCopy: MdListItem = { type: 'listItem', children: [] };
         copy.children.push(itemCopy);
-        addBlocks(itemCopy, item.children, itemCopy.children, inNote, [...path, index]);
+        addBlocks(itemCopy, item.children, itemCopy.children, inNote, childPath(path, index));
       });
       return copy;
     }
@@ -197,7 +210,11 @@ function copyBlock(
       return copy;
     }
     case 'footnoteDefinition': {
-      const copy: MdFootnoteDefinition = { type: 'footnoteDefinition', label: block.label, children: [] };
+      const copy: MdFootnoteDefinition = {
+        type: 'footnoteDefinition',
+        label: block.label,
+        children: [],
+      };
       result.definitions.push(copy);
       addBlocks(copy, block.children, copy.children, true, path);
       return copy;
@@ -242,8 +259,9 @@ function copyAtom(node: MdInlineAtom): MdInlineAtom | null {
     case 'rawInline':
       return { type: 'rawInline', value: node.value, reason: node.reason };
     default: {
-      const { position: _position, ...rest } = node as MdInlineAtom & { position?: unknown };
-      return rest as MdInlineAtom;
+      const copy: MdInlineAtom & { position?: unknown } = { ...(node as MdInlineAtom) };
+      delete copy.position;
+      return copy;
     }
   }
 }
@@ -252,26 +270,38 @@ function isPlainText(run: MdRun | undefined): run is Extract<MdRun, { kind: 'tex
   return run?.kind === 'text' && !run.marks.some((mark) => mark.type === 'code');
 }
 
+/** True for a raw inline HTML comment or processing instruction (`<!--` or `<?`). */
+function isMarkupAtom(run: MdRun): boolean {
+  if (run.kind !== 'atom' || run.node.type !== 'rawInline') return false;
+  return run.node.reason === 'html-inline' && /^<(?:!--|\?)/.test(run.node.value);
+}
+
 function isBreak(run: MdRun | undefined): boolean {
   return run?.kind === 'atom' && run.node.type === 'break';
 }
 
 /**
- * Remove spaces and tabs at the start (`fromStart`) or the end of the runs. A hard break at the
- * end goes. A hard break at the start stays.
+ * Step N2: remove spaces, tabs and hard breaks at the start (`fromStart`) or the end of the runs.
+ * Pandoc reads a hard break at the start of a paragraph, but the normal form removes it (Section
+ * 8.2 lists this difference).
  */
 function trimRuns(runs: MdRun[], fromStart: boolean): void {
+  let removedBreak: MdRun | undefined;
   for (;;) {
     const index = fromStart ? 0 : runs.length - 1;
     const run = runs[index];
     if (run === undefined) return;
     if (isBreak(run)) {
-      // Pandoc keeps a hard break at the start of a paragraph.
-      if (fromStart) return;
+      removedBreak = run;
       runs.splice(index, 1);
       continue;
     }
-    if (!isPlainText(run)) return;
+    if (!isPlainText(run)) {
+      // A comment or "<?" at the start of a paragraph line is a raw block (rule B14). The hard
+      // break before it stays: without it, the paragraph cannot be written.
+      if (fromStart && removedBreak !== undefined && isMarkupAtom(run)) runs.unshift(removedBreak);
+      return;
+    }
     let text = run.text;
     if (fromStart) {
       let cut = 0;
@@ -293,7 +323,7 @@ function trimRuns(runs: MdRun[], fromStart: boolean): void {
 
 /**
  * Step N2: remove spaces and tabs before and after each hard break. Before the break, only text
- * with the same marks as the break loses its spaces: Pandoc keeps a space before a mark that starts
+ * with the same marks as the break loses its spaces. Pandoc keeps a space before a mark that starts
  * with a break.
  */
 function trimAroundBreaks(runs: MdRun[]): void {
@@ -349,7 +379,9 @@ function normalizeRuns(holder: InlineHolder, references: string[]): MdRun[] {
   trimAroundBreaks(result);
   if (holder.kind !== 'paragraph') {
     // N2 and N12: a hard break in a heading or a table cell becomes a space.
-    result = joinRuns(result.map((run) => (isBreak(run) ? { kind: 'text', text: ' ', marks: run.marks } : run)));
+    result = joinRuns(
+      result.map((run) => (isBreak(run) ? { kind: 'text', text: ' ', marks: run.marks } : run)),
+    );
   }
   trimRuns(result, true);
   trimRuns(result, false);
@@ -389,9 +421,14 @@ function numberFootnotes(
   return { labels, ordered };
 }
 
-/** Rule L6: the pairs of children with no blank line in a tight list item. */
+/**
+ * Rule L6: the pairs of children with no blank line in a tight list item. A raw block with a
+ * Pandoc list marker is like a list: the marker ends the paragraph before it (rule B9).
+ */
 function isTightPair(first: MdBlock, second: MdBlock): boolean {
-  const list = second.type === 'list' && (!second.ordered || (second.start ?? 1) === 1);
+  const list =
+    (second.type === 'list' && (!second.ordered || (second.start ?? 1) === 1)) ||
+    (second.type === 'rawBlock' && second.reason === 'list-marker');
   switch (first.type) {
     case 'paragraph':
       return list || second.type === 'code';

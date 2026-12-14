@@ -1,0 +1,24 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "95%",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "of mice had tumours.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

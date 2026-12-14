@@ -1,0 +1,24 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "(A)",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "Tumour volume over 21 days.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

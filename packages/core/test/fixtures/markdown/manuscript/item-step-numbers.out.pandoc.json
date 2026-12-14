@@ -10,7 +10,17 @@
             "content": [
               {
                 "k": "text",
-                "text": "Mice were weighed. 2. Tumours were measured.",
+                "text": "Mice were weighed.",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "2. Tumours were measured.",
                 "marks": []
               }
             ]

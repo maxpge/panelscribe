@@ -1,0 +1,41 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- TODO: add ref -->"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Tumour growth was faster in the treated group.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- TODO -->"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The volume was smaller in the treated group.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

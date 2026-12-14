@@ -1,0 +1,33 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{x}\nb\n\\end{x}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "c d",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "e",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

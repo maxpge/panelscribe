@@ -44,19 +44,40 @@ export function scanBareKey(text: string, index: number): number {
   }
 }
 
-/** Scan a braced key "{...}" at text[index] (rule C2). Returns the index after "}", or -1. */
-export function scanBracedKey(text: string, index: number): number {
+/** True for white space of the JavaScript class "\s". */
+function isKeySpace(char: string): boolean {
+  const code = char.charCodeAt(0);
+  if (code < 128) return code === 32 || (code >= 9 && code <= 13);
+  return /\s/u.test(char);
+}
+
+/**
+ * Scan a braced key "{...}" at text[index] (rule C2). Returns the index after "}", or -1. The
+ * optional memo has the result for each "{" that a scan passed, thus the scans are linear (rule M6).
+ */
+export function scanBracedKey(text: string, index: number, memo?: Map<number, number>): number {
   if (text[index] !== '{') return -1;
-  let depth = 0;
+  const known = memo?.get(index);
+  if (known !== undefined) return known;
+  const open: number[] = [];
   for (let at = index; at < text.length; at += 1) {
     const char = text[at] ?? '';
-    if (/\s/u.test(char)) return -1;
-    if (char === '{') depth += 1;
-    else if (char === '}') {
-      depth -= 1;
-      if (depth === 0) return at + 1;
+    if (isKeySpace(char)) break;
+    if (char === '{') {
+      const inner = open.length > 0 ? memo?.get(at) : undefined;
+      if (inner !== undefined) {
+        if (inner < 0) break;
+        at = inner - 1;
+        continue;
+      }
+      open.push(at);
+    } else if (char === '}') {
+      const start = open.pop();
+      if (start !== undefined) memo?.set(start, at + 1);
+      if (open.length === 0) return at + 1;
     }
   }
+  for (const start of open) memo?.set(start, -1);
   return -1;
 }
 
@@ -71,7 +92,11 @@ export interface KeyScan {
 }
 
 /** Scan "-@key", "@key" or "@{key}" at text[index]. This function does not check rule C3. */
-export function scanCiteKey(text: string, index: number): KeyScan | null {
+export function scanCiteKey(
+  text: string,
+  index: number,
+  memo?: Map<number, number>,
+): KeyScan | null {
   let at = index;
   let suppressAuthor = false;
   if (text[at] === '-') {
@@ -81,7 +106,7 @@ export function scanCiteKey(text: string, index: number): KeyScan | null {
   if (text[at] !== '@') return null;
   at += 1;
   if (text[at] === '{') {
-    const end = scanBracedKey(text, at);
+    const end = scanBracedKey(text, at, memo);
     if (end < 0) return null;
     return { start: index, end, key: text.slice(at + 1, end - 1), suppressAuthor };
   }
@@ -197,10 +222,10 @@ export function skipSpnl(text: string, index: number): number {
 }
 
 /**
- * Make the text of an affix (rule C7): each line end, with the spaces and tabs around it, becomes
+ * Make the text of an affix (rule C7). Each line end, with the spaces and tabs around it, becomes
  * one space. A hard break ("\" and a line end) also becomes one space. A line end in inline math
- * stays. The result has no white space at the start or the end. A backtick run with no closing run
- * and a "$" that does not start math get backslash escapes.
+ * stays. The result has no white space at the start or the end. A backslash escape goes before a
+ * backtick run with no closing run, and before a "$" that does not start math.
  */
 export function normalizeAffix(raw: string): string {
   let result = '';
@@ -372,15 +397,20 @@ function escapeLoneBackticks(text: string): string {
 }
 
 /** True if a key can start at text[at] in a bracket: rule C3, then a key. */
-function keyAt(text: string, at: number): KeyScan | null {
+function keyAt(text: string, at: number, memo: Map<number, number>): KeyScan | null {
   const char = text[at];
   if (char !== '@' && !(char === '-' && text[at + 1] === '@')) return null;
   if (!canStartCitationAt(text, at)) return null;
-  return scanCiteKey(text, at);
+  return scanCiteKey(text, at, memo);
 }
 
 /** Parse the items from `from` up to `end` (the index of the closing "]"). Null if not valid. */
-function parseCiteList(text: string, from: number, end: number): MdCitationItem[] | null {
+function parseCiteList(
+  text: string,
+  from: number,
+  end: number,
+  memo: Map<number, number>,
+): MdCitationItem[] | null {
   const items: MdCitationItem[] = [];
   let pos = from;
   for (;;) {
@@ -389,7 +419,7 @@ function parseCiteList(text: string, from: number, end: number): MdCitationItem[
     let key: KeyScan | null = null;
     while (at < end) {
       if (text[at] === ';') return null;
-      key = keyAt(text, at);
+      key = keyAt(text, at, memo);
       if (key) break;
       at += unitLength(text, at, end);
     }
@@ -397,7 +427,8 @@ function parseCiteList(text: string, from: number, end: number): MdCitationItem[
     const prefix = normalizeAffix(text.slice(prefixStart, key.start));
     let suffixEnd = key.end;
     const hasSpace = isWhite(text[key.end]);
-    while (suffixEnd < end && text[suffixEnd] !== ';') suffixEnd += unitLength(text, suffixEnd, end);
+    while (suffixEnd < end && text[suffixEnd] !== ';')
+      suffixEnd += unitLength(text, suffixEnd, end);
     if (suffixEnd > end) return null;
     let suffix = normalizeAffix(text.slice(key.end, suffixEnd));
     if (suffix !== '' && hasSpace) suffix = ` ${suffix}`;
@@ -417,19 +448,19 @@ function parseCiteList(text: string, from: number, end: number): MdCitationItem[
  * The end of a citation key at text[index] ("@" or "-@" and a bare or a braced key), or -1. Pandoc
  * does not read a key directly after a letter or a digit.
  */
-function keyEndAt(text: string, index: number): number {
+function keyEndAt(text: string, index: number, memo: Map<number, number>): number {
   if (isLetterOrDigit(charBefore(text, index))) return -1;
   const at = text[index] === '-' ? index + 1 : index;
   if (text[at] !== '@') return -1;
   const bare = scanBareKey(text, at + 1);
   if (bare > at + 1) return bare;
-  return scanBracedKey(text, at + 1);
+  return scanBracedKey(text, at + 1, memo);
 }
 
 /** True if a citation key starts in text[from..to). */
-function hasKeyBetween(text: string, from: number, to: number): boolean {
+function hasKeyBetween(text: string, from: number, to: number, memo: Map<number, number>): boolean {
   for (let at = from; at < to; at += 1) {
-    if (text[at] === '@' && keyEndAt(text, at) >= 0) return true;
+    if (text[at] === '@' && keyEndAt(text, at, memo) >= 0) return true;
   }
   return false;
 }
@@ -437,8 +468,8 @@ function hasKeyBetween(text: string, from: number, to: number): boolean {
 /**
  * Rule C13: true if an emphasis delimiter in the bracket content stops the citation group. Pandoc
  * reads the text after an opener as emphasis text, also when no closer follows. An opener is a run
- * of "*", or a run of "_" with no letter or digit before it, and the next character is not a space
- * or a tab. The group stops in these conditions:
+ * of "*" or "_", and the next character is not a space or a tab. A "_" run must not have a letter
+ * or a digit before it. The group stops in these conditions:
  *
  * - No later delimiter of the same character follows. The emphasis text continues over the "]".
  * - A citation key starts between the opener and the next delimiter. The key is in the emphasis.
@@ -446,11 +477,16 @@ function hasKeyBetween(text: string, from: number, to: number): boolean {
  *
  * The scan steps over citation keys, because a key can contain "_" and start with "*" or "_".
  */
-function hasOpenEmphasis(text: string, from: number, end: number): boolean {
+function hasOpenEmphasis(
+  text: string,
+  from: number,
+  end: number,
+  memo: Map<number, number> = new Map(),
+): boolean {
   let at = from;
   while (at < end) {
     const char = text[at];
-    const keyEnd = char === '@' || char === '-' ? keyEndAt(text, at) : -1;
+    const keyEnd = char === '@' || char === '-' ? keyEndAt(text, at, memo) : -1;
     if (keyEnd >= 0) {
       at = keyEnd;
       continue;
@@ -463,11 +499,12 @@ function hasOpenEmphasis(text: string, from: number, end: number): boolean {
     while (text[at + run] === char) run += 1;
     const next = text[at + run];
     // A line end after the run does not stop an opener: only a space or a tab does.
-    const opens = next !== ' ' && next !== '\t' && (char === '*' || !isLetterOrDigit(charBefore(text, at)));
+    const opens =
+      next !== ' ' && next !== '\t' && (char === '*' || !isLetterOrDigit(charBefore(text, at)));
     if (opens) {
       const later = text.indexOf(char, at + run);
       if (later < 0 || later >= end) return true;
-      if (hasKeyBetween(text, at + run, later)) return true;
+      if (hasKeyBetween(text, at + run, later, memo)) return true;
       // The later delimiter closes the emphasis.
       at = later;
       while (text[at] === char) at += 1;
@@ -486,9 +523,12 @@ function hasOpenEmphasis(text: string, from: number, end: number): boolean {
  */
 export function parseBracketedGroup(text: string): MdCitationItem[] | null {
   if (text[0] !== '[' || text[text.length - 1] !== ']') return null;
-  if (hasOpenEmphasis(text, 1, text.length - 1)) return null;
-  const items = parseCiteList(text, skipSpnl(text, 1), text.length - 1);
-  if (items?.some((item) => affixHasOpenEmphasis(item.prefix) || affixHasOpenEmphasis(item.suffix))) return null;
+  // The memo of the braced keys in `text` (rule M6).
+  const memo = new Map<number, number>();
+  if (hasOpenEmphasis(text, 1, text.length - 1, memo)) return null;
+  const items = parseCiteList(text, skipSpnl(text, 1), text.length - 1, memo);
+  if (items?.some((item) => affixHasOpenEmphasis(item.prefix) || affixHasOpenEmphasis(item.suffix)))
+    return null;
   return items;
 }
 
@@ -508,7 +548,8 @@ function affixHasOpenEmphasis(affix: string): boolean {
 export function parseBareLocator(text: string): { suffix: string; rest: MdCitationItem[] } | null {
   if (text[0] !== '[' || text[text.length - 1] !== ']' || text[1] === '^') return null;
   const end = text.length - 1;
-  if (hasOpenEmphasis(text, 1, end)) return null;
+  const memo = new Map<number, number>();
+  if (hasOpenEmphasis(text, 1, end, memo)) return null;
   const hasSpace = isWhite(text[1]);
   let at = 1;
   while (at < end && text[at] !== ';') at += unitLength(text, at, end);
@@ -517,8 +558,11 @@ export function parseBareLocator(text: string): { suffix: string; rest: MdCitati
   if (suffix !== '' && hasSpace) suffix = ` ${suffix}`;
   if (affixHasOpenEmphasis(suffix)) return null;
   if (at >= end) return { suffix, rest: [] };
-  const rest = parseCiteList(text, skipSpnl(text, at + 1), end);
-  if (!rest || rest.some((item) => affixHasOpenEmphasis(item.prefix) || affixHasOpenEmphasis(item.suffix))) {
+  const rest = parseCiteList(text, skipSpnl(text, at + 1), end, memo);
+  if (
+    !rest ||
+    rest.some((item) => affixHasOpenEmphasis(item.prefix) || affixHasOpenEmphasis(item.suffix))
+  ) {
     return null;
   }
   return { suffix, rest };
@@ -528,9 +572,10 @@ export function parseBareLocator(text: string): { suffix: string; rest: MdCitati
  * Parse the source of a textual citation group: "@key" or "-@key", then optionally white space and
  * a bracket (rule C9). The construct has checked the text after the bracket.
  */
-export function parseTextualGroup(text: string): MdCitationItem[] | null {
-  const key = scanCiteKey(text, 0);
-  if (!key) return null;
+export function parseTextualGroup(text: string, next = ''): MdCitationItem[] | null {
+  // The end of a bare key can depend on the character after the key: "@a:/" has the key "a:".
+  const key = scanCiteKey(text + next, 0);
+  if (!key || key.end > text.length) return null;
   const first: MdCitationItem = {
     key: key.key,
     kind: keyKind(key.key),
@@ -550,8 +595,8 @@ export function parseTextualGroup(text: string): MdCitationItem[] | null {
 }
 
 /**
- * True if the writer must write the key in braces: the bare key grammar (rule C1) does not read
- * exactly the key from the key and the text after it.
+ * True if the writer must write the key in braces. This is the case if the bare key grammar
+ * (rule C1) does not read exactly the key from the key and the text after it.
  */
 export function keyNeedsBraces(key: string, following: string): boolean {
   // A "$" in a bare key can start math for the bracket scanner (rule C6).

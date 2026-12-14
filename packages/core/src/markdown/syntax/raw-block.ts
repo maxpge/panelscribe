@@ -3,6 +3,7 @@
 // Each construct reads whole lines. At the start of each line, `now().offset` is the offset after
 // the container prefix. Thus the text of the line comes from the source.
 
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import type { Code, Construct, Point, State, TokenizeContext } from 'micromark-util-types';
 import type { RawBlockReason } from '../types.js';
 import { scanAttributes } from './attributes.js';
@@ -18,8 +19,8 @@ import {
   restOfLineAt,
   type ParseState,
 } from './state.js';
-import { DataWriter, markdownLineEnding, markdownSpace } from './stream.js';
-import { insideOpenInline } from './wrap.js';
+import { DataWriter, markdownLineEnding } from './stream.js';
+import { endsListParagraph, insideOpenInline } from './wrap.js';
 
 type Decision = 'take' | 'last' | 'stop';
 
@@ -53,6 +54,8 @@ export interface LineBlockSpec {
   begin(text: string, context: TokenizeContext, point: Point): LineSession | null;
   /** A check of the next lines before the start. Gets the text of each next line (Section 7.10). */
   lookahead?: (lines: string[]) => boolean;
+  /** The block starts with a list marker: a code span does not hide the start (rule B1a). */
+  listMarker?: boolean;
   /** The number of next lines that `lookahead` needs. */
   lookaheadLines?: number;
   /**
@@ -98,7 +101,11 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
         const begun = spec.begin(text, self, point);
         if (!begun) return nok(code);
         session = begun;
-        if (self.interrupt && (!session.interrupt || insideOpenInline(self, state))) return nok(code);
+        if (
+          self.interrupt &&
+          (!session.interrupt || insideOpenInline(self, state, spec.listMarker))
+        )
+          return nok(code);
         containerEnd = containerEndOf(self.events, point.offset);
         if (spec.lookahead) {
           const lines = followingLines(state, containerEnd, spec.lookaheadLines ?? 1);
@@ -148,7 +155,8 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
             next += 1;
             after = lineWithPrefix(state, containerEnd, next);
           }
-          if (after === undefined || isBlank(after) || session.afterBlank(after) !== 'take') return false;
+          if (after === undefined || isBlank(after) || session.afterBlank(after) !== 'take')
+            return false;
           blankRunEnd = next;
           pending = 'take';
           return true;
@@ -188,7 +196,8 @@ function isYamlClose(line: string): boolean {
   return /^(?:---|\.\.\.)[ \t]*$/.test(line);
 }
 
-function isDivOpen(text: string): boolean {
+/** True if a line opens a fenced div (Pandoc `divFenceStart`). */
+export function isDivOpen(text: string): boolean {
   const match = DIV_OPEN.exec(text);
   if (!match?.[1]) return false;
   let restEnd = match[1].length;
@@ -301,6 +310,10 @@ export function dashTableEnd(state: ParseState, first: number): number {
   return 0;
 }
 
+/** The first line of a grid table, and a separator line of a grid table. */
+const GRID_TOP = /^ {0,3}\+(?:[-:]+\+)+[ \t]*$/;
+const GRID_SEPARATOR = /^ {0,3}\+(?:[-=:]+\+)+[ \t]*$/;
+
 const ROMAN = /^M*(?:CM)?D?(?:CD)?C*(?:XC)?L?(?:XL)?X*(?:IX)?V?(?:IV)?I*$/;
 
 /**
@@ -316,8 +329,8 @@ export function pandocMarkerLength(text: string): number {
   if (paren) at += 1;
   const rest = text.slice(at);
   let match: RegExpExecArray | null;
-  let kind: 'example' | 'default' | 'decimal' | 'lower' | 'upper' | 'upperOne' = 'decimal';
-  let body = '';
+  let kind: 'example' | 'default' | 'decimal' | 'lower' | 'upper' | 'upperOne';
+  let body: string;
   const example = exampleLabelLength(rest);
   if (example > 0) {
     kind = 'example';
@@ -371,8 +384,8 @@ function indentWidth(text: string): number {
 }
 
 /**
- * The indent that a line needs to continue a Pandoc list item after a blank line, or 0 if the text
- * does not start with a Pandoc list marker. The indent is the width of the marker and the spaces
+ * The indent that a line needs to continue a Pandoc list item after a blank line. Gives 0 if the
+ * text does not start with a Pandoc list marker. The indent is the width of the marker and the spaces
  * after it. If no text follows the marker, the indent is the width of the marker (Pandoc
  * `rawListItem`).
  */
@@ -393,9 +406,9 @@ export function listContinuationIndent(text: string): number {
 }
 
 /**
- * The length of an example list label at the start of a text: digits, "@", then an optional
- * label of letters and digits with "_" or "-" between them (Pandoc `exampleNum`). Gives 0 if
- * there is no "@".
+ * The length of an example list label at the start of a text (Pandoc `exampleNum`). The label is
+ * "@" and an optional name. The name has letters and digits, with "_" or "-" between them. Gives 0
+ * if there is no "@".
  */
 function exampleLabelLength(text: string): number {
   let at = 0;
@@ -472,10 +485,13 @@ export function createRawBlocks(state: ParseState): {
   const listMarker = lineBlockConstruct(state, {
     name: 'pandocListMarker',
     reason: 'list-marker',
-    begin(text) {
+    listMarker: true,
+    begin(text, context) {
       const indent = listContinuationIndent(text);
       if (indent === 0) return null;
       return {
+        // Rule B9: the marker ends a paragraph that starts in a list item.
+        interrupt: endsListParagraph(context, state),
         next: () => 'take',
         manyBlanks: true,
         afterBlank: (line) =>
@@ -573,8 +589,23 @@ export function createRawBlocks(state: ParseState): {
     name: 'pandocGridTable',
     reason: 'pandoc-table',
     begin(text) {
-      if (!/^ {0,3}\+[-=:]+\+/.test(text)) return null;
-      return { next: (line) => (isBlank(line) ? 'stop' : 'take') };
+      if (!GRID_TOP.test(text)) return null;
+      // Pandoc reads a grid table only if each line starts with "|" or "+", and the last line is
+      // a separator line. Else the lines are a paragraph.
+      let rows = true;
+      let separator = true;
+      let lines = 1;
+      return {
+        needsClose: true,
+        next(line) {
+          if (isBlank(line)) return 'stop';
+          if (!/^ {0,3}[|+]/.test(line)) rows = false;
+          separator = GRID_SEPARATOR.test(line);
+          lines += 1;
+          return 'take';
+        },
+        isClosed: () => rows && separator && lines >= 2,
+      };
     },
   });
 

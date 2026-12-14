@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "a `x",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "b. c`",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

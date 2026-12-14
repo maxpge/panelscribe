@@ -115,10 +115,12 @@ function isSpaceText(item: OracleInline | undefined): boolean {
 }
 
 /**
- * Finish a list of inline items:
- * join adjacent text runs with the same marks, collapse white space, move white space at the ends of
- * a bold span or an italic span out of the span (normal form N4), remove white space next to a hard
- * break and at the two ends of the content (N2).
+ * Finish a list of inline items. These are the steps:
+ *
+ * 1. Join adjacent text runs with the same marks.
+ * 2. Collapse white space.
+ * 3. Move white space at the ends of a bold or italic span out of the span (N4).
+ * 4. Remove white space next to a hard break and at the two ends of the content (N2).
  */
 function finishInlines(input: OracleInline[]): OracleInline[] {
   let items = joinRuns(input);
@@ -204,7 +206,11 @@ function releaseSpaces(items: OracleInline[], type: 'bold' | 'italic'): OracleIn
         span[span.length - 1] = { ...last, text: last.text.slice(0, -match[0].length) };
       }
     }
-    result.push(...before, ...span.filter((item) => item.k !== 'text' || item.text !== ''), ...after);
+    result.push(
+      ...before,
+      ...span.filter((item) => item.k !== 'text' || item.text !== ''),
+      ...after,
+    );
     index = end;
   }
   return result;
@@ -345,10 +351,18 @@ function pandocInlines(nodes: PandocNode[]): OracleInline[] {
         items.push({ k: 'break', marks });
         break;
       case 'Emph':
-        stack.push({ nodes: node.c as PandocNode[], index: 0, marks: addMark(marks, { type: 'italic' }) });
+        stack.push({
+          nodes: node.c as PandocNode[],
+          index: 0,
+          marks: addMark(marks, { type: 'italic' }),
+        });
         break;
       case 'Strong':
-        stack.push({ nodes: node.c as PandocNode[], index: 0, marks: addMark(marks, { type: 'bold' }) });
+        stack.push({
+          nodes: node.c as PandocNode[],
+          index: 0,
+          marks: addMark(marks, { type: 'bold' }),
+        });
         break;
       case 'Span':
         stack.push({ nodes: (node.c as [unknown, PandocNode[]])[1], index: 0, marks });
@@ -366,7 +380,12 @@ function pandocInlines(nodes: PandocNode[]): OracleInline[] {
       }
       case 'Math': {
         const [kind, tex] = node.c as [PandocNode, string];
-        items.push({ k: 'math', display: kind.t === 'DisplayMath', tex: collapseValue(tex), marks });
+        items.push({
+          k: 'math',
+          display: kind.t === 'DisplayMath',
+          tex: collapseValue(tex),
+          marks,
+        });
         break;
       }
       case 'Cite': {
@@ -630,7 +649,10 @@ function treeInlines(nodes: readonly MdInline[], context: TreeContext): OracleIn
 }
 
 function onlyRaw(content: OracleInline[]): boolean {
-  return content.some((item) => item.k === 'raw') && content.every((item) => item.k === 'raw' || isSpaceText(item));
+  return (
+    content.some((item) => item.k === 'raw') &&
+    content.every((item) => item.k === 'raw' || isSpaceText(item))
+  );
 }
 
 function treeBlocks(nodes: readonly MdBlock[], context: TreeContext): OracleBlock[] {
@@ -645,7 +667,11 @@ function treeBlocks(nodes: readonly MdBlock[], context: TreeContext): OracleBloc
         break;
       }
       case 'heading':
-        result.push({ k: 'heading', level: node.depth, content: treeInlines(node.children, context) });
+        result.push({
+          k: 'heading',
+          level: node.depth,
+          content: treeInlines(node.children, context),
+        });
         break;
       case 'blockquote':
         result.push({ k: 'quote', blocks: treeBlocks(node.children, context) });
@@ -666,7 +692,11 @@ function treeBlocks(nodes: readonly MdBlock[], context: TreeContext): OracleBloc
         break;
       }
       case 'code':
-        result.push({ k: 'code', lang: pandocLanguage(node.lang), value: collapseCode(node.value) });
+        result.push({
+          k: 'code',
+          lang: pandocLanguage(node.lang),
+          value: collapseCode(node.value),
+        });
         break;
       case 'thematicBreak':
         result.push({ k: 'rule' });
@@ -778,7 +808,9 @@ function inlineUnits(items: OracleInline[], treeSide: boolean): Unit[] {
 }
 
 function blockUnits(blocks: OracleBlock[]): Unit[] {
-  return blocks.map((block) => (block.k === 'raw' ? { kind: 'wild' } : { kind: 'item', item: block }));
+  return blocks.map((block) =>
+    block.k === 'raw' ? { kind: 'wild' } : { kind: 'item', item: block },
+  );
 }
 
 /** Match a tree sequence (with wildcards) against a Pandoc sequence. Dynamic programming. */
@@ -843,7 +875,9 @@ function matchRows(tree: OracleInline[][][], pandoc: OracleInline[][][]): boolea
 
 function matchWidths(a: number[] | null, b: number[] | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.length === b.length && a.every((width, index) => Math.abs(width - (b[index] ?? NaN)) < 1e-9);
+  return (
+    a.length === b.length && a.every((width, index) => Math.abs(width - (b[index] ?? NaN)) < 1e-9)
+  );
 }
 
 function matchItem(left: OracleInline | OracleBlock, right: OracleInline | OracleBlock): boolean {
@@ -876,7 +910,11 @@ function matchItem(left: OracleInline | OracleBlock, right: OracleInline | Oracl
     case 'para':
       return right.k === 'para' && matchInlines(left.content, right.content);
     case 'heading':
-      return right.k === 'heading' && left.level === right.level && matchInlines(left.content, right.content);
+      return (
+        right.k === 'heading' &&
+        left.level === right.level &&
+        matchInlines(left.content, right.content)
+      );
     case 'quote':
       return right.k === 'quote' && matchBlocks(left.blocks, right.blocks);
     case 'bulletList':
@@ -905,7 +943,9 @@ function matchItem(left: OracleInline | OracleBlock, right: OracleInline | Oracl
         matchRows(left.body, right.body)
       );
     case 'other':
-      return right.k === 'other' && left.type === right.type && oracleEqual(left.value, right.value);
+      return (
+        right.k === 'other' && left.type === right.type && oracleEqual(left.value, right.value)
+      );
     case 'raw':
       return false;
   }

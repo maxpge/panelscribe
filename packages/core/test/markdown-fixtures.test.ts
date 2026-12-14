@@ -28,7 +28,7 @@ const REQUIRED_RULE_RANGES: ReadonlyArray<readonly [string, number]> = [
   ['F', 8],
   ['T', 11],
   ['I', 10],
-  ['P', 12],
+  ['P', 14],
   ['N', 13],
   ['W', 9],
   ['L', 8],
@@ -38,10 +38,15 @@ const REQUIRED_RULES = REQUIRED_RULE_RANGES.flatMap(([prefix, count]) =>
   Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`),
 );
 
-/** A fixture can also give a rule of Section 6 (M1 to M8). */
+/**
+ * A fixture can also give a rule of Section 6 (M1 to M8), rule C13 or a writer rule W10 to W18.
+ * Unit tests check these rules.
+ */
 const KNOWN_RULES = new Set([
   ...REQUIRED_RULES,
   ...Array.from({ length: 8 }, (_, index) => `M${index + 1}`),
+  'C13',
+  ...Array.from({ length: 9 }, (_, index) => `W${index + 10}`),
 ]);
 
 const RAW_REASONS = new Set<string>([...RAW_BLOCK_REASONS, ...RAW_INLINE_REASONS]);

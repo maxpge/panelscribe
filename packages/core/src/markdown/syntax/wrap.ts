@@ -5,6 +5,7 @@
 // by name. The list construct and the block quote continuation are copies of the micromark code,
 // because the originals refer to the disabled constructs directly.
 
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import {
   blankLine,
   blockQuote,
@@ -17,8 +18,9 @@ import {
   thematicBreak,
 } from 'micromark-core-commonmark';
 import { gfmFootnote } from 'micromark-extension-gfm-footnote';
+import { normalizeIdentifier } from 'micromark-util-normalize-identifier';
 import { factorySpace } from 'micromark-factory-space';
-import { asciiDigit, markdownSpace } from 'micromark-util-character';
+import { asciiDigit, markdownLineEnding, markdownSpace } from 'micromark-util-character';
 import type {
   Code,
   Construct,
@@ -29,10 +31,18 @@ import type {
 } from 'micromark-util-types';
 import { scanAttributes } from './attributes.js';
 import { isBlankLine, trimChars } from './chars.js';
-import { parseBracketedGroup } from './citation-grammar.js';
-import { htmlTagAt, isPandocBlockTag } from './raw.js';
+import { canStartCitationAt, parseBracketedGroup, scanCiteKey } from './citation-grammar.js';
+import { hasPandocScheme, htmlTagAt, isPandocBlockTag } from './raw.js';
 import { scanMath } from './math-grammar.js';
-import { hasFenceCandidate, lineIndexAt, restOfLineAt, type ParseState } from './state.js';
+import {
+  hasBlankLineBetween,
+  hasFenceCandidate,
+  indexAfter,
+  lineEndAt,
+  lineIndexAt,
+  restOfLineAt,
+  type ParseState,
+} from './state.js';
 
 /** The names of the CommonMark constructs that the extension replaces. */
 export const DISABLED_CONSTRUCTS = [
@@ -68,6 +78,59 @@ function guarded(
   };
 }
 
+/**
+ * True if the flow construct starts after white space on its line. The container prefixes are not
+ * in the events of the flow. Thus this white space is indentation in the container content.
+ */
+function afterLinePrefix(context: TokenizeContext): boolean {
+  const last = context.events[context.events.length - 1];
+  return (
+    last !== undefined &&
+    last[0] === 'exit' &&
+    last[1].type === 'linePrefix' &&
+    last[1].end.offset === context.now().offset
+  );
+}
+
+/** The end text of a comment, `<?`, CDATA and `<!` (HTML block types 2 to 5), by start text. */
+const MARKUP_ENDS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^<!--/, '-->'],
+  [/^<\?/, '?>'],
+  [/^<!\[CDATA\[/, ']]>'],
+  [/^<![A-Za-z]/, '>'],
+];
+
+/**
+ * Rule B14. Pandoc reads a comment, `<?`, CDATA and `<!` as a block only at the start of the
+ * container content. The block ends at the end text. Then Pandoc reads the rest of the line as
+ * the start of a new block. CommonMark ends the block at the end of the line. Thus the HTML block
+ * construct gives `nok` in two cases, and the line is a paragraph:
+ *
+ * - White space is before the markup. Pandoc reads a paragraph with raw HTML. The state records
+ *   the white space, because the post-pass keeps the paragraph as a raw block (step P13).
+ * - Text that is not white space follows the end text on its line. The post-pass divides the
+ *   paragraph (step P13).
+ *
+ * The construct does not give `nok` if a blank line is in the markup, because a paragraph ends at a
+ * blank line. The post-pass then joins the next paragraph to the raw block (step P13).
+ */
+function markupNotBlock(context: TokenizeContext, state: ParseState): boolean {
+  const offset = context.now().offset;
+  const line = restOfLineAt(state, offset);
+  const kind = MARKUP_ENDS.find(([start]) => start.test(line));
+  if (kind === undefined) return false;
+  const [start, endText] = kind;
+  const open = (start.exec(line)?.[0].length ?? 0) - (endText === '>' ? 1 : 0);
+  const end = indexAfter(state, endText, offset + open);
+  if (end < 0 || hasBlankLineBetween(state, offset, end)) return false;
+  if (afterLinePrefix(context)) {
+    const prefix = context.events[context.events.length - 1]?.[1].start.offset ?? offset;
+    state.indentedMarkup.set(offset, state.source.slice(prefix, offset));
+    return true;
+  }
+  return !isBlankLine(restOfLineAt(state, end + endText.length));
+}
+
 /** Change `parser.flow` so that the state knows which flow tokenizers are closed. */
 function patchParser(parser: ParseContext, state: ParseState): void {
   if (state.patchedParser === parser) return;
@@ -85,8 +148,8 @@ function patchParser(parser: ParseContext, state: ParseState): void {
 }
 
 /**
- * True if the flow of the document has an open paragraph. Use this in a container construct,
- * when `this.interrupt` is not set: then the line can be a lazy line of the paragraph.
+ * True if the flow of the document has an open paragraph. Use this in a container construct when
+ * `this.interrupt` is not set. Then the line can be a lazy line of the paragraph.
  */
 /**
  * True if a container construct interrupts a paragraph. The document sets `this.interrupt` if the
@@ -96,17 +159,132 @@ function interruptsParagraph(context: TokenizeContext, state: ParseState): boole
   return Boolean(context.interrupt) && flowHasOpenParagraph(context, state);
 }
 
-function flowHasOpenParagraph(context: TokenizeContext, state: ParseState): boolean {
+type DocumentEvent = TokenizeContext['events'][number];
+
+/** The event types of an open paragraph in the events of a flow. */
+const PARAGRAPH_PARTS: ReadonlySet<string> = new Set([
+  'content',
+  'chunkContent',
+  'paragraph',
+  'chunkText',
+  'lineEnding',
+  'linePrefix',
+]);
+
+/**
+ * The start line of the open paragraph in the events of a flow, or 0. The search stops at an event
+ * that is not a part of a paragraph. The state keeps the result of the last search. If the events
+ * before the old end did not change, the search reads only the new events (rule M6).
+ */
+function paragraphStartLine(context: TokenizeContext, state: ParseState): number {
   const events = context.events;
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (event && event[1].type === 'chunkFlow') {
-      const tokenizer = event[1]._tokenizer;
-      if (!tokenizer || state.closedFlows.has(tokenizer)) return false;
-      return tokenizer.currentConstruct === content;
+  const cache = state.paragraphScan;
+  let floor = -1;
+  let line = 0;
+  if (
+    cache.events === events &&
+    cache.length > 0 &&
+    events.length >= cache.length &&
+    events[cache.length - 1] === cache.last
+  ) {
+    floor = cache.length - 1;
+    line = cache.line;
+  }
+  for (let at = events.length - 1; at > floor; at -= 1) {
+    const event = events[at];
+    if (!event) continue;
+    if (event[0] === 'enter' && event[1].type === 'content') {
+      line = event[1].start.line;
+      break;
+    }
+    if (!PARAGRAPH_PARTS.has(event[1].type)) {
+      line = 0;
+      break;
     }
   }
-  return false;
+  state.paragraphScan = { events, length: events.length, last: events[events.length - 1], line };
+  return line;
+}
+
+/**
+ * The last `chunkFlow` event of the document, or undefined. The state keeps the result of the last
+ * search. If the events before the old end did not change, the search reads only the new events.
+ * Thus a line with many container markers (`> > > ...`) takes linear time (rule M6).
+ */
+function lastChunkFlow(context: TokenizeContext, state: ParseState): DocumentEvent | undefined {
+  const events = context.events;
+  const cache = state.chunkFlowScan;
+  let floor = -1;
+  let found: DocumentEvent | undefined;
+  if (
+    cache.events === events &&
+    cache.length > 0 &&
+    events.length >= cache.length &&
+    events[cache.length - 1] === cache.last &&
+    (cache.index < 0 || events[cache.index] === cache.chunk)
+  ) {
+    floor = cache.length - 1;
+    found = cache.chunk;
+  }
+  let index = cache.index;
+  if (floor < 0) index = -1;
+  for (let at = events.length - 1; at > floor; at -= 1) {
+    if (events[at]?.[1].type === 'chunkFlow') {
+      index = at;
+      found = events[at];
+      break;
+    }
+  }
+  state.chunkFlowScan = {
+    events,
+    length: events.length,
+    last: events[events.length - 1],
+    index,
+    chunk: found,
+  };
+  return found;
+}
+
+function flowHasOpenParagraph(context: TokenizeContext, state: ParseState): boolean {
+  const event = lastChunkFlow(context, state);
+  if (!event) return false;
+  const tokenizer = event[1]._tokenizer;
+  if (!tokenizer || state.closedFlows.has(tokenizer)) return false;
+  return tokenizer.currentConstruct === content;
+}
+
+/**
+ * The greatest list depth (rule M7). A list marker at a greater depth is text. The time of
+ * mdast-util-from-markdown 2.1.0 for lists is the depth multiplied by the number of events.
+ */
+export const MAX_LIST_DEPTH = 100;
+
+/**
+ * False if the line from `offset` has a character other than the marker at `offset`, a space or a
+ * tab. Then it is not a thematic break. The state keeps the last such character of the line, thus a
+ * line with many markers takes linear time (rule M6).
+ */
+function mayBeRule(state: ParseState, offset: number): boolean {
+  const marker = state.source[offset];
+  const memo = state.ruleScan;
+  if (memo.lineEnd < offset || memo.marker !== marker || memo.lineStart > offset) {
+    const lineEnd = lineEndAt(state, offset);
+    let other = lineEnd - 1;
+    while (other >= offset) {
+      const char = state.source[other];
+      if (char !== marker && char !== ' ' && char !== '\t') break;
+      other -= 1;
+    }
+    state.ruleScan = { lineStart: offset, lineEnd, marker, other };
+    return other < offset;
+  }
+  return memo.other < offset;
+}
+
+/** Rule M7: record that a list container of `depth` is open on `line`. */
+function recordListDepth(state: ParseState, line: number, depth: number | undefined): void {
+  if (depth === undefined) return;
+  if ((state.lineListDepth.get(line) ?? 0) < depth) state.lineListDepth.set(line, depth);
 }
 
 function recordList(state: ParseState, line: number, opened: number | null): void {
@@ -120,7 +298,7 @@ function recordList(state: ParseState, line: number, opened: number | null): voi
 }
 
 /** Rule M5: true if the point is in a list item. */
-function inListItem(state: ParseState, line: number, offset: number): boolean {
+export function inListItem(state: ParseState, line: number, offset: number): boolean {
   const record = state.listLines.get(line);
   return record !== undefined && (record.continued || record.opened.some((at) => at < offset));
 }
@@ -129,18 +307,14 @@ function inListItem(state: ParseState, line: number, offset: number): boolean {
  * The line (1-based) where the open paragraph of the flow starts, or 0. The paragraph can have
  * lazy lines, which are not in the list item.
  */
-function openParagraphStartLine(context: TokenizeContext): number {
-  const events = context.events;
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (event && event[1].type === 'chunkFlow') {
-      const flowEvents = event[1]._tokenizer?.events ?? [];
-      for (let at = flowEvents.length - 1; at >= 0; at -= 1) {
-        const flowEvent = flowEvents[at];
-        if (flowEvent?.[0] === 'enter' && flowEvent[1].type === 'content') return flowEvent[1].start.line;
-      }
-      return 0;
-    }
+function openParagraphStartLine(context: TokenizeContext, state: ParseState): number {
+  const event = lastChunkFlow(context, state);
+  if (!event) return 0;
+  const flowEvents = event[1]._tokenizer?.events ?? [];
+  for (let at = flowEvents.length - 1; at >= 0; at -= 1) {
+    const flowEvent = flowEvents[at];
+    if (flowEvent?.[0] === 'enter' && flowEvent[1].type === 'content')
+      return flowEvent[1].start.line;
   }
   return 0;
 }
@@ -170,7 +344,8 @@ function openParagraphStart(context: TokenizeContext, state: ParseState): number
       const flowEvents = event[1]._tokenizer?.events ?? [];
       for (let at = flowEvents.length - 1; at >= 0; at -= 1) {
         const flowEvent = flowEvents[at];
-        if (flowEvent?.[0] === 'enter' && flowEvent[1].type === 'content') return flowEvent[1].start.offset;
+        if (flowEvent?.[0] === 'enter' && flowEvent[1].type === 'content')
+          return flowEvent[1].start.offset;
       }
       return -1;
     }
@@ -182,27 +357,50 @@ function openParagraphStart(context: TokenizeContext, state: ParseState): number
  * Rule B1a: true if a construct that can interrupt a paragraph starts in math or in a code span of
  * the open paragraph. Pandoc reads the inline content first, and checks for a block only at a line
  * end between two inline items. Thus `\begin{aligned}` on its own line in display math stays math.
+ * For a list marker in a list item (`listMarker`), a code span is not opaque. In a list, a Pandoc
+ * code span cannot have a line that starts with a list marker. Math can have it.
  */
-export function insideOpenInline(context: TokenizeContext, state: ParseState): boolean {
+export function insideOpenInline(
+  context: TokenizeContext,
+  state: ParseState,
+  listMarker = false,
+): boolean {
   if (!context.interrupt) return false;
   const start = openParagraphStart(context, state);
   if (start < 0) return false;
   const lineStart = state.lineStarts[lineIndexAt(state, context.now().offset)] ?? 0;
   let scan = state.inlineScan;
   if (scan.start !== start || lineStart < scan.last) {
-    scan = { start, at: start, last: lineStart };
+    scan = { start, at: start, last: lineStart, codeStart: -1, codeRun: 0 };
     state.inlineScan = scan;
   }
   scan.last = lineStart;
+  if (listMarker && scan.at > lineStart && scan.codeStart >= 0 && scan.codeStart < lineStart) {
+    // The last code span has this line in it. It is not a code span: read its backticks as text.
+    scan.at = scan.codeStart + scan.codeRun;
+    scan.codeStart = -1;
+  }
   const source = state.source;
   while (scan.at < lineStart) {
     const char = source[scan.at];
+    scan.codeStart = -1;
     if (char === '\\') {
       scan.at += 2;
       continue;
     }
     if (char === '`') {
-      scan.at = codeSpanEnd(state, scan.at);
+      let run = 0;
+      while (source[scan.at + run] === '`') run += 1;
+      const end = codeSpanEnd(state, scan.at);
+      if (listMarker && end > lineStart) {
+        scan.at += run;
+        continue;
+      }
+      if (end > scan.at + run) {
+        scan.codeStart = scan.at;
+        scan.codeRun = run;
+      }
+      scan.at = end;
       continue;
     }
     if (char === '$') {
@@ -210,9 +408,30 @@ export function insideOpenInline(context: TokenizeContext, state: ParseState): b
       scan.at = math ? math.end : scan.at + 1;
       continue;
     }
-    scan.at += 1;
+    scan.at = opaqueEnd(state, scan.at);
   }
   return scan.at > lineStart;
+}
+
+const AUTOLINK = /<([A-Za-z][A-Za-z0-9+.-]*:)[^\s<>]*>/y;
+
+/**
+ * The end of a citation key or an autolink at `offset`, or `offset + 1`. Pandoc reads these as
+ * one item, thus a "$" or a "`" in them does not start math or a code span (rule B1a).
+ */
+function opaqueEnd(state: ParseState, offset: number): number {
+  const source = state.source;
+  const char = source[offset];
+  if (char === '@' && canStartCitationAt(source, offset)) {
+    const key = scanCiteKey(source, offset, state.bracedKeyEnd);
+    if (key) return key.end;
+  }
+  if (char === '<') {
+    AUTOLINK.lastIndex = offset;
+    const match = AUTOLINK.exec(source);
+    if (match && hasPandocScheme(match[1] ?? '')) return AUTOLINK.lastIndex;
+  }
+  return offset + 1;
 }
 
 /**
@@ -245,6 +464,18 @@ function codeSpanEnd(state: ParseState, offset: number): number {
 function lineHadList(state: ParseState, line: number): boolean {
   const record = state.listLines.get(line);
   return record !== undefined && (record.continued || record.opened.length > 0);
+}
+
+/**
+ * Rule B9: true if a line with a list marker ends the open paragraph. Pandoc ends a paragraph that
+ * starts in a list item at each line that starts with a list marker, also at a lazy line. A list
+ * marker in math does not end the paragraph. Use this in a flow construct.
+ */
+export function endsListParagraph(context: TokenizeContext, state: ParseState): boolean {
+  if (!context.interrupt) return false;
+  const line = paragraphStartLine(context, state);
+  if (line === 0 || !lineHadList(state, line)) return false;
+  return !insideOpenInline(context, state, true);
 }
 
 export function createWrappedConstructs(state: ParseState): {
@@ -311,21 +542,37 @@ export function createWrappedConstructs(state: ParseState): {
   };
 
   // Thematic break (rule B4).
-  const rule = guarded(thematicBreak, 'pandocThematicBreak', (context) => Boolean(context.interrupt));
+  const rule = guarded(thematicBreak, 'pandocThematicBreak', (context) =>
+    Boolean(context.interrupt),
+  );
   // The list construct checks for a thematic break with no guard, as micromark does.
-  const ruleCheck: Construct = { name: 'pandocThematicBreakCheck', tokenize: thematicBreak.tokenize };
+  const ruleCheck: Construct = {
+    name: 'pandocThematicBreakCheck',
+    tokenize: thematicBreak.tokenize,
+  };
 
-  // Setext heading (rule B3): only after a paragraph of one line.
-  const setext = guarded(setextUnderline, 'pandocSetextUnderline', (context) => {
-    const events = context.events;
-    for (let index = events.length - 1; index >= 0; index -= 1) {
-      const event = events[index];
-      if (event && event[0] === 'enter' && event[1].type === 'content') {
-        return context.now().line - event[1].start.line > 1;
+  // Setext heading (rule B3): only after a paragraph of one line. The underline starts at the
+  // start of the container content: Pandoc reads an indented underline as paragraph text. The
+  // heading line is a heading line for the attribute block of the heading (Section 7.7).
+  const setext: Construct = {
+    ...setextUnderline,
+    name: 'pandocSetextUnderline',
+    tokenize(effects, ok, nok) {
+      const self = this;
+      let line = 0;
+      const start = setextUnderline.tokenize.call(self, effects, done, nok);
+      return function guard(code: Code): State | undefined {
+        line = paragraphStartLine(self, state);
+        if (line > 0 && self.now().line - line > 1) return nok(code);
+        if (afterLinePrefix(self)) return nok(code);
+        return start(code);
+      };
+      function done(code: Code): State | undefined {
+        if (line > 0) state.headingLines.add(line);
+        return ok(code);
       }
-    }
-    return false;
-  });
+    },
+  };
 
   // Fenced code (rules B10, B11 and B12).
   const fenced: Construct = {
@@ -349,7 +596,8 @@ export function createWrappedConstructs(state: ParseState): {
         if (char === '~' && self.interrupt) return nok(code);
         if (insideOpenInline(self, state)) return nok(code);
         if (!hasFenceCandidate(state, point.line, char, size)) return nok(code);
-        if (kind === 'attributes') state.rawBlockReasons.set(point.offset, 'fenced-code-attributes');
+        if (kind === 'attributes')
+          state.rawBlockReasons.set(point.offset, 'fenced-code-attributes');
         return start(code);
       };
       function done(code: Code): State | undefined {
@@ -366,12 +614,18 @@ export function createWrappedConstructs(state: ParseState): {
     },
   };
 
-  // HTML block (rules B1 and B14): it interrupts a paragraph only with a Pandoc block tag.
+  // HTML block (rules B1 and B14): it interrupts a paragraph only with a Pandoc block tag. For a
+  // comment, `<?`, `<!` and CDATA at a block start, see `markupNotBlock`.
   const html = guarded(htmlFlow, 'pandocHtmlFlow', (context) => {
-    if (!context.interrupt) return false;
+    if (!context.interrupt) return markupNotBlock(context, state);
     const offset = context.now().offset;
     const tag = htmlTagAt(restOfLineAt(state, offset));
-    return !tag || !isPandocBlockTag(tag) || !tagCloses(state, offset) || insideOpenInline(context, state);
+    return (
+      !tag ||
+      !isPandocBlockTag(tag) ||
+      !tagCloses(state, offset) ||
+      insideOpenInline(context, state)
+    );
   });
 
   // Reference definition (rule B22): a citation group label is not a definition.
@@ -382,6 +636,35 @@ export function createWrappedConstructs(state: ParseState): {
     if (close < 0) return false;
     return parseBracketedGroup(line.slice(0, close + 1)) !== null;
   });
+
+  // Rule B22: a Pandoc reference definition that CommonMark does not know. The construct comes
+  // after the CommonMark definition, thus it runs only if that construct gives `nok`.
+  const lenientReference: Construct = {
+    name: 'pandocLenientDefinition',
+    tokenize(effects, ok, nok) {
+      const self = this;
+      let end = 0;
+      return function start(code: Code): State | undefined {
+        const offset = self.now().offset;
+        const line = restOfLineAt(state, offset);
+        const scan = scanLenientDefinition(line);
+        if (scan === null) return nok(code);
+        end = offset + line.length;
+        state.lenientDefinitions.add(offset);
+        self.parser.defined.push(normalizeIdentifier(scan.label));
+        effects.enter('pandocLenientDefinition');
+        return inside(code);
+      };
+      function inside(code: Code): State | undefined {
+        if (self.now().offset >= end || code === null || markdownLineEnding(code)) {
+          effects.exit('pandocLenientDefinition');
+          return ok(code);
+        }
+        effects.consume(code);
+        return inside;
+      }
+    },
+  };
 
   // Footnote definition (rule F3): it does not interrupt a paragraph. In a footnote definition,
   // a new definition ends the paragraph and the definition.
@@ -425,6 +708,24 @@ export function createWrappedConstructs(state: ParseState): {
     },
   };
 
+  // Rule B9: in a list item, a line that starts with an ordered list marker that cannot start a
+  // list ends the open paragraph. The line is then the start of a new paragraph.
+  const listParagraphEnd: Construct = {
+    name: 'pandocListParagraphEnd',
+    tokenize(_effects, ok, nok) {
+      const self = this;
+      return function start(code: Code): State | undefined {
+        const point = self.now();
+        if (!endsListParagraph(self, state) || !inListItem(state, point.line, point.offset))
+          return nok(code);
+        const match = /^(\d{1,9})[.)](?:[ \t]|$)/.exec(restOfLineAt(state, point.offset));
+        return match && !/^0*1$/.test(match[1] ?? '') ? ok(code) : nok(code);
+      };
+    },
+  };
+  const digits: Record<number, Construct[]> = {};
+  for (let code = 48; code <= 57; code += 1) digits[code] = [listParagraphEnd];
+
   return {
     document: {
       42: [list],
@@ -445,6 +746,7 @@ export function createWrappedConstructs(state: ParseState): {
       null: [patch],
     },
     flow: {
+      ...digits,
       35: [heading],
       42: [rule],
       45: [setext, rule],
@@ -454,7 +756,7 @@ export function createWrappedConstructs(state: ParseState): {
       96: [fenced],
       126: [fenced],
     },
-    contentInitial: { 91: [reference] },
+    contentInitial: { 91: [reference, lenientReference] },
   };
 
   /** The list construct (rules B6, B7, B9 and M5). A copy of the micromark list construct. */
@@ -483,6 +785,7 @@ export function createWrappedConstructs(state: ParseState): {
         let size = 0;
         const point = self.now();
         const interrupting = interruptsParagraph(self, state);
+        let oneInList = false;
         return start;
 
         function refuse(kind: string): boolean {
@@ -490,12 +793,14 @@ export function createWrappedConstructs(state: ParseState): {
           if (kind === 'listOrdered') {
             const match = /^\d{1,9}/.exec(restOfLineAt(state, point.offset));
             const number = match ? Number(match[0]) : 1;
-            // Rule B9: in a list item, an ordered list starts at 1.
+            // Rule B9: in a list item, an ordered list starts at 1. Pandoc also reads "01.".
             if (inList && number !== 1) return true;
+            oneInList = inList;
           }
-          if (interrupting) return !inList || insideOpenInline(self, state);
+          if (interrupting) return !inList || insideOpenInline(self, state, true);
           // A lazy line: a list marker ends the paragraph if the paragraph starts in a list item.
-          if (flowHasOpenParagraph(self, state)) return !lineHadList(state, openParagraphStartLine(self));
+          if (flowHasOpenParagraph(self, state))
+            return !lineHadList(state, openParagraphStartLine(self, state));
           return false;
         }
 
@@ -510,16 +815,21 @@ export function createWrappedConstructs(state: ParseState): {
           ) {
             if (isNew && refuse(kind)) return nok(code);
             if (!containerState.type) {
+              const depth = (state.lineListDepth.get(point.line) ?? 0) + 1;
+              if (depth > MAX_LIST_DEPTH) return nok(code);
+              state.listDepths.set(containerState, depth);
               containerState.type = kind;
               effects.enter(kind, { _container: true });
             }
             if (kind === 'listUnordered') {
               effects.enter('listItemPrefix');
               return code === 42 || code === 45
-                ? effects.check(ruleCheck, nok, atMarker)(code)
+                ? mayBeRule(state, point.offset)
+                  ? effects.check(ruleCheck, nok, atMarker)(code)
+                  : atMarker(code)
                 : atMarker(code);
             }
-            if (!interrupting || code === 49) {
+            if (!interrupting || code === 49 || (oneInList && code === 48)) {
               effects.enter('listItemPrefix');
               effects.enter('listItemValue');
               return inside(code);
@@ -534,7 +844,7 @@ export function createWrappedConstructs(state: ParseState): {
             return inside;
           }
           if (
-            (!interrupting || size < 2) &&
+            (!interrupting || size < 2 || oneInList) &&
             (containerState.marker ? code === containerState.marker : code === 41 || code === 46)
           ) {
             effects.exit('listItemValue');
@@ -575,6 +885,7 @@ export function createWrappedConstructs(state: ParseState): {
           containerState.size =
             initialSize + self.sliceSerialize(effects.exit('listItemPrefix'), true).length;
           recordList(state, point.line, point.offset);
+          recordListDepth(state, point.line, state.listDepths.get(containerState));
           return ok(code);
         }
       };
@@ -594,15 +905,19 @@ export function createWrappedConstructs(state: ParseState): {
 
       function continued(code: Code): State | undefined {
         recordList(state, line, null);
+        recordListDepth(state, line, state.listDepths.get(containerState));
         return ok(code);
       }
 
       function onBlank(code: Code): State | undefined {
         containerState.furtherBlankLines =
           containerState.furtherBlankLines || containerState.initialBlankLine;
-        return factorySpace(effects, continued, 'listItemIndent', (containerState.size ?? 0) + 1)(
-          code,
-        );
+        return factorySpace(
+          effects,
+          continued,
+          'listItemIndent',
+          (containerState.size ?? 0) + 1,
+        )(code);
       }
 
       function notBlank(code: Code): State | undefined {
@@ -656,6 +971,58 @@ export function createWrappedConstructs(state: ParseState): {
 }
 
 /** The kind of the info text of a fence (rule B11). */
+/** A title of a reference definition: in quotes, or in parentheses with no line end. */
+const DEFINITION_TITLE = /^(?:"[^"\\\n]*"|'[^'\\\n]*'|\([^()\\\n]*\))/;
+
+/**
+ * Scan a Pandoc reference definition on one line (Pandoc `referenceKey`, rule B22). The line has a
+ * label, ":", and a destination with spaces or with an attribute block. Gives null for other text,
+ * and for text that the scan cannot read with certainty. Then the line stays text.
+ */
+export function scanLenientDefinition(line: string): { label: string } | null {
+  const label = /^\[((?:[^[\]\\]|\\.){1,999})\]:/.exec(line);
+  if (!label?.[1] || label[1].startsWith('^') || isBlankLine(label[1])) return null;
+  if (parseBracketedGroup(`[${label[1]}]`) !== null) return null;
+  let at = label[0].length;
+  const skip = (): void => {
+    while (line[at] === ' ' || line[at] === '\t') at += 1;
+  };
+  skip();
+  let words = 0;
+  if (line[at] === '<') {
+    const close = /^<[^<>\\\n]*>/.exec(line.slice(at));
+    if (!close) return null;
+    at += close[0].length;
+    words = 1;
+  } else {
+    for (;;) {
+      skip();
+      const char = line[at];
+      if (char === undefined || char === '"' || char === "'" || char === '(' || char === '{') break;
+      if (char === '[' || char === '\\' || char === '&' || char === '<') return null;
+      while (line[at] !== undefined && line[at] !== ' ' && line[at] !== '\t') at += 1;
+      words += 1;
+    }
+  }
+  if (words === 0) return null;
+  skip();
+  const title = DEFINITION_TITLE.exec(line.slice(at));
+  if (title) at += title[0].length;
+  else if (line[at] === '"' || line[at] === "'" || line[at] === '(') return null;
+  skip();
+  let attributes = false;
+  if (line[at] === '{') {
+    const scan = scanAttributes(line, at);
+    if (!scan?.attributes) return null;
+    at = scan.end;
+    attributes = true;
+  }
+  if (!isBlankLine(line.slice(at))) return null;
+  // CommonMark reads a destination with no spaces and no attribute block.
+  if (words === 1 && !attributes) return null;
+  return { label: label[1] };
+}
+
 export function fenceInfoKind(info: string): 'code' | 'attributes' | 'none' {
   const text = trimChars(info, ' \t');
   if (text === '' || /^[^\s`{}]+$/.test(text)) return 'code';

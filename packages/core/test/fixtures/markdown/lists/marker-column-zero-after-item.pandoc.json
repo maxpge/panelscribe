@@ -1,0 +1,79 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Item one",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "Decimal",
+      "delimiter": "TwoParens",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Next",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Item",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "orderedList",
+      "start": 2,
+      "style": "LowerRoman",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Next",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

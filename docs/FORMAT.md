@@ -1,6 +1,6 @@
 # Panelscribe project format
 
-**Format version:** 1. **Status:** milestone M1.
+**Format version:** 1. **Status:** milestone M2a.
 
 This document describes the files of a Panelscribe project. It is the reference for the application, the CLI and the tests. The JSON Schemas in [`packages/core/schemas/`](../packages/core/schemas/) give the same rules in a form that a computer can read. If this document and a schema do not agree, the schema is correct. Report the difference as a bug.
 
@@ -397,11 +397,13 @@ Some Pandoc rules are different from CommonMark:
 - `$5 and $6` is text. Math must not start with a space, and the closing `$` must not have a digit after it.
 - In math, `%` starts a TeX comment only if a line end follows. Thus `$5%$` is text.
 - A code fence with no closing fence is text. The lines after it are normal blocks.
-- In a list item, a line with a list marker ends the paragraph.
+- In a list item, a line that starts with a list marker ends the paragraph. This is also true for Pandoc markers such as `b.`, `(1)` and `#.`. The application keeps a nested list with a Pandoc marker as a raw node.
 - An example list marker at the start of a paragraph starts a list: `@label.`, `@label)` or `(@)`. Thus `@smith2020. We found` is a list, not a citation. The application writes `@{smith2020}. We found` for the citation.
 - `II. Results` starts a list. One uppercase letter with `.` (`A. Smith`) starts a list only with two spaces after it.
 - An HTML block tag such as `<div>` ends a paragraph, also in the middle of a line. A TeX environment such as `\begin{figure}` does the same, but not a math environment. The application keeps such a paragraph as a raw node.
 - A heading text does not include `#` characters at the end, also with no space before them: `# C#` is the heading `C`. Write `# C\#` for the heading `C#`.
+
+The mapper has limits for deep nesting. A list marker in a list that is more than 100 levels deep is text. A citation group in more than 32 levels of brackets is text. M2-DESIGN.md rule M7 gives the reason.
 
 ### 7.1 Raw nodes
 
@@ -419,7 +421,7 @@ Raw blocks:
 
 Raw inlines:
 
-- Raw HTML, images, reference links and TeX commands (`\cite{x}`).
+- Raw HTML, images, reference links and TeX commands (`\cite{x}`). An autolink with a URI scheme that Pandoc does not know, for example `<foo:bar>`, is raw HTML.
 - Superscript (`^x^`), subscript (`~x~`), strikeout (`~~x~~`) and inline notes (`^[x]`).
 - Bracketed spans and attribute blocks (`{.class}`). Task markers (`[ ]` at the start of a list item).
 
@@ -428,7 +430,7 @@ Raw inlines:
 The application writes Markdown in one canonical form. A file in canonical form does not change when the application reads it and writes it again. Files that you edit in a different editor can have a different form. The application changes them to the canonical form only at the first save of an edit.
 
 1. UTF-8 with no byte order mark. LF line ends. The file ends with one line end.
-2. One blank line between two blocks. No two blank lines together. No spaces at the end of a line. One blank line after the front matter.
+2. One blank line between two blocks. No two blank lines together. No spaces or tabs at the end of a line. Exception: the application does not change the text of a code block, of math or of a raw node. One blank line after the front matter.
 3. One paragraph is on one line. The application does not wrap lines. A hard line break, and line ends in math and in raw nodes, are the only line ends in a paragraph.
 4. Headings use `#` (ATX form), with one space after the `#` characters. Attributes follow the heading text after one space.
 5. Emphasis is `*text*`. Strong emphasis is `**text**`. The application does not use `_`. At some places, `*` cannot start or end emphasis, for example between `.` and a letter. Then the application writes the letter as a character reference: `**Terms.**&#84;umour`.
@@ -444,6 +446,9 @@ The application writes Markdown in one canonical form. A file in canonical form 
 15. A thematic break is `***`.
 16. A hard line break is `\` at the end of the line, not two spaces.
 17. A non-breaking space is `\` and a space. At the end of a line, it is `&nbsp;`.
+18. In a few rare places, the application uses a different form to keep the meaning. Examples are two blank lines before a raw block that starts with `:`, a `~~~` fence, and `_` for emphasis after a TeX command. Another example is two spaces for a hard line break before `~~`. Section 10.1 of `M2-DESIGN.md` lists these places (rules W10 to W18).
+
+Rule 4 (attributes), rule 9 and rule 10 (labels) apply from milestone M2b. In M2a, the application keeps attribute blocks and fenced divs byte for byte (Section 7.1).
 
 ## 9. YAML and JSON rules
 

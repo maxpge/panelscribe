@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import {
   listCitations,
   listRawNodes,
+  MarkdownTreeError,
   readMarkdownFile,
   writeMarkdownFile,
 } from '@panelscribe/core';
@@ -48,7 +49,15 @@ export async function runMarkdown(
   }
 
   const parsed = readMarkdownFile(text);
-  const output = writeMarkdownFile({ frontMatter: parsed.frontMatter, tree: parsed.tree });
+  let output: string;
+  try {
+    output = writeMarkdownFile({ frontMatter: parsed.frontMatter, tree: parsed.tree });
+  } catch (error) {
+    // A parsed tree has no problems (Section 10.11). Open issue O15 gives a known exception.
+    if (!(error instanceof MarkdownTreeError)) throw error;
+    io.stderr(t('cli.markdown.not_writable', { path: file, count: error.problems.length }));
+    return EXIT_ERRORS;
+  }
   // The original text is the reference. Thus a byte order mark or a CR character makes the file not canonical.
   const canonical = output === text;
   const exitCode = options.check && !canonical ? EXIT_ERRORS : EXIT_OK;

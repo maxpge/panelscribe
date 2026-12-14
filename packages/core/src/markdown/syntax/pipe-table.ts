@@ -4,10 +4,11 @@
 // `pipeBreak` and `tableCaption`. Each row is one line. The construct reads the text of each
 // line from the source.
 
-import type { Code, Construct, State, TokenizeContext } from 'micromark-util-types';
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
+import type { Code, Construct, State } from 'micromark-util-types';
 import type { MdAlign } from '../types.js';
 import { displayWidth } from '../text.js';
-import { isBlankLine, isLetter } from './chars.js';
+import { charAt, isBlankLine, isLetter, isLetterOrDigit, isWhite } from './chars.js';
 import { createMathMemo, scanMath } from './math-grammar.js';
 import {
   addTableCell,
@@ -18,9 +19,7 @@ import {
   restOfLineAt,
   type ParseState,
 } from './state.js';
-import { DataWriter, markdownLineEnding, markdownSpace } from './stream.js';
-
-type Effects = Parameters<Construct['tokenize']>[0];
+import { DataWriter, markdownLineEnding } from './stream.js';
 
 /** The number of columns that Pandoc uses for the table width (rule T10). */
 export const TABLE_COLUMNS = 72;
@@ -130,26 +129,68 @@ class NextIndex {
   }
 }
 
-/** The index after an HTML tag or comment at text[index] ("<"), or index + 1. */
+/** The index after a Pandoc tag name at text[index]: a letter, then letters, digits, "_", ":" or "-". Else -1. */
+function nameEnd(text: string, index: number): number {
+  const first = charAt(text, index);
+  if (!isLetter(first)) return -1;
+  let at = index + (first?.length ?? 1);
+  for (;;) {
+    const char = charAt(text, at);
+    if (
+      char === undefined ||
+      !(isLetterOrDigit(char) || char === '_' || char === ':' || char === '-')
+    )
+      return at;
+    at += char.length;
+  }
+}
+
+function skipWhite(text: string, index: number): number {
+  let at = index;
+  while (isWhite(text[at])) at += 1;
+  return at;
+}
+
+/**
+ * The index after an HTML tag or comment at text[index] ("<"), or index + 1. Pandoc reads a tag
+ * with the tagsoup library, and then checks the names of the tag and of its attributes. An
+ * attribute can follow a quoted value with no white space.
+ */
 function htmlEnd(text: string, index: number, nextIndex: NextIndex): number {
   if (text.startsWith('<!--', index)) {
     const close = nextIndex.find('-->', index + 4);
     return close === text.length ? index + 1 : close + 3;
   }
-  let at = index + 1;
-  if (text[at] === '/') at += 1;
-  if (!/[A-Za-z]/.test(text[at] ?? '')) return index + 1;
+  if (text[index + 1] === '/') {
+    const end = nameEnd(text, index + 2);
+    if (end < 0) return index + 1;
+    const close = Math.min(nextIndex.find('<', end), nextIndex.find('>', end));
+    return text[close] === '>' ? close + 1 : index + 1;
+  }
+  let at = nameEnd(text, index + 1);
+  if (at < 0) return index + 1;
+  let afterQuote = false;
   for (;;) {
-    const quote = Math.min(nextIndex.find('"', at), nextIndex.find("'", at));
-    const angle = Math.min(nextIndex.find('<', at), nextIndex.find('>', at));
-    if (angle === text.length) return index + 1;
-    if (quote < angle) {
-      const close = nextIndex.find(text[quote] ?? '"', quote + 1);
+    const next = skipWhite(text, at);
+    if (text[next] === '>') return next + 1;
+    if (text[next] === '/' && text[next + 1] === '>') return next + 2;
+    if (next === at && !afterQuote) return index + 1;
+    at = nameEnd(text, next);
+    if (at < 0) return index + 1;
+    afterQuote = false;
+    const equals = skipWhite(text, at);
+    if (text[equals] !== '=') continue;
+    const value = skipWhite(text, equals + 1);
+    const quote = text[value];
+    if (quote === '"' || quote === "'") {
+      const close = nextIndex.find(quote, value + 1);
       if (close === text.length) return index + 1;
       at = close + 1;
-      continue;
+      afterQuote = true;
+    } else {
+      at = value;
+      while (at < text.length && !isWhite(text[at]) && text[at] !== '>') at += 1;
     }
-    return text[angle] === '>' ? angle + 1 : index + 1;
   }
 }
 
@@ -272,8 +313,8 @@ interface TableShape {
  * at "|", and before the paragraph at other characters.
  */
 export function createPipeTable(state: ParseState, pipeOnly: boolean): Construct {
-  // The construct is concrete while it continues to the next line: then the document does not
-  // start a container on that line (a body row can start with "- " or "> ").
+  // The construct is concrete while it continues to the next line. Then the document does not
+  // start a container on that line. A body row can start with "- " or "> ".
   let continuing = false;
   return {
     name: 'pandocPipeTable',
@@ -287,7 +328,7 @@ export function createPipeTable(state: ParseState, pipeOnly: boolean): Construct
       const shape: TableShape = { captionFirst: false, align: [], lengths: [] };
 
       let captionBlank = false;
-          let maxRowWidth = 0;
+      let maxRowWidth = 0;
       let shapeProblem = false;
       let captionAfterTable = false;
       let captionLinesLeft = 0;

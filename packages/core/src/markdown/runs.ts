@@ -155,7 +155,11 @@ function trimSpan(span: MdRun[], mark: SemanticMark): MdRun[] {
     let cut = 0;
     while (isSpaceOrTab(run.text[cut])) cut += 1;
     if (cut === 0) break;
-    before.push({ kind: 'text', text: run.text.slice(0, cut), marks: withoutMark(run.marks, mark) });
+    before.push({
+      kind: 'text',
+      text: run.text.slice(0, cut),
+      marks: withoutMark(run.marks, mark),
+    });
     if (cut < run.text.length) {
       span[first] = { kind: 'text', text: run.text.slice(cut), marks: run.marks };
       break;
@@ -191,7 +195,11 @@ export function joinRuns(input: readonly MdRun[]): MdRun[] {
       previous.kind === 'text' &&
       sameMarks(previous.marks, run.marks)
     ) {
-      runs[runs.length - 1] = { kind: 'text', text: previous.text + run.text, marks: previous.marks };
+      runs[runs.length - 1] = {
+        kind: 'text',
+        text: previous.text + run.text,
+        marks: previous.marks,
+      };
       continue;
     }
     runs.push(run);
@@ -257,7 +265,8 @@ export function runsToInline(runs: MdRun[]): MdInline[] {
     const stackMarks = run.marks.filter((mark) => mark.type !== 'code');
     // Step 2: keep the longest start of the stack whose marks are all in the run.
     let keep = 0;
-    while (keep < open.length && hasMark(stackMarks, open[keep]?.mark ?? { type: 'code' })) keep += 1;
+    while (keep < open.length && hasMark(stackMarks, open[keep]?.mark ?? { type: 'code' }))
+      keep += 1;
     open.length = keep;
     // Step 3: open the other marks. A longer mark is outside.
     const toOpen = stackMarks
@@ -265,7 +274,8 @@ export function runsToInline(runs: MdRun[]): MdInline[] {
       .map((mark) => ({ mark, length: markLength(runs, index, mark) }))
       .sort(
         (a, b) =>
-          b.length - a.length || (OPEN_RANK.get(a.mark.type) ?? 0) - (OPEN_RANK.get(b.mark.type) ?? 0),
+          b.length - a.length ||
+          (OPEN_RANK.get(a.mark.type) ?? 0) - (OPEN_RANK.get(b.mark.type) ?? 0),
       );
     for (const { mark } of toOpen) {
       const children: MdInline[] = [];

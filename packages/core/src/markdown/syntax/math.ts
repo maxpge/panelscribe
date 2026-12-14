@@ -3,6 +3,7 @@
 // The rules are the rules of `math-grammar.ts` on a stream. The constructs read the codes one by
 // one, because the text of a paragraph continues on the next line after the container prefix.
 
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import type { Code, Construct, State, TokenizeContext } from 'micromark-util-types';
 import { MAX_MATH_GROUP_DEPTH, trimMath } from './math-grammar.js';
 import type { ParseState } from './state.js';

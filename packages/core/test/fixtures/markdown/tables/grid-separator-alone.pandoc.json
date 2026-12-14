@@ -1,0 +1,36 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "+---+",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "table",
+      "align": [
+        "default"
+      ],
+      "widths": [
+        0.05555555555555555
+      ],
+      "head": [],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

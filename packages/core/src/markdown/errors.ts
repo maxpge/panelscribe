@@ -1,22 +1,14 @@
-// The errors of the Markdown mapper, and the stub helper of the design step.
+// The errors of the Markdown mapper.
 // The design step owns this file. Part A and part B import from it, but do not change it.
 
 import type { MarkdownTreeProblem } from './types.js';
-
-/** The text of the error that a function gives until its part builds it. */
-export const NOT_BUILT = 'not built yet';
-
-/** The body of a function that its part did not build yet. Not part of the public API. */
-export function notBuilt(..._args: unknown[]): never {
-  throw new Error(NOT_BUILT);
-}
 
 /** `writeMarkdown` gives this error if `checkMarkdownTree` finds problems. */
 export class MarkdownTreeError extends Error {
   readonly problems: MarkdownTreeProblem[];
 
   constructor(problems: MarkdownTreeProblem[]) {
-    super(`The Markdown tree has ${problems.length} problems.`);
+    super(`The writer cannot write the Markdown tree. Number of problems: ${problems.length}.`);
     this.name = 'MarkdownTreeError';
     this.problems = problems;
   }

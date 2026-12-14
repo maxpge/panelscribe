@@ -1,0 +1,43 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "T",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "a",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "x",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "1",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

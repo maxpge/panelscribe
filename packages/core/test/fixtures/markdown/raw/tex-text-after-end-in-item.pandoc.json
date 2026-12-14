@@ -1,0 +1,30 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "other",
+            "type": "RawBlock",
+            "value": [
+              "tex",
+              "\\begin{x}\nb\n\\end{x}"
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "c d",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

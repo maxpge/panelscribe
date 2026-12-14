@@ -1,0 +1,39 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "other",
+          "type": "DefinitionList",
+          "value": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "$y",
+                  "marks": []
+                }
+              ],
+              [
+                [
+                  {
+                    "k": "para",
+                    "content": [
+                      {
+                        "k": "text",
+                        "text": "z$",
+                        "marks": []
+                      }
+                    ]
+                  }
+                ]
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

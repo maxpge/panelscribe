@@ -5,6 +5,7 @@
 
 import { MarkdownTreeError } from './errors.js';
 import { normalizeTree, type OriginMap } from './normalize.js';
+import { childPath, pathArray, type PathLink } from './path.js';
 import { parseBody } from './parse.js';
 import { semanticOfNormalForm, semanticTree } from './semantic.js';
 import { isBracedKeyValid, scanBareKey } from './syntax/citation-grammar.js';
@@ -33,15 +34,15 @@ export function isCodeLanguageValid(lang: string | null): boolean {
 
 interface WalkItem {
   node: { type: string; children?: unknown[] };
-  path: number[];
+  path: PathLink | null;
 }
 
 /** Step 1: the local rules. The walk uses an explicit stack. */
 function localProblems(tree: MdRoot): MarkdownTreeProblem[] {
   const problems: MarkdownTreeProblem[] = [];
-  const stack: WalkItem[] = [{ node: tree, path: [] }];
-  const add = (code: ProblemCode, path: number[]): void => {
-    problems.push({ code, path });
+  const stack: WalkItem[] = [{ node: tree, path: null }];
+  const add = (code: ProblemCode, path: PathLink | null): void => {
+    problems.push({ code, path: pathArray(path) });
   };
   while (stack.length > 0) {
     const item = stack.pop();
@@ -50,14 +51,19 @@ function localProblems(tree: MdRoot): MarkdownTreeProblem[] {
     switch (node.type) {
       case 'citationGroup':
         if (node.items.length === 0) add('empty-group', item.path);
-        if (node.mode === 'textual' && (node.items[0]?.prefix ?? '') !== '') add('textual-prefix', item.path);
-        if (node.items.some((citation) => !isKeyWritable(citation.key))) add('citation-key-invalid', item.path);
+        if (node.mode === 'textual' && (node.items[0]?.prefix ?? '') !== '')
+          add('textual-prefix', item.path);
+        if (node.items.some((citation) => !isKeyWritable(citation.key)))
+          add('citation-key-invalid', item.path);
         break;
       case 'code':
         if (!isCodeLanguageValid(node.lang)) add('code-language-invalid', item.path);
         break;
       case 'table':
-        if (node.align.length === 0 || node.children.some((row) => row.children.length > node.align.length)) {
+        if (
+          node.align.length === 0 ||
+          node.children.some((row) => row.children.length > node.align.length)
+        ) {
           add('table-shape', item.path);
         }
         break;
@@ -68,7 +74,8 @@ function localProblems(tree: MdRoot): MarkdownTreeProblem[] {
     if (Array.isArray(children)) {
       for (let index = children.length - 1; index >= 0; index -= 1) {
         const child = children[index] as WalkItem['node'] | undefined;
-        if (child !== undefined && typeof child === 'object') stack.push({ node: child, path: [...item.path, index] });
+        if (child !== undefined && typeof child === 'object')
+          stack.push({ node: child, path: childPath(item.path, index) });
       }
     }
   }
@@ -115,7 +122,11 @@ export function deepEqual(left: unknown, right: unknown): boolean {
 function firstDifference(
   input: readonly SemanticBlock[],
   output: readonly SemanticBlock[],
-): { input: SemanticBlock | undefined; output: SemanticBlock | undefined; parentInput: SemanticBlock | undefined } | null {
+): {
+  input: SemanticBlock | undefined;
+  output: SemanticBlock | undefined;
+  parentInput: SemanticBlock | undefined;
+} | null {
   let inputs = input;
   let outputs = output;
   let parentInput: SemanticBlock | undefined;
@@ -153,7 +164,10 @@ function firstDifference(
 }
 
 /** The problem code of a difference in inline content (step 3). */
-function inlineCode(input: readonly SemanticInline[], output: readonly SemanticInline[]): ProblemCode {
+function inlineCode(
+  input: readonly SemanticInline[],
+  output: readonly SemanticInline[],
+): ProblemCode {
   let index = 0;
   while (index < input.length && deepEqual(input[index], output[index])) index += 1;
   const item = input[index] ?? input[index - 1];
@@ -177,7 +191,10 @@ function inlineItems(block: SemanticBlock): SemanticInline[] | null {
 }
 
 /** Step 3: the code of the first difference. */
-function differenceCode(input: SemanticBlock | undefined, output: SemanticBlock | undefined): ProblemCode {
+function differenceCode(
+  input: SemanticBlock | undefined,
+  output: SemanticBlock | undefined,
+): ProblemCode {
   if (input === undefined) return 'block-not-writable';
   if (input.kind === 'raw') return 'raw-value-invalid';
   if (output === undefined || input.kind !== output.kind) return 'block-not-writable';
@@ -203,7 +220,9 @@ function roundTrip(tree: MdRoot): { problems: MarkdownTreeProblem[]; text: strin
   const origins: OriginMap = new WeakMap();
   const normal = normalizeTree(tree, origins);
   const blockOf = new Map<SemanticBlock, MdBlock>();
-  const before: SemanticTree = semanticOfNormalForm(normal, (block, semantic) => blockOf.set(semantic, block));
+  const before: SemanticTree = semanticOfNormalForm(normal, (block, semantic) =>
+    blockOf.set(semantic, block),
+  );
   const text = writeBlocks(normal);
   const after = semanticTree(parseBody(text));
   if (deepEqual(before, after)) return { problems: [], text };
@@ -212,17 +231,22 @@ function roundTrip(tree: MdRoot): { problems: MarkdownTreeProblem[]; text: strin
     const count = Math.max(before.footnotes.length, after.footnotes.length);
     for (let index = 0; index < count && difference === null; index += 1) {
       difference = firstDifference(before.footnotes[index] ?? [], after.footnotes[index] ?? []);
-      if (difference !== null && difference.input === undefined && difference.parentInput === undefined) {
+      if (
+        difference !== null &&
+        difference.input === undefined &&
+        difference.parentInput === undefined
+      ) {
         // A missing footnote: give the path of its first block, if it has one.
         const first = before.footnotes[index]?.[0];
-        if (first !== undefined) difference = { input: first, output: undefined, parentInput: undefined };
+        if (first !== undefined)
+          difference = { input: first, output: undefined, parentInput: undefined };
       }
     }
   }
   const code = differenceCode(difference?.input, difference?.output);
   const semantic = difference?.input ?? difference?.parentInput;
   const block = semantic === undefined ? undefined : blockOf.get(semantic);
-  const path = block === undefined ? [] : (origins.get(block) ?? []);
+  const path = block === undefined ? [] : pathArray(origins.get(block) ?? null);
   return { problems: [{ code, path }], text };
 }
 

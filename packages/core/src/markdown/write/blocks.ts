@@ -9,7 +9,7 @@ import { changesLineBefore, writeInlines } from './inlines.js';
 import { writeTable } from './table.js';
 
 type Task =
-  | { kind: 'block'; node: MdBlock; bodyStart: boolean }
+  | { kind: 'block'; node: MdBlock; bodyStart: boolean; nearTable: boolean; itemStart?: boolean }
   | { kind: 'blank' }
   | { kind: 'empty' }
   | { kind: 'push'; first: string; rest: string }
@@ -89,7 +89,7 @@ class LineWriter {
 
   /**
    * Write the lines of a paragraph or a raw block. The `lazy` lines (by index) get no container
-   * prefix: they are lazy continuation lines (rule W9).
+   * prefix: they are lazy continuation lines (rule W17).
    */
   paragraph(text: string, lazy: ReadonlySet<number>): void {
     text.split('\n').forEach((line, index) => {
@@ -131,10 +131,10 @@ function environmentEndLine(lines: readonly string[]): number {
 const NO_LAZY_LINES: ReadonlySet<number> = new Set();
 
 /**
- * Rule W9: the lines after the first line that the writer writes as lazy lines. Only in a
+ * Rule W17: the lines after the first line that the writer writes as lazy lines. Only in a
  * container, and only for a paragraph or a raw block of step P12 (`html-block` or `tex-block`).
- * A lazy line in the source can be a part of a paragraph, but with the container prefix the line
- * can start a different block:
+ * In the source, a lazy line can be a part of a paragraph. With the container prefix, the same
+ * line can start a different block:
  *
  * - A second line that could make a setext heading, a pipe table or a definition list.
  * - In a block quote, a line of a raw block that starts with white space with a tab. A tab after
@@ -144,7 +144,11 @@ const NO_LAZY_LINES: ReadonlySet<number> = new Set();
  *
  * A raw block that starts with an HTML block start of CommonMark is not a paragraph of step P12.
  */
-function lazyLines(writer: LineWriter, text: string, kind: 'paragraph' | RawBlockReason): ReadonlySet<number> {
+function lazyLines(
+  writer: LineWriter,
+  text: string,
+  kind: 'paragraph' | RawBlockReason,
+): ReadonlySet<number> {
   if (!writer.inContainer()) return NO_LAZY_LINES;
   if (kind !== 'paragraph' && kind !== 'html-block' && kind !== 'tex-block') return NO_LAZY_LINES;
   if (kind !== 'paragraph' && /^ {0,3}<[A-Za-z/!?]/.test(text)) return NO_LAZY_LINES;
@@ -178,11 +182,14 @@ function fenceOf(value: string, char: '`' | '~'): string {
 }
 
 /**
- * The fence of a code block: backticks (rule W4). Rule W13: a raw block before the code block can
+ * The fence of a code block: backticks (rule W7). Rule W13: a raw block before the code block can
  * have a line that opens a fence with no closing fence. The fence of the code block must not close
  * it. Then the fence is shorter than that line, or it uses the other character.
  */
-export function codeFence(value: string, openers: ReadonlyMap<'`' | '~', number> = new Map()): string {
+export function codeFence(
+  value: string,
+  openers: ReadonlyMap<'`' | '~', number> = new Map(),
+): string {
   const backticks = fenceOf(value, '`');
   if (backticks.length < (openers.get('`') ?? Infinity)) return backticks;
   const tildes = fenceOf(value, '~');
@@ -217,12 +224,39 @@ function blankLinesBefore(node: MdBlock): number {
   return node.type === 'rawBlock' && DEFINITION_LINE.test(node.value) ? 2 : 1;
 }
 
+/** The raw block reasons of tables that Pandoc reads as a table. A caption can follow them. */
+const TABLE_REASONS: ReadonlySet<RawBlockReason> = new Set([
+  'pandoc-table',
+  'pipe-table-shape',
+  'table-caption',
+]);
+
+function isTableLike(node: MdBlock | undefined): boolean {
+  return node?.type === 'table' || (node?.type === 'rawBlock' && TABLE_REASONS.has(node.reason));
+}
+
+/** True if the block before or after the block at `index` is a table (Pandoc `tableCaption`). */
+function nearTable(blocks: readonly MdBlock[], index: number): boolean {
+  return isTableLike(blocks[index - 1]) || isTableLike(blocks[index + 1]);
+}
+
 /** Push the tasks of a list of blocks, with blank lines between them, in reverse order. */
-function pushBlocks(stack: Task[], blocks: readonly MdBlock[], blankLines: boolean): void {
+function pushBlocks(
+  stack: Task[],
+  blocks: readonly MdBlock[],
+  blankLines: boolean,
+  inItem = false,
+): void {
   for (let index = blocks.length - 1; index >= 0; index -= 1) {
     const node = blocks[index];
     if (node === undefined) continue;
-    stack.push({ kind: 'block', node, bodyStart: false });
+    stack.push({
+      kind: 'block',
+      node,
+      bodyStart: false,
+      nearTable: nearTable(blocks, index),
+      itemStart: inItem && index === 0,
+    });
     if (index > 0 && blankLines) {
       for (let count = blankLinesBefore(node); count > 0; count -= 1) stack.push({ kind: 'blank' });
     }
@@ -236,7 +270,12 @@ export function writeBlocks(root: MdRoot): string {
   for (let index = root.children.length - 1; index >= 0; index -= 1) {
     const node = root.children[index];
     if (node === undefined) continue;
-    stack.push({ kind: 'block', node, bodyStart: index === 0 });
+    stack.push({
+      kind: 'block',
+      node,
+      bodyStart: index === 0,
+      nearTable: nearTable(root.children, index),
+    });
     if (index > 0) {
       for (let count = blankLinesBefore(node); count > 0; count -= 1) stack.push({ kind: 'blank' });
     }
@@ -258,17 +297,38 @@ export function writeBlocks(root: MdRoot): string {
         writer.pop();
         break;
       case 'block':
-        writeBlock(writer, stack, task.node, task.bodyStart);
+        writeBlock(writer, stack, task);
         break;
     }
   }
-  return writer.lines.length === 0 ? '' : `${writer.lines.join('\n')}\n`;
+  if (writer.lines.length === 0) return '';
+  // Rule W18: Pandoc reads "%" at the start of the text as a title block. A raw block that starts
+  // with "%" and is not a title block comes after an empty line. The same applies to a raw block
+  // that starts with U+FEFF, because the parser removes U+FEFF at the start of the text.
+  const first = root.children[0];
+  const lead =
+    first?.type === 'rawBlock' &&
+    ((first.reason !== 'title-block' && first.value.startsWith('%')) ||
+      first.value.startsWith('\uFEFF'))
+      ? '\n'
+      : '';
+  return `${lead}${writer.lines.join('\n')}\n`;
 }
 
-function writeBlock(writer: LineWriter, stack: Task[], node: MdBlock, bodyStart: boolean): void {
+function writeBlock(
+  writer: LineWriter,
+  stack: Task[],
+  task: Extract<Task, { kind: 'block' }>,
+): void {
+  const node = task.node;
   switch (node.type) {
     case 'paragraph': {
-      const text = writeInlines(node.children, { content: 'paragraph', bodyStart });
+      const text = writeInlines(node.children, {
+        content: 'paragraph',
+        bodyStart: task.bodyStart,
+        nearTable: task.nearTable,
+        itemStart: task.itemStart === true,
+      });
       writer.paragraph(text, lazyLines(writer, text, 'paragraph'));
       break;
     }
@@ -303,7 +363,7 @@ function writeBlock(writer: LineWriter, stack: Task[], node: MdBlock, bodyStart:
         const marker = markers[index] ?? '-';
         if (item === undefined) continue;
         stack.push({ kind: 'pop' });
-        pushBlocks(stack, item.children, node.spread);
+        pushBlocks(stack, item.children, node.spread, true);
         // Rule W12: the spaces after a list marker are not content. A first raw block that starts
         // with white space goes on the next line, after a line with the marker only.
         const first = item.children[0];

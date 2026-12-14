@@ -366,8 +366,10 @@ export interface MdDiv extends MdNodeBase {
 }
 
 /**
- * M2b: `[text]{.class}`. Comment anchors are spans with a class. M2b adds this type to `MdInline`.
- * In ProseMirror, M2b maps a span to a mark, not to a node (Section 6.3 of docs/M2-DESIGN.md).
+ * M2b: `[text]{.class}`. M2b adds this type to `MdInline`.
+ * In ProseMirror, M2b maps a span with text to a mark. An empty span, for example the comment end
+ * `[]{.comment-end comment-id="0"}`, becomes an atom node. A `comment-start` span contains the
+ * comment text, not the marked text. Section 6.3 of docs/M2-DESIGN.md gives the rules.
  */
 export interface MdSpan extends MdNodeBase {
   type: 'span';
@@ -421,6 +423,16 @@ export interface CitationOccurrence {
   suffix: string;
   /** True if the group is in a footnote definition. */
   inFootnote: boolean;
+  /**
+   * True if the group is in a footnote definition with no reference. Pandoc does not show such a
+   * definition, thus the citation is not in the output.
+   */
+  inUnusedFootnote: boolean;
+  /**
+   * True if the item is in the prefix or the suffix of an item of a bracketed group (`[@a, see
+   * @b]`). Pandoc reads it as a citation in the citation. It comes after the items of that group.
+   */
+  inAffix: boolean;
   /** The position of the group. Undefined for a tree with no positions. */
   position?: MdPosition;
 }

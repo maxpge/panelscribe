@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Weight in kg",
+          "marks": []
+        },
+        {
+          "k": "break",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Next line.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

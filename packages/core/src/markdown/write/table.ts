@@ -28,7 +28,9 @@ export function delimiterCell(align: MdAlign, length: number): string {
 
 /** The written text of each cell of each row. */
 export function writeCells(table: MdTable): string[][] {
-  return table.children.map((row) => row.children.map((cell) => writeInlines(cell.children, { content: 'cell' })));
+  return table.children.map((row) =>
+    row.children.map((cell) => writeInlines(cell.children, { content: 'cell' })),
+  );
 }
 
 /** The greatest width of a written row: the display width of the cell text between the pipes. */
@@ -66,7 +68,12 @@ function delimiterLengths(table: MdTable, widestRow: number): number[] {
     factor = Math.max(factor, Math.ceil(minimumLength(align) / width));
   });
   const sum = widths.reduce((total, width) => total + width, 0);
-  if (!isWideTable(widths.map((width) => width * factor), widestRow)) {
+  if (
+    !isWideTable(
+      widths.map((width) => width * factor),
+      widestRow,
+    )
+  ) {
     // The smallest factor that makes the sum more than the limit.
     factor = Math.max(factor, Math.floor((TABLE_COLUMNS - widths.length - 1) / sum) + 1);
   }

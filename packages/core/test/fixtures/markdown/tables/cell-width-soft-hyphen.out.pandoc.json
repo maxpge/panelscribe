@@ -1,0 +1,34 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "xa­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­a­",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "b",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

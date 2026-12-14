@@ -21,7 +21,6 @@ import type {
   MdFootnoteDefinition,
   MdHeading,
   MdInline,
-  MdLink,
   MdList,
   MdListItem,
   MdParagraph,
@@ -137,11 +136,19 @@ export const ESCAPE_CHARACTERS: readonly string[] = [
 const wordArbitrary: fc.Arbitrary<string> = fc.oneof(
   { arbitrary: fc.constantFrom(...COMMON_WORDS), weight: 6 },
   {
-    arbitrary: fc.string({ unit: fc.constantFrom(...'abcxyz0123456789', 'é', '中'), minLength: 1, maxLength: 6 }),
+    arbitrary: fc.string({
+      unit: fc.constantFrom(...'abcxyz0123456789', 'é', '中'),
+      minLength: 1,
+      maxLength: 6,
+    }),
     weight: 2,
   },
   {
-    arbitrary: fc.string({ unit: fc.constantFrom(...ESCAPE_CHARACTERS), minLength: 1, maxLength: 5 }),
+    arbitrary: fc.string({
+      unit: fc.constantFrom(...ESCAPE_CHARACTERS),
+      minLength: 1,
+      maxLength: 5,
+    }),
     weight: 3,
   },
 );
@@ -193,14 +200,21 @@ const KEY_ALPHANUMERIC = [...'abcdefxyz0123456789', 'é', '中'];
 const generatedKeyArbitrary: fc.Arbitrary<string> = fc
   .tuple(
     fc.constantFrom('', '', '', '_'),
-    fc.array(fc.string({ unit: fc.constantFrom(...KEY_ALPHANUMERIC), minLength: 1, maxLength: 4 }), {
-      minLength: 1,
-      maxLength: 3,
-    }),
+    fc.array(
+      fc.string({ unit: fc.constantFrom(...KEY_ALPHANUMERIC), minLength: 1, maxLength: 4 }),
+      {
+        minLength: 1,
+        maxLength: 3,
+      },
+    ),
     fc.array(fc.constantFrom(...KEY_PUNCTUATION), { minLength: 2, maxLength: 2 }),
   )
   .map(([start, runs, punctuation]) =>
-    runs.reduce((key, run, index) => (index === 0 ? `${start}${run}` : `${key}${punctuation[index - 1] ?? '-'}${run}`), ''),
+    runs.reduce(
+      (key, run, index) =>
+        index === 0 ? `${start}${run}` : `${key}${punctuation[index - 1] ?? '-'}${run}`,
+      '',
+    ),
   );
 
 export const citationKeyArbitrary: fc.Arbitrary<string> = fc.oneof(
@@ -210,10 +224,24 @@ export const citationKeyArbitrary: fc.Arbitrary<string> = fc.oneof(
 
 // Affixes come from a safe grammar. The writer writes an affix with no change.
 const PREFIXES = ['', '', '', 'see', 'see also', 'e.g.', 'cf.', 'compare', 'see *the* review'];
-const BRACKETED_SUFFIXES = ['', '', '', ', p. 3', ', pp. 3–5', ', fig. 2', ' and others', ', table 1', ', *passim*', ', $n = 3$'];
+const BRACKETED_SUFFIXES = [
+  '',
+  '',
+  '',
+  ', p. 3',
+  ', pp. 3–5',
+  ', fig. 2',
+  ' and others',
+  ', table 1',
+  ', *passim*',
+  ', $n = 3$',
+];
 const TEXTUAL_SUFFIXES = ['', '', 'p. 3', 'pp. 3–5', 'fig. 2', 'chapter 4'];
 
-function citationItemArbitrary(prefixes: readonly string[], suffixes: readonly string[]): fc.Arbitrary<MdCitationItem> {
+function citationItemArbitrary(
+  prefixes: readonly string[],
+  suffixes: readonly string[],
+): fc.Arbitrary<MdCitationItem> {
   return fc
     .record({
       key: citationKeyArbitrary,
@@ -221,7 +249,13 @@ function citationItemArbitrary(prefixes: readonly string[], suffixes: readonly s
       prefix: fc.constantFrom(...prefixes),
       suffix: fc.constantFrom(...suffixes),
     })
-    .map(({ key, suppressAuthor, prefix, suffix }) => ({ key, kind: keyKind(key), suppressAuthor, prefix, suffix }));
+    .map(({ key, suppressAuthor, prefix, suffix }) => ({
+      key,
+      kind: keyKind(key),
+      suppressAuthor,
+      prefix,
+      suffix,
+    }));
 }
 
 /** P8 and G2: a bracketed or textual citation group with random items. */
@@ -234,14 +268,49 @@ export const citationGroupArbitrary: fc.Arbitrary<MdCitationGroup> = fc.oneof(
       citationItemArbitrary([''], TEXTUAL_SUFFIXES),
       fc.array(citationItemArbitrary(PREFIXES, BRACKETED_SUFFIXES), { maxLength: 2 }),
     )
-    .map(([first, rest]): MdCitationGroup => ({ type: 'citationGroup', mode: 'textual', items: [first, ...rest] })),
+    .map(([first, rest]): MdCitationGroup => ({
+      type: 'citationGroup',
+      mode: 'textual',
+      items: [first, ...rest],
+    })),
+);
+
+/**
+ * A citation group for a table cell. Pandoc finds the cells of a pipe table before it reads the
+ * citations (rule T5). A "$" in a key can then start a math span to a later "$" in the row. Then
+ * the "|" between them does not split the cells. The canonical form has no escape for "$" in a key.
+ */
+const cellCitationGroupArbitrary: fc.Arbitrary<MdCitationGroup> = citationGroupArbitrary.filter(
+  (group) => group.items.every((item) => !item.key.includes('$')),
 );
 
 // Math from a safe alphabet: balanced braces, no "$", no "%" and no white space at the ends.
-const MATH_TOKENS = ['x', 'y', 'k', '1', '2', '+', '-', '=', '^2', '_0', '\\alpha', '\\frac{a}{b}', '{x}', '(a)', '\\{', '\\}', '\\$', '|x|'];
+const MATH_TOKENS = [
+  'x',
+  'y',
+  'k',
+  '1',
+  '2',
+  '+',
+  '-',
+  '=',
+  '^2',
+  '_0',
+  '\\alpha',
+  '\\frac{a}{b}',
+  '{x}',
+  '(a)',
+  '\\{',
+  '\\}',
+  '\\$',
+  '|x|',
+];
 
 const mathArbitrary: fc.Arbitrary<string> = fc
-  .array(fc.tuple(fc.constantFrom(...MATH_TOKENS), fc.constantFrom('', '', ' ')), { minLength: 1, maxLength: 5 })
+  .array(fc.tuple(fc.constantFrom(...MATH_TOKENS), fc.constantFrom('', '', ' ')), {
+    minLength: 1,
+    maxLength: 5,
+  })
   .map((tokens) =>
     tokens
       .map(([token, space]) => token + space)
@@ -249,11 +318,14 @@ const mathArbitrary: fc.Arbitrary<string> = fc
       .trim(),
   );
 
-// Each line of display math starts with a letter. A line such as "- x" or "=" can start a block in the
-// paragraph (a list item in a list item, or a setext underline), and math has no escapes.
+// Each line of display math starts with a letter. Math has no escapes, and a line such as "- x" or
+// "=" can start a block in the paragraph. Examples are a nested list item and a setext underline.
 const displayMathArbitrary: fc.Arbitrary<string> = fc.oneof(
   { arbitrary: mathArbitrary, weight: 5 },
-  { arbitrary: fc.tuple(mathArbitrary, mathArbitrary).map(([a, b]) => `x ${a}\nk ${b}`), weight: 2 },
+  {
+    arbitrary: fc.tuple(mathArbitrary, mathArbitrary).map(([a, b]) => `x ${a}\nk ${b}`),
+    weight: 2,
+  },
   { arbitrary: fc.constant(''), weight: 1 },
 );
 
@@ -266,9 +338,14 @@ const CODE_LINE_UNITS = [...'abcx1 ;=(){}<>`~#-*', '`'];
 
 /** Code block lines with no space at the end. */
 const codeBlockValueArbitrary: fc.Arbitrary<string> = fc
-  .array(fc.string({ unit: fc.constantFrom(...CODE_LINE_UNITS), maxLength: 12 }).map((line) => line.trimEnd()), {
-    maxLength: 4,
-  })
+  .array(
+    fc
+      .string({ unit: fc.constantFrom(...CODE_LINE_UNITS), maxLength: 12 })
+      .map((line) => line.trimEnd()),
+    {
+      maxLength: 4,
+    },
+  )
   .map((lines) => lines.join('\n'));
 
 const URLS = [
@@ -312,6 +389,8 @@ interface InlineContext {
   notes: boolean;
   displayMath: boolean;
   raw: boolean;
+  /** Table cells: no "$" in citation keys (see `cellCitationGroupArbitrary`). */
+  cell: boolean;
 }
 
 const RAW_INLINES: MdRawInline[] = [
@@ -344,7 +423,9 @@ function isTextual(run: GeneratedRun | undefined): boolean {
 }
 
 function isMath(run: GeneratedRun | undefined): boolean {
-  return run?.kind === 'atom' && (run.node.type === 'inlineMath' || run.node.type === 'displayMath');
+  return (
+    run?.kind === 'atom' && (run.node.type === 'inlineMath' || run.node.type === 'displayMath')
+  );
 }
 
 function isBreak(run: GeneratedRun | undefined): boolean {
@@ -358,7 +439,15 @@ function startsWithBracket(run: GeneratedRun | undefined, before: GeneratedRun):
   if (link !== undefined && !hasMark(before.marks, link)) return true;
   if (run.kind !== 'atom') return false;
   return (
-    run.node.type === 'footnoteReference' || (run.node.type === 'citationGroup' && run.node.mode === 'bracketed')
+    run.node.type === 'footnoteReference' ||
+    (run.node.type === 'citationGroup' && run.node.mode === 'bracketed')
+  );
+}
+
+/** True if the run opens a `bold` or `italic` mark that the run before does not have. */
+function opensEmphasis(before: GeneratedRun, run: GeneratedRun): boolean {
+  return run.marks.some(
+    (mark) => (mark.type === 'bold' || mark.type === 'italic') && !hasMark(before.marks, mark),
   );
 }
 
@@ -368,8 +457,8 @@ const SPACE_RUN = (): GeneratedRun => ({ kind: 'text', text: ' ', marks: [] });
 /**
  * Change the runs into the normal form (rules N2, N4 and N5), with the limits of the canonical form:
  * - No digit directly after inline math (rule X2), and no math directly after math.
- * - A textual citation comes after text with the same marks that does not end with a letter or a digit
- *   (rule C3), or at the start. A mark does not end directly before it (rule P11).
+ * - A textual citation comes at the start, or after text with the same marks (rule C3). This text
+ *   does not end with a letter or a digit. A mark does not end directly before it (rule P11).
  * - A space separates a citation group from a link, a bracketed group or a footnote call after it.
  *   The canonical form has no escape for "[" there (rules C4, C9 and C11).
  * - A raw inline is not at a line start (a raw HTML inline there can be an HTML block).
@@ -404,11 +493,15 @@ function joinRuns(runs: GeneratedRun[]): GeneratedRun[] {
 
 /** N2: no white space at the ends and next to a hard break. No hard break at the ends. */
 function trimRuns(runs: GeneratedRun[]): GeneratedRun[] {
-  const result = runs.filter((run, index) => !(isBreak(run) && (index === 0 || index === runs.length - 1 || isBreak(runs[index + 1]))));
+  const result = runs.filter(
+    (run, index) =>
+      !(isBreak(run) && (index === 0 || index === runs.length - 1 || isBreak(runs[index + 1]))),
+  );
   result.forEach((run, index) => {
     if (run.kind !== 'text') return;
     if (index === 0 || isBreak(result[index - 1])) run.text = run.text.replace(/^[ \t]+/, '');
-    if (index === result.length - 1 || isBreak(result[index + 1])) run.text = run.text.replace(/[ \t]+$/, '');
+    if (index === result.length - 1 || isBreak(result[index + 1]))
+      run.text = run.text.replace(/[ \t]+$/, '');
   });
   return result.filter((run) => run.kind !== 'text' || run.text !== '');
 }
@@ -460,11 +553,24 @@ function applyLimits(runs: GeneratedRun[]): GeneratedRun[] {
           previous.marks.every((mark) => hasMark(run.marks, mark)) &&
           !(sameMarks(previous.marks, run.marks) && LETTER_OR_DIGIT.test(previous.text));
         if (!safe) result.push(SPACE_RUN());
-      } else if (previous.kind === 'atom' && previous.node.type === 'citationGroup' && startsWithBracket(run, previous)) {
+      } else if (
+        previous.kind === 'atom' &&
+        previous.node.type === 'citationGroup' &&
+        startsWithBracket(run, previous)
+      ) {
+        result.push(SPACE_RUN());
+      } else if (isTextual(previous) && opensEmphasis(previous, run)) {
+        // A key ends with a letter or a digit. An emphasis run after it cannot open before
+        // punctuation (CommonMark flanking), and the writer cannot write the key character as a
+        // character reference (Section 10.2).
         result.push(SPACE_RUN());
       }
     }
-    if (run.kind === 'atom' && run.node.type === 'rawInline' && (result.length === 0 || isBreak(result.at(-1)))) {
+    if (
+      run.kind === 'atom' &&
+      run.node.type === 'rawInline' &&
+      (result.length === 0 || isBreak(result.at(-1)))
+    ) {
       result.push({ kind: 'text', text: 'x ', marks: [] });
     }
     result.push(run);
@@ -503,7 +609,8 @@ function runsToNodes(runs: GeneratedRun[]): MdInline[] {
       stack.push({ mark, children });
     }
     if (run.kind === 'atom') current().push(structuredClone(run.node));
-    else if (run.marks.some((mark) => mark.type === 'code')) current().push({ type: 'inlineCode', value: run.text });
+    else if (run.marks.some((mark) => mark.type === 'code'))
+      current().push({ type: 'inlineCode', value: run.text });
     else current().push(textNode(run.text));
   });
   return root;
@@ -514,30 +621,61 @@ const SEPARATORS = [' ', ' ', ' ', ' ', '', '', ', ', '.', '-', ' (', ') ', '/']
 /** The items of one segment. A segment has one set of marks. */
 function itemArbitrary(context: InlineContext, linked: boolean): fc.Arbitrary<GeneratedRun> {
   const choices: fc.WeightedArbitrary<GeneratedRun>[] = [
-    { arbitrary: wordsArbitrary.map((text): GeneratedRun => ({ kind: 'text', text, marks: [] })), weight: 10 },
     {
-      arbitrary: codeValueArbitrary.map((text): GeneratedRun => ({ kind: 'text', text, marks: [{ type: 'code' }] })),
+      arbitrary: wordsArbitrary.map((text): GeneratedRun => ({ kind: 'text', text, marks: [] })),
+      weight: 10,
+    },
+    {
+      arbitrary: codeValueArbitrary.map((text): GeneratedRun => ({
+        kind: 'text',
+        text,
+        marks: [{ type: 'code' }],
+      })),
       weight: 2,
     },
     {
-      arbitrary: mathArbitrary.map((value): GeneratedRun => ({ kind: 'atom', node: { type: 'inlineMath', value }, marks: [] })),
+      arbitrary: mathArbitrary.map((value): GeneratedRun => ({
+        kind: 'atom',
+        node: { type: 'inlineMath', value },
+        marks: [],
+      })),
       weight: 2,
     },
   ];
   if (context.citations && !linked) {
-    choices.push({ arbitrary: citationGroupArbitrary.map((node): GeneratedRun => ({ kind: 'atom', node, marks: [] })), weight: 3 });
+    const groups = context.cell ? cellCitationGroupArbitrary : citationGroupArbitrary;
+    choices.push({
+      arbitrary: groups.map((node): GeneratedRun => ({ kind: 'atom', node, marks: [] })),
+      weight: 3,
+    });
   }
   if (context.displayMath) {
     choices.push({
-      arbitrary: displayMathArbitrary.map((value): GeneratedRun => ({ kind: 'atom', node: { type: 'displayMath', value }, marks: [] })),
+      arbitrary: displayMathArbitrary.map((value): GeneratedRun => ({
+        kind: 'atom',
+        node: { type: 'displayMath', value },
+        marks: [],
+      })),
       weight: 1,
     });
   }
   if (context.notes && !linked) {
-    choices.push({ arbitrary: fc.constant<GeneratedRun>({ kind: 'atom', node: { type: 'footnoteReference', label: '?' }, marks: [] }), weight: 1 });
+    choices.push({
+      arbitrary: fc.constant<GeneratedRun>({
+        kind: 'atom',
+        node: { type: 'footnoteReference', label: '?' },
+        marks: [],
+      }),
+      weight: 1,
+    });
   }
   if (context.raw && !linked) {
-    choices.push({ arbitrary: fc.constantFrom(...RAW_INLINES).map((node): GeneratedRun => ({ kind: 'atom', node, marks: [] })), weight: 1 });
+    choices.push({
+      arbitrary: fc
+        .constantFrom(...RAW_INLINES)
+        .map((node): GeneratedRun => ({ kind: 'atom', node, marks: [] })),
+      weight: 1,
+    });
   }
   return fc.oneof(...choices);
 }
@@ -556,9 +694,19 @@ function segmentArbitrary(context: InlineContext): fc.Arbitrary<GeneratedRun[]> 
     if (bold) marks.push({ type: 'bold' });
     if (italic) marks.push({ type: 'italic' });
     // An autolink: one text that is the URL.
-    if (link !== null && link.type === 'link' && link.url.startsWith('https://example.org/a') && !link.url.includes(' ')) {
+    if (
+      link !== null &&
+      link.type === 'link' &&
+      link.url.startsWith('https://example.org/a') &&
+      !link.url.includes(' ')
+    ) {
       return fc.oneof(
-        { arbitrary: fc.constant<GeneratedRun[]>([{ kind: 'text', text: link.url, marks: [{ type: 'link', url: link.url, title: null }] }]), weight: 1 },
+        {
+          arbitrary: fc.constant<GeneratedRun[]>([
+            { kind: 'text', text: link.url, marks: [{ type: 'link', url: link.url, title: null }] },
+          ]),
+          weight: 1,
+        },
         { arbitrary: itemsArbitrary(context, marks, true), weight: 3 },
       );
     }
@@ -566,14 +714,22 @@ function segmentArbitrary(context: InlineContext): fc.Arbitrary<GeneratedRun[]> 
   });
 }
 
-function itemsArbitrary(context: InlineContext, marks: GeneratedMark[], linked: boolean): fc.Arbitrary<GeneratedRun[]> {
+function itemsArbitrary(
+  context: InlineContext,
+  marks: GeneratedMark[],
+  linked: boolean,
+): fc.Arbitrary<GeneratedRun[]> {
   return fc
-    .array(fc.tuple(itemArbitrary(context, linked), fc.constantFrom(...SEPARATORS)), { minLength: 1, maxLength: 3 })
+    .array(fc.tuple(itemArbitrary(context, linked), fc.constantFrom(...SEPARATORS)), {
+      minLength: 1,
+      maxLength: 3,
+    })
     .map((pairs) => {
       const runs: GeneratedRun[] = [];
       pairs.forEach(([item, separator], index) => {
         runs.push({ ...item, marks: [...item.marks, ...marks] } as GeneratedRun);
-        if (index < pairs.length - 1) runs.push({ kind: 'text', text: separator, marks: [...marks] });
+        if (index < pairs.length - 1)
+          runs.push({ kind: 'text', text: separator, marks: [...marks] });
       });
       return runs;
     });
@@ -587,7 +743,10 @@ function inlineArbitrary(context: InlineContext): fc.Arbitrary<MdInline[]> {
   const cached = inlineCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const between = context.breaks
-    ? fc.oneof({ arbitrary: fc.constantFrom(...SEPARATORS), weight: 10 }, { arbitrary: fc.constant(null), weight: 1 })
+    ? fc.oneof(
+        { arbitrary: fc.constantFrom(...SEPARATORS), weight: 10 },
+        { arbitrary: fc.constant(null), weight: 1 },
+      )
     : fc.constantFrom(...SEPARATORS);
   const result = fc
     .array(fc.tuple(segmentArbitrary(context), between), { minLength: 1, maxLength: 4 })
@@ -626,7 +785,12 @@ function nodesToRuns(nodes: readonly MdInline[], marks: GeneratedMark[] = []): G
         runs.push(...nodesToRuns(node.children, [...marks, { type: 'bold' }]));
         break;
       case 'link':
-        runs.push(...nodesToRuns(node.children, [...marks, { type: 'link', url: node.url, title: node.title }]));
+        runs.push(
+          ...nodesToRuns(node.children, [
+            ...marks,
+            { type: 'link', url: node.url, title: node.title },
+          ]),
+        );
         break;
       default:
         runs.push({ kind: 'atom', node, marks });
@@ -646,6 +810,7 @@ const PARAGRAPH_CONTEXT: InlineContext = {
   notes: false,
   displayMath: true,
   raw: true,
+  cell: false,
 };
 
 function paragraphArbitrary(notes: boolean): fc.Arbitrary<MdParagraph> {
@@ -658,7 +823,15 @@ const headingArbitrary: fc.Arbitrary<MdHeading> = fc
   .tuple(
     fc.constantFrom<MdHeading['depth']>(1, 2, 3, 4, 5, 6),
     fc.oneof(
-      { arbitrary: inlineArbitrary({ ...PARAGRAPH_CONTEXT, breaks: false, displayMath: false, raw: false }), weight: 9 },
+      {
+        arbitrary: inlineArbitrary({
+          ...PARAGRAPH_CONTEXT,
+          breaks: false,
+          displayMath: false,
+          raw: false,
+        }),
+        weight: 9,
+      },
       { arbitrary: fc.constant<MdInline[]>([]), weight: 1 },
     ),
   )
@@ -675,6 +848,7 @@ const CELL_CONTEXT: InlineContext = {
   notes: false,
   displayMath: false,
   raw: false,
+  cell: true,
 };
 
 const tableArbitrary: fc.Arbitrary<MdTable> = fc
@@ -687,7 +861,10 @@ const tableArbitrary: fc.Arbitrary<MdTable> = fc
       }),
       fc.array(
         fc.array(
-          fc.oneof({ arbitrary: inlineArbitrary(CELL_CONTEXT), weight: 6 }, { arbitrary: fc.constant<MdInline[]>([]), weight: 1 }),
+          fc.oneof(
+            { arbitrary: inlineArbitrary(CELL_CONTEXT), weight: 6 },
+            { arbitrary: fc.constant<MdInline[]>([]), weight: 1 },
+          ),
           { minLength: columns, maxLength: columns },
         ),
         { minLength: 1, maxLength: 3 },
@@ -698,12 +875,10 @@ const tableArbitrary: fc.Arbitrary<MdTable> = fc
     type: 'table',
     align,
     columnWidths: null,
-    children: rows.map(
-      (cells): MdTableRow => ({
-        type: 'tableRow',
-        children: cells.map((children): MdTableCell => ({ type: 'tableCell', children })),
-      }),
-    ),
+    children: rows.map((cells): MdTableRow => ({
+      type: 'tableRow',
+      children: cells.map((children): MdTableCell => ({ type: 'tableCell', children })),
+    })),
   }));
 
 const RAW_BLOCKS: MdRawBlock[] = [
@@ -746,8 +921,15 @@ function blockquoteArbitrary(depth: number, nested: boolean): fc.Arbitrary<MdBlo
 }
 
 /** Blocks with no two adjacent lists of the same kind (rule N9 would join them). */
-function blocksArbitrary(depth: number, nested: boolean, minLength: number, maxLength: number): fc.Arbitrary<MdBlock[]> {
-  return fc.array(blockArbitrary(depth, nested), { minLength, maxLength }).map((blocks) => separateLists(blocks));
+function blocksArbitrary(
+  depth: number,
+  nested: boolean,
+  minLength: number,
+  maxLength: number,
+): fc.Arbitrary<MdBlock[]> {
+  return fc
+    .array(blockArbitrary(depth, nested), { minLength, maxLength })
+    .map((blocks) => separateLists(blocks));
 }
 
 function sameListKind(a: MdBlock | undefined, b: MdBlock): boolean {
@@ -770,11 +952,20 @@ function listArbitrary(depth: number, nested: boolean): fc.Arbitrary<MdList> {
   const nestedList = depth > 0 ? listArbitrary(depth - 1, true) : null;
   // Tight items: a paragraph, then an optional nested list (Section 10.4, the pairs of a tight item).
   const tightItem: fc.Arbitrary<MdListItem> = fc
-    .tuple(paragraphArbitrary(false), nestedList === null ? fc.constant(null) : fc.option(nestedList, { freq: 3 }))
-    .map(([paragraph, list]) => ({ type: 'listItem', children: list === null ? [paragraph] : [paragraph, list] }));
+    .tuple(
+      paragraphArbitrary(false),
+      nestedList === null ? fc.constant(null) : fc.option(nestedList, { freq: 3 }),
+    )
+    .map(([paragraph, list]) => ({
+      type: 'listItem',
+      children: list === null ? [paragraph] : [paragraph, list],
+    }));
   const looseItem: fc.Arbitrary<MdListItem> = fc
     .tuple(
-      fc.oneof({ arbitrary: paragraphArbitrary(false), weight: 6 }, { arbitrary: codeArbitrary, weight: 1 }),
+      fc.oneof(
+        { arbitrary: paragraphArbitrary(false), weight: 6 },
+        { arbitrary: codeArbitrary, weight: 1 },
+      ),
       blocksArbitrary(depth, true, 0, 2),
     )
     .map(([first, rest]) => ({ type: 'listItem', children: separateLists([first, ...rest]) }));
@@ -786,18 +977,21 @@ function listArbitrary(depth: number, nested: boolean): fc.Arbitrary<MdList> {
       spread: fc.boolean(),
     })
     .chain(({ ordered, start, delimiter, spread }) =>
-      fc.array(spread ? looseItem : tightItem, { minLength: 1, maxLength: 3 }).map((children): MdList => {
-        // N9: a list with one item that has zero or one child is tight.
-        const loose = spread && !(children.length === 1 && (children[0]?.children.length ?? 0) <= 1);
-        return {
-          type: 'list',
-          ordered,
-          start: ordered ? start : null,
-          delimiter: ordered ? delimiter : null,
-          spread: loose,
-          children,
-        };
-      }),
+      fc
+        .array(spread ? looseItem : tightItem, { minLength: 1, maxLength: 3 })
+        .map((children): MdList => {
+          // N9: a list with one item that has zero or one child is tight.
+          const loose =
+            spread && !(children.length === 1 && (children[0]?.children.length ?? 0) <= 1);
+          return {
+            type: 'list',
+            ordered,
+            start: ordered ? start : null,
+            delimiter: ordered ? delimiter : null,
+            spread: loose,
+            children,
+          };
+        }),
     );
 }
 
@@ -807,7 +1001,10 @@ const rootBlockArbitrary: fc.Arbitrary<MdBlock> = fc.oneof(
   { arbitrary: fc.constantFrom(...RAW_BLOCKS).map((block) => structuredClone(block)), weight: 1 },
 );
 
-const footnoteContentArbitrary: fc.Arbitrary<MdBlock[]> = fc.array(paragraphArbitrary(false), { minLength: 1, maxLength: 2 });
+const footnoteContentArbitrary: fc.Arbitrary<MdBlock[]> = fc.array(paragraphArbitrary(false), {
+  minLength: 1,
+  maxLength: 2,
+});
 
 /**
  * G2: a random root in normal form. Footnote references get the labels 1, 2 and so on, in order. The
@@ -815,7 +1012,10 @@ const footnoteContentArbitrary: fc.Arbitrary<MdBlock[]> = fc.array(paragraphArbi
  */
 export function treeArbitrary(): fc.Arbitrary<MdRoot> {
   return fc
-    .tuple(fc.array(rootBlockArbitrary, { minLength: 1, maxLength: 5 }), fc.array(footnoteContentArbitrary, { maxLength: 6 }))
+    .tuple(
+      fc.array(rootBlockArbitrary, { minLength: 1, maxLength: 5 }),
+      fc.array(footnoteContentArbitrary, { maxLength: 6 }),
+    )
     .map(([blocks, notes]) => {
       const children = separateLists(blocks.map((block) => structuredClone(block)));
       let count = 0;
@@ -829,14 +1029,15 @@ export function treeArbitrary(): fc.Arbitrary<MdRoot> {
         });
         block.children = runsToNodes(fixRuns(runs));
       }
-      const definitions = notes.slice(0, count).map(
-        (content, index): MdFootnoteDefinition => ({
-          type: 'footnoteDefinition',
-          label: String(index + 1),
-          children: structuredClone(content),
-        }),
-      );
-      return { type: 'root', children: [...children.filter((block) => !isEmptyParagraph(block)), ...definitions] };
+      const definitions = notes.slice(0, count).map((content, index): MdFootnoteDefinition => ({
+        type: 'footnoteDefinition',
+        label: String(index + 1),
+        children: structuredClone(content),
+      }));
+      return {
+        type: 'root',
+        children: [...children.filter((block) => !isEmptyParagraph(block)), ...definitions],
+      };
     });
 }
 

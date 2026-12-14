@@ -1,0 +1,69 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "Decimal",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Prepare the buffer:",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "orderedList",
+            "start": 1,
+            "style": "LowerAlpha",
+            "delimiter": "Period",
+            "items": [
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Dissolve 5 g NaCl.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Add water to 1 L.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Filter the buffer.",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

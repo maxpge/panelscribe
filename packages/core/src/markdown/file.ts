@@ -1,7 +1,7 @@
 // Files with front matter (docs/M2-DESIGN.md Sections 6.5 and 10.10).
 
 import { splitFrontMatter } from '../parse/front-matter.js';
-import { parseBody } from './parse.js';
+import { parseNormalized } from './parse.js';
 import { normalizeText } from './text.js';
 import type { MarkdownFile, MdRoot } from './types.js';
 import { writeChecked } from './check.js';
@@ -19,7 +19,8 @@ export function readMarkdownFile(text: string): MarkdownFile {
   return {
     frontMatter,
     body,
-    tree: parseBody(body),
+    // The body is normalized already. A second normalization would remove a second U+FEFF.
+    tree: parseNormalized(body),
     hadByteOrderMark: normalized.hadByteOrderMark,
     hadCarriageReturns: normalized.hadCarriageReturns,
     frontMatterUnclosed: split.kind === 'unclosed',

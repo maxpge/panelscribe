@@ -85,6 +85,15 @@ jobs:
       - name: Get the sidecars for the host
         run: npm run fetch-sidecars
 
+      # docs/M2-DESIGN.md Section 12.2. The script runs the pinned Pandoc 3.14 sidecar. It compares the
+      # result with the committed golden files, then it compares the result for 200 random trees (fixed
+      # seed) with the trees. The script gives exit code 1 for a difference. The fuzz run uses the
+      # "dist" folder of the core from the step "Build all workspaces".
+      - name: Check the Pandoc oracle files
+        run: |
+          node scripts/markdown-oracle.mjs --check
+          node scripts/markdown-oracle.mjs --fuzz 200 --seed 1
+
       - name: Rust lint (clippy)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 

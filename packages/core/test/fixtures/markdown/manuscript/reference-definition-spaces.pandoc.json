@@ -1,0 +1,31 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See the ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "figure",
+          "marks": [
+            {
+              "type": "link",
+              "url": "figures/growth%20curve.png",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

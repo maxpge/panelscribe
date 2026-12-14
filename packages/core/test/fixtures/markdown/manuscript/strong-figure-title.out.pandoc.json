@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "**Figure 1.**Growth curves of the tumours.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

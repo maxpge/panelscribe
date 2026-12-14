@@ -2,6 +2,7 @@
 // superscript, subscript, strikeout, bracketed spans and attribute blocks. Also the escapes of
 // rule I7 and of Pandoc `all_symbols_escapable`.
 
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import type { Code, Construct, Point, State, TokenizeContext } from 'micromark-util-types';
 import type { RawInlineReason } from '../types.js';
 import { scanAttributes } from './attributes.js';
@@ -68,7 +69,12 @@ function consumeTo(
  * Scan the content of "^x^" or "~x~" on the line (Pandoc `litBetweenNoSpace`). Returns the index
  * after the closing character, or -1.
  */
-export function scanLiteralBetween(text: string, index: number, limit: number, delimiter: string): number {
+export function scanLiteralBetween(
+  text: string,
+  index: number,
+  limit: number,
+  delimiter: string,
+): number {
   let at = index + 1;
   while (at < limit) {
     const char = text[at];
@@ -104,7 +110,10 @@ export interface RawInlineConstructs {
   attributes: Construct;
 }
 
-export function createRawInlines(state: ParseState, opaque: () => OpaqueConstructs): RawInlineConstructs {
+export function createRawInlines(
+  state: ParseState,
+  opaque: () => OpaqueConstructs,
+): RawInlineConstructs {
   /** TeX: "\" and letters, an optional "*", then groups (Section 7.7). */
   const tex: Construct = {
     name: 'pandocTexInline',
@@ -175,7 +184,11 @@ export function createRawInlines(state: ParseState, opaque: () => OpaqueConstruc
 
       function firstArgument(code: Code): State | undefined {
         if (!couldStartGroup(code)) return done(code);
-        return effects.attempt(afterOptions ? texArgumentAfterOption : texFirstArgument, nextArgument, done)(code);
+        return effects.attempt(
+          afterOptions ? texArgumentAfterOption : texFirstArgument,
+          nextArgument,
+          done,
+        )(code);
       }
 
       function nextArgument(code: Code): State | undefined {
@@ -304,7 +317,12 @@ export function createRawInlines(state: ParseState, opaque: () => OpaqueConstruc
 
   /** True if a code can start the white space before a group, or the group. */
   function couldStartGroup(code: Code): boolean {
-    return code === LEFT_BRACE || code === LEFT_BRACKET || markdownSpace(code) || markdownLineEnding(code);
+    return (
+      code === LEFT_BRACE ||
+      code === LEFT_BRACKET ||
+      markdownSpace(code) ||
+      markdownLineEnding(code)
+    );
   }
 
   /** "\ " gives U+00A0 (rule I7). "\" and a symbol that is not ASCII gives the symbol. */
@@ -318,6 +336,8 @@ export function createRawInlines(state: ParseState, opaque: () => OpaqueConstruc
       function start(code: Code): State | undefined {
         if (code !== BACKSLASH) return nok(code);
         const offset = self.now().offset;
+        // Rule T6: in a table cell, the text stops at the end of the cell, before the padding.
+        if (offset + 1 >= inlineEndAt(state, offset)) return nok(code);
         const next = charAt(state.source, offset + 1);
         if (next === undefined) return nok(code);
         if (next === ' ') type = 'pandocNonBreakingSpace';
@@ -387,7 +407,12 @@ export function createRawInlines(state: ParseState, opaque: () => OpaqueConstruc
         return function start(code: Code): State | undefined {
           const offset = self.now().offset;
           if (state.source[offset] !== delimiter) return nok(code);
-          const end = scanLiteralBetween(state.source, offset, inlineEndAt(state, offset), delimiter);
+          const end = scanLiteralBetween(
+            state.source,
+            offset,
+            inlineEndAt(state, offset),
+            delimiter,
+          );
           if (end < 0) return nok(code);
           enterRaw(self, effects, state, reason);
           return consumeTo(self, effects, end, close)(code);
@@ -421,7 +446,12 @@ export function createRawInlines(state: ParseState, opaque: () => OpaqueConstruc
         if (code !== TILDE) return nok(code);
         start = self.now().offset;
         const first = state.source[start + 2];
-        if (state.source[start + 1] !== '~' || first === undefined || first === '~' || /\s/u.test(first)) {
+        if (
+          state.source[start + 1] !== '~' ||
+          first === undefined ||
+          first === '~' ||
+          /\s/u.test(first)
+        ) {
           return nok(code);
         }
         const fail = state.strikeoutFail;
@@ -516,7 +546,7 @@ export function createRawInlines(state: ParseState, opaque: () => OpaqueConstruc
         // With a known match, the character after the "]" decides at once.
         if (end !== undefined && state.source.charCodeAt(end) !== LEFT_BRACE) return fail(code);
         enterRaw(self, effects, state, 'bracketed-span');
-        return bracketScanner(self, effects, state, opaque(), close, fail);
+        return bracketScanner(self, effects, state, opaque(), close, fail)(code);
       }
 
       function fail(code: Code): State | undefined {
@@ -598,8 +628,12 @@ function lastEnvironmentEnd(state: ParseState, name: string): number {
   return value;
 }
 
+/**
+ * True if the attribute block ends a heading line. Only spaces and tabs can follow it. Pandoc reads
+ * a closing `#` run only before the attribute block: `## a {#b} ##` is text.
+ */
 function atHeadingEnd(state: ParseState, context: TokenizeContext, end: number): boolean {
   if (!state.headingLines.has(context.now().line)) return false;
   const rest = state.source.slice(end, inlineEndAt(state, end));
-  return /^[ \t#]*$/.test(rest);
+  return /^[ \t]*$/.test(rest);
 }

@@ -2,7 +2,7 @@
 
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { pandocFromMarkdown, pandocSyntax, type SourceRecord } from './syntax/index.js';
-import { htmlTagAt, isMathEnvironment, isPandocBlockTag } from './syntax/raw.js';
+import { hasPandocScheme, htmlTagAt, isMathEnvironment, isPandocBlockTag } from './syntax/raw.js';
 import { createParseState, type ParseState } from './syntax/state.js';
 import { fenceLanguage } from './syntax/wrap.js';
 import { normalizeText } from './text.js';
@@ -25,28 +25,127 @@ export function parseBody(body: string): MdRoot {
   return parseNormalized(normalizeText(body).text);
 }
 
-/** Parse normalized text. Positions refer to the text. */
-export function parseNormalized(text: string): MdRoot {
+/**
+ * Parse normalized text. Positions refer to the text. `divide` turns step P13 on. The step parses a
+ * part of a paragraph again with `divide` off, so that it does not parse a part of a part.
+ */
+export function parseNormalized(text: string, divide = true): MdRoot {
+  // micromark removes U+FEFF at the start of the text, and then its positions do not agree with
+  // the text. normalizeText removes only one U+FEFF, and Pandoc reads a second one as text. Thus
+  // the parser reads a placeholder (unicode white space, as U+FEFF) and then puts U+FEFF back.
+  const leadingMark = text.startsWith(BYTE_ORDER_MARK);
+  const input = leadingMark ? `${MARK_PLACEHOLDER}${text.slice(1)}` : text;
   const disabled = new Set<number>();
   for (let pass = 1; ; pass += 1) {
-    const state = createParseState(text, disabled);
+    const state = createParseState(input, disabled);
     const sources: SourceRecord = new WeakMap();
-    const tree = fromMarkdown(text, {
+    const tree = fromMarkdown(input, {
       extensions: [pandocSyntax(state)],
       mdastExtensions: [pandocFromMarkdown(state, sources)],
     }) as unknown as Node;
     const fresh = [...state.unclosed].filter((offset) => !disabled.has(offset));
     if (fresh.length === 0 || pass >= MAX_PASSES) {
-      postPass(tree, state, sources);
+      new PostPass(state, sources, divide).run(tree);
+      if (leadingMark) restoreLeadingMark(tree);
       return tree as unknown as MdRoot;
     }
     for (const offset of fresh) disabled.add(offset);
   }
 }
 
+const BYTE_ORDER_MARK = '\uFEFF';
+const MARK_PLACEHOLDER = '\u3000';
+
+/** Put U+FEFF back in place of the placeholder in the first node at offset 0. */
+function restoreLeadingMark(root: Node): void {
+  let node: Node | undefined = root;
+  while (node !== undefined) {
+    if (
+      typeof node.value === 'string' &&
+      node.value.startsWith(MARK_PLACEHOLDER) &&
+      node.position?.start.offset === 0
+    ) {
+      node.value = `${BYTE_ORDER_MARK}${node.value.slice(1)}`;
+      return;
+    }
+    node = node.children?.[0];
+  }
+}
+
 // ---------------------------------------------------------------------------------------
 // Post-pass
 // ---------------------------------------------------------------------------------------
+
+/** True for a raw inline with an HTML comment or `<?...?>` (rule B14). */
+function isMarkupInline(node: Node): boolean {
+  if (node.type !== 'rawInline' || node.reason !== 'html-inline') return false;
+  const value = node.value ?? '';
+  return value.startsWith('<!--') || value.startsWith('<?');
+}
+
+/** True if the source of an HTML block is markup with text after its end text (rule B14). */
+function markupHasTextAfterEnd(source: string): boolean {
+  const end = source.startsWith('<!--')
+    ? source.indexOf('-->', 4) + 3
+    : source.startsWith('<?')
+      ? source.indexOf('?>', 2) + 2
+      : -1;
+  if (end < 3) return false;
+  const lineEnd = source.indexOf('\n', end);
+  return /\S/.test(source.slice(end, lineEnd < 0 ? source.length : lineEnd));
+}
+
+/**
+ * True if the last line of a TeX block (rule B20) has text after the matching `\end{name}`.
+ * Pandoc reads this text and the next lines as a paragraph.
+ */
+function texHasTextAfterEnd(value: string): boolean {
+  const name = /^\\begin\{([^{}\s]+)\}/.exec(value)?.[1];
+  if (name === undefined) return false;
+  const begin = `\\begin{${name}}`;
+  const end = `\\end{${name}}`;
+  let depth = 0;
+  let at = 0;
+  for (;;) {
+    const nextBegin = value.indexOf(begin, at);
+    const nextEnd = value.indexOf(end, at);
+    if (nextEnd < 0) return false;
+    if (nextBegin >= 0 && nextBegin < nextEnd) {
+      depth += 1;
+      at = nextBegin + begin.length;
+      continue;
+    }
+    depth -= 1;
+    at = nextEnd + end.length;
+    if (depth === 0) break;
+  }
+  const rest = value.slice(at);
+  return !rest.includes('\n') && /\S/.test(rest);
+}
+
+/** Remove white space and line ends at the start of a text node, and move its start. */
+function trimStart(node: Node | undefined): void {
+  if (node?.type !== 'text') return;
+  const value = node.value ?? '';
+  let count = 0;
+  while (count < value.length && /[ \t\n]/.test(value[count] ?? '')) count += 1;
+  if (count === 0) return;
+  node.value = value.slice(count);
+  const start = node.position?.start;
+  if (!start) return;
+  let { line, column } = start;
+  for (const char of value.slice(0, count)) {
+    if (char === '\n') {
+      line += 1;
+      column = 1;
+    } else {
+      column += 1;
+    }
+  }
+  start.line = line;
+  start.column = column;
+  start.offset = (start.offset ?? 0) + count;
+}
 
 const INLINE_CONTAINERS = new Set(['emphasis', 'strong', 'link']);
 
@@ -83,10 +182,13 @@ interface CallRecord {
 class PostPass {
   private readonly definitions = new Set<string>();
   private readonly calls: CallRecord[] = [];
+  /** Step P13: the blocks that replace a paragraph. */
+  private readonly replacements = new Map<Node, Node[]>();
 
   constructor(
     private readonly state: ParseState,
     private readonly sources: SourceRecord,
+    private readonly divide: boolean,
   ) {}
 
   private source(node: Node): string {
@@ -98,6 +200,7 @@ class PostPass {
     while (stack.length > 0) {
       const { node, inNote } = stack.pop() as { node: Node; inNote: boolean };
       const children = node.children ?? [];
+      this.joinMarkupLines(children);
       for (let index = 0; index < children.length; index += 1) {
         const child = children[index] as Node;
         this.block(child, inNote);
@@ -116,6 +219,7 @@ class PostPass {
             break;
         }
       }
+      this.replaceBlocks(children);
       if (node.type !== 'list') this.joinLists(children);
       else this.listItems(node);
     }
@@ -129,7 +233,9 @@ class PostPass {
       case 'html': {
         // Rule R1: no line end at the end. An HTML block with no end condition (`<!x` or
         // `<!--`) reads to the end of the text, also the last line end.
-        let value = this.source(node);
+        // The white space before the tag has no meaning. A tab in it can change its width in a
+        // new container prefix, thus the value starts at the tag.
+        let value = this.source(node).replace(/^[ \t]+/, '');
         while (value.endsWith('\n')) value = value.slice(0, -1);
         replaceNode(node, { type: 'rawBlock', value, reason: 'html-block' });
         return;
@@ -163,6 +269,7 @@ class PostPass {
       case 'heading':
         this.inline(node, inNote, []);
         this.closingHashes(node);
+        this.trailingBreak(node);
         return;
       case 'table':
         for (const row of node.children ?? []) {
@@ -223,7 +330,7 @@ class PostPass {
     }
   }
 
-  /** P12: a paragraph with a block tag or a TeX environment becomes a raw block. */
+  /** P12: a paragraph with a block tag or a TeX environment becomes a raw block. Then P13. */
   private paragraph(node: Node, inNote: boolean): void {
     const calls: CallRecord[] = [];
     const reason = this.inline(node, inNote, calls);
@@ -231,7 +338,139 @@ class PostPass {
       replaceNode(node, { type: 'rawBlock', value: this.source(node), reason });
       return;
     }
+    if (this.divide && this.divideMarkup(node)) return;
+    this.trailingBreak(node);
     this.calls.push(...calls);
+  }
+
+  /**
+   * Pandoc reads a backslash at the end of a paragraph or a heading as a hard break. Step N2 then
+   * removes the hard break. Without this step, the writer escapes the backslash, and Pandoc shows
+   * it as text.
+   */
+  private trailingBreak(node: Node): void {
+    const children = node.children ?? [];
+    const last = children[children.length - 1];
+    if (last?.type !== 'text' || typeof last.value !== 'string' || !last.value.endsWith('\\'))
+      return;
+    const end = last.position?.end.offset;
+    if (end === undefined) return;
+    let run = 0;
+    while (this.state.source[end - 1 - run] === '\\') run += 1;
+    if (run % 2 === 0) return;
+    last.value = last.value.slice(0, -1);
+    children.push({ type: 'break' });
+  }
+
+  /**
+   * Step P13 (rule B14). Pandoc reads a comment or `<?...?>` at the start of a paragraph as a raw
+   * block. Then it reads the rest as the start of a new block. If the rest is a paragraph, the step
+   * makes a raw block of each comment, and the paragraph keeps the rest. Else the full paragraph
+   * becomes one raw block, as in step P12. Gives true if the paragraph is a raw block now.
+   */
+  private divideMarkup(node: Node): boolean {
+    const children = node.children ?? [];
+    const first = children[0];
+    if (first === undefined || !isMarkupInline(first)) return false;
+    if (startOffset(first) !== startOffset(node)) return false;
+    const source = this.source(node);
+    // Markup after white space: Pandoc reads one paragraph with raw HTML. A paragraph that starts
+    // with markup is not writable, thus the full paragraph becomes a raw block with the white space.
+    const indent = this.state.indentedMarkup.get(startOffset(node));
+    if (indent !== undefined) {
+      replaceNode(node, { type: 'rawBlock', value: indent + source, reason: 'html-block' });
+      return true;
+    }
+    const markup: Node[] = [];
+    let at = 0;
+    let index = 0;
+    for (; index < children.length; index += 1) {
+      const child = children[index] as Node;
+      while (/[ \t\n]/.test(source[at] ?? '')) at += 1;
+      if (isMarkupInline(child) && source.startsWith(child.value ?? '', at)) {
+        markup.push(child);
+        at += (child.value ?? '').length;
+      } else if (child.type !== 'text' || /\S/.test(child.value ?? '')) {
+        break;
+      }
+    }
+    const rest = source.slice(at).replace(/^[ \t\n]+/, '');
+    if (rest === '') return false;
+    const blocks = parseNormalized(rest, false).children as unknown as Node[];
+    if (blocks.length !== 1 || blocks[0]?.type !== 'paragraph') {
+      replaceNode(node, { type: 'rawBlock', value: source, reason: 'html-block' });
+      return true;
+    }
+    const kept = children.slice(index);
+    trimStart(kept[0]);
+    const paragraph: Node = { type: 'paragraph', children: kept };
+    const restStart = kept[0]?.position?.start;
+    if (node.position && restStart) {
+      paragraph.position = { start: { ...restStart }, end: node.position.end };
+    }
+    const raws: Node[] = markup.map((item) => ({
+      type: 'rawBlock',
+      value: item.value ?? '',
+      reason: 'html-block',
+      ...(item.position ? { position: item.position } : {}),
+    }));
+    this.replacements.set(node, [...raws, paragraph]);
+    return false;
+  }
+
+  /** Put the blocks of step P13 in place of their paragraphs. */
+  private replaceBlocks(children: Node[]): void {
+    if (this.replacements.size === 0) return;
+    const result: Node[] = [];
+    for (const child of children) {
+      const blocks = this.replacements.get(child);
+      if (blocks === undefined) {
+        result.push(child);
+        continue;
+      }
+      this.replacements.delete(child);
+      result.push(...blocks);
+    }
+    children.length = 0;
+    children.push(...result);
+  }
+
+  /**
+   * Step P13 for markup with a blank line in it (rule B14). The HTML block ends at the line with the
+   * end text. If text follows the end text on that line, Pandoc reads this text and the next lines
+   * as a paragraph. The step joins the next paragraph to the raw block, so that the writer keeps
+   * the lines together. A TeX block (rule B20) with text after its `\end{name}` gets the same step.
+   */
+  private joinMarkupLines(children: Node[]): void {
+    let write = 0;
+    for (let read = 0; read < children.length; read += 1) {
+      const child = children[read] as Node;
+      const previous = write > 0 ? children[write - 1] : undefined;
+      if (
+        child.type === 'paragraph' &&
+        previous?.position &&
+        child.position &&
+        child.position.start.line === previous.position.end.line + 1
+      ) {
+        if (previous.type === 'html' && markupHasTextAfterEnd(this.source(previous))) {
+          this.sources.set(previous, `${this.source(previous)}\n${this.source(child)}`);
+          previous.position.end = child.position.end;
+          continue;
+        }
+        if (
+          previous.type === 'rawBlock' &&
+          previous.reason === 'tex-block' &&
+          texHasTextAfterEnd(previous.value ?? '')
+        ) {
+          previous.value = `${previous.value ?? ''}\n${this.source(child)}`;
+          previous.position.end = child.position.end;
+          continue;
+        }
+      }
+      children[write] = child;
+      write += 1;
+    }
+    children.length = write;
   }
 
   /**
@@ -284,12 +523,25 @@ class PostPass {
         replaceNode(node, { type: 'rawInline', value: this.source(node), reason: 'html-inline' });
         return;
       case 'linkReference':
-        replaceNode(node, { type: 'rawInline', value: this.source(node), reason: 'reference-link' });
+        replaceNode(node, {
+          type: 'rawInline',
+          value: this.source(node),
+          reason: 'reference-link',
+        });
         return;
       case 'image':
       case 'imageReference':
         replaceNode(node, { type: 'rawInline', value: this.source(node), reason: 'image' });
         return;
+      case 'link': {
+        // Pandoc reads an autolink with a scheme that it does not know as raw HTML or as text.
+        const source = this.source(node);
+        const url = String(node.url ?? '');
+        if (source.startsWith('<') && !url.startsWith('mailto:') && !hasPandocScheme(url)) {
+          replaceNode(node, { type: 'rawInline', value: source, reason: 'html-inline' });
+        }
+        return;
+      }
       default:
         return;
     }
@@ -389,34 +641,75 @@ class PostPass {
 
   /** P7 and P8 for the items of a list. */
   private listItems(list: Node): void {
-    let spread = Boolean(list.spread);
+    // mdast-util-from-markdown 2.1.0 also sets `list.spread` for blank lines at the end of a list
+    // in a block quote. Thus the post-pass uses only the items: an item with a blank line between
+    // its children, or a blank line between two items.
+    let spread = false;
+    let previous: Node | undefined;
     for (const item of list.children ?? []) {
       if (item.spread === true) spread = true;
+      if (previous?.position && item.position) {
+        if (item.position.start.line > previous.position.end.line + 1) spread = true;
+      }
+      previous = item;
       this.taskMarker(item);
     }
     list.spread = spread;
   }
 
-  /** P7: `[ ]`, `[x]` or `[X]` at the start of the first paragraph of an item. */
+  /**
+   * P7: `[ ]`, `[x]` or `[X]` at the start of the first paragraph of an item. Pandoc reads the
+   * inline content, thus a bracket can have a backslash escape. Text must follow the marker on its
+   * line, or the paragraph must end after the marker.
+   */
   private taskMarker(item: Node): void {
     const paragraph = item.children?.[0];
     if (!paragraph || paragraph.type !== 'paragraph') return;
     const source = this.sources.get(paragraph) ?? '';
-    const marker = source.slice(0, 3);
-    if (marker !== '[ ]' && marker !== '[x]' && marker !== '[X]') return;
-    const after = source[3];
-    if (after !== undefined && after !== ' ' && after !== '\t' && after !== '\n') return;
-    const first = paragraph.children?.[0];
-    if (!first || first.type !== 'text' || !first.value?.startsWith(marker)) return;
-    const raw: Node = { type: 'rawInline', value: marker, reason: 'task-marker' };
-    if (first.position) {
-      const start = first.position.start;
-      const middle = { line: start.line, column: start.column + 3, offset: start.offset + 3 };
-      raw.position = { start, end: middle };
-      first.position = { start: middle, end: first.position.end };
+    const match = /^(\\?\[)[ xX](\\?\])(?=[ \t\n]|$)/.exec(source);
+    if (match === null) return;
+    const marker = match[0];
+    // A marker with no text after it on its line is text if the paragraph continues (Pandoc).
+    const lineEnd = source.indexOf('\n');
+    const rest = lineEnd < 0 ? '' : source.slice(lineEnd);
+    if (/^[ \t]*$/.test(source.slice(marker.length, lineEnd < 0 ? undefined : lineEnd))) {
+      if (/\S/.test(rest)) return;
     }
-    first.value = first.value.slice(3);
-    paragraph.children = [raw, ...(paragraph.children ?? [])];
+    const children = paragraph.children ?? [];
+    const start = paragraph.position?.start.offset;
+    if (start === undefined) return;
+    const end = start + marker.length;
+    // Remove the marker from the text nodes at the start. A text node that starts at the marker
+    // can contain the marker and more text, with the escapes of the marker resolved.
+    const visible = marker.replace(/\\/g, '');
+    let index = 0;
+    for (; index < children.length; index += 1) {
+      const child = children[index] as Node;
+      const childStart = child.position?.start.offset;
+      const childEnd = child.position?.end.offset;
+      if (child.type !== 'text' || childStart === undefined || childEnd === undefined) return;
+      if (childEnd <= end) continue;
+      if (childStart >= end) break;
+      const value = child.value ?? '';
+      if (childStart !== start || !value.startsWith(visible)) return;
+      child.value = value.slice(visible.length);
+      const position = child.position as MdPosition;
+      position.start = {
+        line: position.start.line,
+        column: position.start.column + marker.length,
+        offset: end,
+      };
+      break;
+    }
+    const raw: Node = { type: 'rawInline', value: marker, reason: 'task-marker' };
+    const first = paragraph.position?.start;
+    if (first) {
+      raw.position = {
+        start: { ...first },
+        end: { line: first.line, column: first.column + marker.length, offset: end },
+      };
+    }
+    paragraph.children = [raw, ...children.slice(index)];
   }
 }
 
@@ -444,7 +737,10 @@ function cleanUp(root: Node): void {
   while (stack.length > 0) {
     const node = stack.pop() as Node;
     for (const field of EXTRA_FIELDS) {
-      if (field === 'label' && (node.type === 'footnoteDefinition' || node.type === 'footnoteReference')) {
+      if (
+        field === 'label' &&
+        (node.type === 'footnoteDefinition' || node.type === 'footnoteReference')
+      ) {
         continue;
       }
       if (field in node) delete node[field];
@@ -452,7 +748,8 @@ function cleanUp(root: Node): void {
     if (node.type === 'listItem') delete node.spread;
     if (node.type === 'code' && node.lang === undefined) node.lang = null;
     // CommonMark: a line end in a code span is a space.
-    if (node.type === 'inlineCode' && node.value?.includes('\n')) node.value = node.value.split('\n').join(' ');
+    if (node.type === 'inlineCode' && node.value?.includes('\n'))
+      node.value = node.value.split('\n').join(' ');
     const children = node.children;
     if (!children) continue;
     // P9: join adjacent text nodes, and remove empty text nodes.
@@ -472,8 +769,4 @@ function cleanUp(root: Node): void {
     node.children = result;
     for (const child of result) stack.push(child);
   }
-}
-
-function postPass(root: Node, state: ParseState, sources: SourceRecord): void {
-  new PostPass(state, sources).run(root);
 }

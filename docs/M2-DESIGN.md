@@ -153,12 +153,14 @@ flock /tmp/panelscribe-npm.lock npm install --save-exact -w packages/core <packa
 | `micromark-util-types` | 2.0.3 | dependency | A | The types of constructs and tokenizers. |
 | `micromark-extension-gfm-footnote` | 2.1.0 | dependency | A | The syntax of footnote calls and definitions. Part A wraps it (Section 7.6). |
 | `mdast-util-from-markdown` | 2.1.0 | dependency | A | Makes a tree from micromark events. Part A gives own handlers. |
+| `micromark-factory-space` | 2.1.0 | dependency | A | `factorySpace` for the wrapped CommonMark constructs (`syntax/wrap.ts`). |
+| `micromark-util-normalize-identifier` | 2.0.1 | dependency | A | The citation scanner compares a bracket with the labels of the reference definitions (rule C11), as CommonMark does. |
 | `prosemirror-model` | 1.25.13 | dependency | B | The schema and the JSON check (Section 11.1). |
 | `fast-check` | 4.11.0 | devDependency | C | Property tests (Section 12.4). |
 
 All packages and their dependencies have the MIT licence. Each part runs `node scripts/check-licences.mjs` after the install.
 
-Part A uses no other package from the micromark family directly. These packages come in as dependencies: `micromark-factory-space` 2.1.0, `micromark-util-symbol` 2.0.1, `micromark-util-normalize-identifier` 2.0.1, `decode-named-character-reference` 1.3.0, `devlop` 1.1.0, `debug` 4.4.3, `@types/mdast` 4.0.4 and `orderedmap` 2.1.1.
+Part A uses no other package from the micromark family directly. These packages come in as dependencies, for example: `micromark-util-symbol` 2.0.1, `decode-named-character-reference` 1.3.0, `devlop` 1.1.0, `debug` 4.4.3, `@types/mdast` 4.0.4 and `orderedmap` 2.1.1. `THIRD_PARTY_NOTICES.md` lists all of them.
 
 ### 5.2 Packages that M2a does not use
 
@@ -186,26 +188,30 @@ Part A uses no other package from the micromark family directly. These packages 
 packages/core/src/markdown/
   types.ts                 # Types (design step)
   index.ts                 # Public API (design step; part A fills in the bodies of its functions)
-  errors.ts                # The error classes and the stub helper (design step; no part changes it)
+  errors.ts                # The error classes (design step; no part changes it)
   runs.ts                  # A: inline content to runs and back (Section 9.3); the design step gives the signatures
   text.ts                  # A: normalizeMarkdownText, display width
   file.ts                  # A: readMarkdownFile, writeMarkdownFile
   parse.ts                 # A: parseMarkdown, the post-pass
   syntax/                  # A: micromark extensions
-    index.ts               #    pandocSyntax(state), pandocFromMarkdown()
+    index.ts               #    pandocSyntax(state), pandocFromMarkdown(), the wrapped GFM footnote constructs
     state.ts               #    per-parse state and memo (rule M6)
     wrap.ts                #    wrapped CommonMark constructs (Section 7.3)
+    chars.ts, stream.ts    #    character classes (rule M3) and helpers for constructs (Section 7.10)
+    brackets.ts            #    the bracket scanner (rules C6, M6 and M7)
     citation.ts            #    citation group and textual citation
     citation-grammar.ts    #    the pure Pandoc citation grammar
     math.ts                #    inline and display math
+    math-grammar.ts        #    the pure Pandoc math grammar
     pipe-table.ts          #    pipe table flow construct
     raw-block.ts           #    raw block flow constructs
     raw-inline.ts          #    raw inline text constructs
-    footnote.ts            #    wrapped GFM footnote constructs
+    raw.ts                 #    the block tags, math environments and URI schemes of Pandoc (Section 7.12)
     attributes.ts          #    the Pandoc attribute block recognizer
   normalize.ts             # A: normalizeMarkdownTree
   semantic.ts              # A: semanticTree
   check.ts                 # A: checkMarkdownTree
+  path.ts                  # A: tree paths as linked lists (Section 12.5)
   write/                   # A: the canonical writer
     index.ts               #    writeMarkdown
     escape.ts              #    escape rules (Section 10.3)
@@ -216,9 +222,12 @@ packages/core/src/markdown/
     schema.ts              #    proseMirrorSchemaSpec, createProseMirrorSchema
     to-prosemirror.ts      #    mdastToProseMirror
     from-prosemirror.ts    #    proseMirrorToMdast
+    path.ts                #    paths of child indexes for error messages
 ```
 
 The lead adds one line to `packages/core/src/index.ts`: `export * from './markdown/index.js';`.
+
+`packages/core/package.json` sets `"sideEffects": false`. Thus the desktop build does not contain the mapper until M3 uses it. A module of the core must not have an import for side effects only. The test `browser-safety.test.ts` finds such an import. Section 12.6 gives the size of the desktop build.
 
 ### 6.2 Functions
 
@@ -234,7 +243,7 @@ The lead adds one line to `packages/core/src/index.ts`: `export * from './markdo
 | `semanticTree(tree)` | A | Make the tree that the tests compare (Section 9.2). |
 | `readMarkdownFile(text)` | A | Normalize the text. Split the front matter with `splitFrontMatter`. Parse the body. |
 | `writeMarkdownFile(file)` | A | Write the front matter text, then one blank line, then the canonical body (Section 10.10). |
-| `isCanonicalMarkdown(body)` | A | `writeMarkdown(parseMarkdown(body)) === body`. The CLI command uses it. |
+| `isCanonicalMarkdown(body)` | A | `writeMarkdown(parseMarkdown(body)) === body`. False if the writer throws `MarkdownTreeError`. The CLI command does not use it: the command compares the full file with front matter (Section 14). |
 | `listCitations(tree)` | A | Each citation item in source order, with its group (Section 6.4). |
 | `listRawNodes(tree)` | A | Each raw node in source order. |
 | `inlineToRuns(children)`, `runsToInline(runs)` | A | In `runs.ts`. Not public. Section 9.3. `normalizeMarkdownTree` and the ProseMirror mapper use them. |
@@ -270,7 +279,11 @@ The M2b extension points:
 
 - `types.ts` declares `MdAttributes` now. `MdHeading.attributes` and `MdDisplayMath.attributes` are optional fields. M2a never sets them.
 - `types.ts` declares `MdDiv` and `MdSpan` now. M2b adds them to the unions `MdBlock` and `MdInline`.
-- The ProseMirror schema reserves the attribute `attributes` (default `null`) on `heading` and `displayMath`. M2b adds a `div` node. M2b adds a bracketed span as a mark (for example `span` with the attribute `attributes`), not as a node. A mark keeps the text in the span editable, as the comment marks of Tiptap do. M2b adds the mark at the end of the mark order. Thus the rank of the M2a marks does not change.
+- The ProseMirror schema reserves the attribute `attributes` (default `null`) on `heading` and `displayMath`. M2b adds a `div` node. M2b adds a bracketed span with text as the mark `span` with the attribute `attributes`, not as a node. A mark keeps the text in the span editable, as the comment marks of Tiptap do. M2b adds the mark at the end of the mark order. Thus the rank of the M2a marks does not change.
+- The `span` mark has `excludes: ''`. Nested spans need two marks of the same type on one text. With the default `excludes`, ProseMirror keeps only one of them.
+- In step 2 of Section 9.3 and in N5, a `span` mark matches only a `span` mark with equal attributes. A `link` mark has the same rule for `url` and `title`. If not, two adjacent spans with different attributes become one span.
+- ProseMirror cannot put a mark on empty text. Thus an empty span becomes an inline atom node, for example `spanAnchor` with the attribute `attributes`. Pandoc 3.14 writes the end of a Word comment as an empty span: `[]{.comment-end comment-id="0"}`. The attribute is `comment-id`, not `id`.
+- A span with the class `comment-start` contains the text of the comment, not the text that the comment marks. Thus M2b does not map the content of this span to a mark on the document text. M2b keeps the comment text in a node that is not part of the document text.
 - M2b removes no raw reason. For valid M2b syntax, M2b makes the new nodes in place of raw nodes with the reasons `fenced-div`, `bracketed-span`, `heading-attributes` and `math-attributes`.
 - Code that reads a tree has a default branch for a node type that it does not know.
 
@@ -280,7 +293,11 @@ The M2b extension points:
 
 The M5 resolver uses `groupIndex`, `itemIndex` and `groupSize` to divide a mixed group into runs (FORMAT.md Section 6.1). It uses `prefix` and `suffix` to find a page locator on a reference (PLAN.md Section 5).
 
-`listCitations` does not find citations in raw nodes. In M2a, the fenced divs of `legend.md` and of boxes are raw blocks. Thus M5 needs M2b (Section 16, O9).
+Citations can be in the prefix or the suffix of a citation item, for example `[see @a, p. 3 and @b]`. Pandoc reads `@b` as a textual citation in the suffix of `a`. `listCitations` also gives these citations, with the field `inAffix` set to `true`. They come after the items of their group, in source order.
+
+A footnote definition with no reference is not in the Pandoc result. `listCitations` gives the citations of such a definition with the field `inUnusedFootnote` set to `true`. M5 can show a problem for them, or ignore them.
+
+`listCitations` does not find citations in raw nodes. Section 16, O9 gives the raw nodes that can contain citations.
 
 ### 6.5 Files with front matter
 
@@ -313,8 +330,9 @@ The micromark extension `pandocSyntax(state)` contains:
 
 ### 7.2 Input text
 
-- `normalizeMarkdownText` removes U+FEFF at offset 0 only. It changes CRLF to LF, then each remaining CR to LF.
-- micromark changes U+0000 to U+FFFD. The writer writes U+FFFD. Thus a file with U+0000 changes at the first save. This is the CommonMark rule.
+- `normalizeMarkdownText` removes U+FEFF at offset 0 only. It changes CRLF to LF, then each remaining CR to LF. Pandoc 3.14 removes a CR that is not before LF. Thus `a`, CR, `b` is `a b` in Panelscribe and `ab` in Pandoc. A CR alone is rare.
+- micromark also removes U+FEFF at the start of its input. Then its positions do not agree with the text. Pandoc reads a second U+FEFF as text. Thus the parser reads a placeholder for a second U+FEFF and puts U+FEFF back in the tree.
+- micromark changes U+0000 to U+FFFD. The writer writes U+FFFD. Thus a file with U+0000 changes at the first save. This is the CommonMark rule. Pandoc 3.14 keeps U+0000.
 - Tabs stay in the text. micromark gives a tab as the codes -2 and -1 (rule M3).
 - Positions count UTF-16 code units, as JavaScript strings do.
 
@@ -335,43 +353,58 @@ Part A uses `add: 'before'` and wrapped constructs to get the same result.
 - A backtick fence that has a closing fence (rules B10 and B12).
 - An HTML start tag or end tag whose name is a Pandoc block tag (Section 7.12). For `script`, only the start tag. An HTML comment, `<?`, `<!` and CDATA do not end a paragraph. Thus `<style>` and `<span>` do not end a paragraph, but `<pre>` and `</div>` do.
 - `\begin{name}` with a matching `\end{name}`, if `name` is not a math environment (Section 7.12).
-- Inside a list item only: a list item marker (rule B6).
+- Inside a list item only: a list item marker (rules B6 and B9). This includes a Pandoc marker (`a.`, `(1)`, `#.`, `@label.`) and a marker at the start of a lazy line.
 
-Each other block construct gives `nok` if `this.interrupt` is true.
+Each other block construct gives `nok` if `this.interrupt` is true. This includes ATX headings, block quotes, thematic breaks, tilde fences, pipe tables, footnote definitions and all raw block constructs. A wrapped construct is a copy of the CommonMark construct with a new name and a guard in `tokenize`. The copy keeps the fields `continuation`, `exit`, `resolve`, `resolveAll`, `resolveTo` and `concrete`.
 
-**Block tags in a line (P12).** A Pandoc block tag or a `\begin{name}` of rule B1 in the middle of a line also ends the paragraph in Pandoc. Pandoc then reads the tag or the environment as a block. Panelscribe keeps such a paragraph as one raw block (post-pass step P12). This includes ATX headings, block quotes, thematic breaks, tilde fences, pipe tables, footnote definitions and all raw block constructs. A wrapped construct is a copy of the CommonMark construct with a new name and a guard in `tokenize`. The copy keeps the fields `continuation`, `exit`, `resolve`, `resolveAll`, `resolveTo` and `concrete`.
+**Open inline (B1a).** A line of rule B1 does not end the paragraph if it is in math or in a code span of the paragraph. Pandoc reads the inline content first. A citation key and an autolink are one item: a `$` or a backtick in them does not start math or a code span.
+
+In a list item, a code span cannot have a line that starts with a list item marker (Pandoc). Thus the marker starts a list, and the backticks are text. Math can have such a line.
+
+**Block tags in a line (P12).** A Pandoc block tag or a `\begin{name}` of rule B1 in the middle of a line also ends the paragraph in Pandoc. Pandoc then reads the tag or the environment as a block. Panelscribe keeps such a paragraph as one raw block (post-pass step P12).
 
 | Rule | Syntax | Panelscribe rule |
 |---|---|---|
-| B2 | ATX heading | `#` to `######`, then a space, a tab or the line end. Seven or more `#` give a raw block `atx-heading-level` (one line). Pandoc gives a level-7 heading. Tiptap has levels 1 to 6 only. Section 7.3.1 gives the closing `#` run. |
+| B2 | ATX heading | `#` to `######`, then a space, a tab or the line end. Seven or more `#` give a raw block `atx-heading-level` (one line). Pandoc gives a level-7 heading, but Tiptap has levels 1 to 6 only. Section 7.3.1 gives the closing `#` run. |
 | B3 | Setext heading | Only after a paragraph of one line. The post-pass changes a setext heading with a line end in its content into a paragraph (rule P6). |
 | B4 | Thematic break | CommonMark rule. It does not interrupt a paragraph. |
 | B5 | Block quote | CommonMark rule. It does not interrupt a paragraph. A lazy line continues the paragraph. |
 | B6 | List item | Markers `-`, `+`, `*`, and `1.` or `1)` with 1 to 9 digits. Outside a list item, a marker does not interrupt a paragraph. Section 7.3.1 gives the rule inside a list item. |
 | B7 | Bullet characters | A change of the bullet character does not start a new list. The post-pass joins the lists (rule P4). |
 | B8 | Pandoc list markers | A marker that CommonMark does not know gives a raw block `list-marker` (Section 7.7). Section 7.3.1 gives the markers. |
-| B9 | Nested ordered list | Inside a list item, an ordered list must start at 1. A marker with a different number is paragraph text (rule P5). |
+| B9 | Nested ordered list | Inside a list item, an ordered list must start at 1 (`1.`, `01.`). A marker with a different number ends the paragraph, and the line is paragraph text (rule P5). Section 7.3.1 gives the details. |
 | B10 | Fenced code | A backtick fence interrupts a paragraph. A tilde fence does not. |
 | B11 | Fence info | The info text after the fence is empty or one word with no white space, no backtick, no `{` and no `}`. Then the block is a code block and `lang` is the word. A word with an attribute block, or an attribute block only, gives a raw block `fenced-code-attributes`. Other info text: the construct gives `nok`, and the lines are paragraph text (Pandoc reads them as inline code). |
 | B12 | Unclosed fence | A fence with no closing fence in its container gives `nok`. The fence line is paragraph text, and the next lines are normal blocks (Pandoc). The search for the closing fence uses the memo of rule M6. |
 | B13 | Indented code | CommonMark rule. |
-| B14 | HTML block | CommonMark rule (types 1 to 7) at a block start. The block is a raw block `html-block`. It interrupts a paragraph only as rule B1 gives. |
+| B14 | HTML block | CommonMark rule (types 1 to 7) at a block start, or as an interrupt of rule B1. The value has no white space before the tag. A comment, `<?`, `<!X` or CDATA is a block only with white space after its end, or with its end on a later line. Else step P13 divides the paragraph, but after spaces the markup is inline. |
 | B15 | Pipe table | Section 7.8. |
-| B16 | Other Pandoc tables | Raw block `pandoc-table` (Section 7.7). |
+| B16 | Other Pandoc tables | Raw block `pandoc-table` (Section 7.7). A grid table needs a last separator line, and each line starts with `+` or `|`. Else the lines are paragraph text (Pandoc). |
 | B17 | Line block | Raw block `line-block` (Section 7.7). |
 | B18 | Definition list | Raw block `definition-list` (Section 7.7). |
 | B19 | YAML block | Raw block `yaml-block` (Section 7.7). |
 | B20 | TeX environment | Raw block `tex-block` (Section 7.7). It interrupts a paragraph as rule B1 gives. A math environment (Section 7.12) is never a raw block. At a block start and in a paragraph, it is a raw inline `tex-inline` in a paragraph (Pandoc). |
 | B21 | Title block | Raw block `title-block` (Section 7.7). |
-| B22 | Reference definition | Raw block `reference-definition`. If the label is a citation group (`[@a]: x`), the construct gives `nok`. Pandoc reads the line as a paragraph. |
+| B22 | Reference definition | Raw block `reference-definition`. A label that is a citation group (`[@a]: x`) gives `nok` and a paragraph, as in Pandoc. The construct `pandocLenientDefinition` reads two more Pandoc forms: spaces in the destination (`[a]: my figure`) and an attribute block (`[a]: a {width=50%}`). It adds the label to the defined labels, and a reference to the label is a raw node `reference-link`. |
 | B23 | Footnote definition | Section 7.6. |
 | B24 | Fenced div | Raw block `fenced-div` (Section 7.7). M2b changes this. |
 
 #### 7.3.1 Details of the block rules
 
-**Closing `#` run (B2).** A run of `#` at the end of a heading line is not part of the content (Pandoc). This is also true with no space before the run: `# C#` is the heading `C`. An escaped `\#` stays in the content.
+**Closing `#` run (B2).** A run of `#` at the end of a heading line is not part of the content (Pandoc). This is also true with no space before the run: `# C#` is the heading `C`. An escaped `\#` stays in the content. Pandoc reads a closing run only before an attribute block. Thus `## a {#b} ##` is a heading with the text `a {#b} ##`, and the attribute block is text.
 
-**Markers in a list item (B6).** In a list item, a line with less indentation than the item content can start a new item or a new list. Each CommonMark marker can do this (micromark already does). A line with the full indentation interrupts the paragraph only with a bullet marker or the ordered marker `1.` or `1)`. Then it starts a nested list. Pandoc also ends the paragraph at `2.`, `a.`, `(1)` and `#.`. Section 8.2 lists this difference.
+**Setext headings (B3).** An attribute block at the end of the text line of a setext heading gives a raw node `heading-attributes`, as for an ATX heading. The underline must start at the start of the container content. An underline with spaces before it is paragraph text (Pandoc).
+
+**Markers in a list item (B6 and B9).** In a list item, a line with less indentation than the item content can start a new item or a new list. Each CommonMark marker can do this (micromark already does). A paragraph that starts in a list item ends at each line that starts with a list marker (Pandoc). The marker can have 0 to 3 spaces after the content indentation:
+
+- A bullet marker, `1.`, `1)` or `01.` starts a nested list.
+- Another number (`2.`, `10)`) ends the paragraph. The line is the start of a new paragraph (construct `pandocListParagraphEnd`).
+- A Pandoc marker (`a.`, `i.`, `(1)`, `#.`, `@label.`) ends the paragraph. The line starts a raw block `list-marker` (rule B8). Pandoc reads a nested list if the number of the marker is 1, else a paragraph. The raw block keeps the text for both cases.
+- A marker at the start of a lazy line (`- a↵b. c`) ends the paragraph and the list. The line starts a block after the list.
+- A marker in open math does not end the paragraph (rule B1a). A code span does not stop the marker: in a list, Pandoc ends the paragraph before the end of the code span.
+- A line with 4 or more spaces after the content indentation continues the paragraph.
+
+Outside a list item, a marker does not end a paragraph (`a↵b. c` and `> a↵> b. c` are one paragraph).
 
 **Pandoc list markers (B8).**
 
@@ -387,18 +420,19 @@ The grammar is the Pandoc 3.14 grammar (`Parsing/Citations.hs` and `Readers/Mark
 
 | Rule | Item | Grammar |
 |---|---|---|
-| C1 | Key | The first character is a letter or digit, `_` or `*`. Each next character is a letter, a digit or `_`. A character of `:.#$%&-+?<>~/` is part of the key only if a letter, a digit or `_` follows it. `:` or `/` is also part of the key if `/` follows it. "Letter or digit" is the Unicode categories L and N (Haskell `isAlphaNum`), and a combining mark (category M) ends the key. |
-| C2 | Braced key | `@{` text `}`. The braces in the text must balance. The text has no white space. The key is the text. `@{}` gives a citation with an empty key (Pandoc). |
-| C3 | Key start | `@`, or `-@` for SuppressAuthor. The source character before the `@` (or the `-`) is not a letter, not a digit and not `.`. Thus `x²@b` is text. An escape is not text for this rule: `a\.@b` gives a citation. The `@` does not come directly after the closing delimiter of emphasis or strong emphasis (rule P11). |
+| C1 | Key | The first character is a letter or digit, `_` or `*`, and each next character is a letter, a digit or `_`. A character of `:.#$%&-+?<>~/` is part of the key only before a letter, a digit or `_` (`:` and `/` also before `/`). "Letter or digit" is the Unicode categories L and N (Haskell `isAlphaNum`), and a combining mark (category M) ends the key. |
+| C2 | Braced key | `@{` text `}`. The braces in the text must balance, and the text has no white space. The key is the text, and `@{}` gives a citation with an empty key (Pandoc). |
+| C3 | Key start | `@`, or `-@` for SuppressAuthor. The source character before the `@` (or the `-`) is not a letter, not a digit and not `.` (thus `x²@b` is text). An escape is not text for this rule: `a\.@b` gives a citation. The `@` does not come directly after the closing delimiter of emphasis or strong emphasis (rule P11). |
 | C4 | Bracketed group | `[`, optional white space, one or more items separated by `;`, optional white space, `]`. The group is not a citation group if `(`, `{` or `[` follows the `]`. |
 | C5 | Item | Prefix, key, suffix. The prefix is the text before the first key at bracket depth 0. A prefix with `;` at depth 0 is not valid. The suffix is the text up to the next `;` or `]` at depth 0. |
-| C6 | Opaque units | Escapes, code spans, math and balanced brackets are opaque in the bracket scanner. A `;`, `]` or `@` in an opaque unit has no effect. |
+| C6 | Opaque units | Escapes, code spans, math and balanced brackets are opaque in the bracket scanner. A `;`, `]` or `@` in an opaque unit has no effect. In a citation list, a key (C1 to C3) is also opaque: `[@{a$}; @b]` has no math. This scanner has its own memo. |
 | C7 | Suffix space | In a bracketed group, the suffix starts with a space if there is white space after the key. Line ends in an affix become one space. A line end in inline math stays. |
 | C8 | Failure | `[@a;]` and `[@a; and so on]` do not give bracketed groups. Then `@a` in them can be a textual citation. |
 | C9 | Textual group | A key (C1 to C3), then optional white space with at most one line end, then an optional bracket (C11). A bracket with a citation list (`@a [@b; @c]`) adds items. A bracket with a suffix (`@a [p. 3]` or `@a [p. 3; @b]`) gives the suffix of the first item. |
 | C11 | Bracket after a key | The bracket is not part of the group if it starts with `[^`, or if `[`, `(` or `{` follows it. It is also not part of the group if its label is a reference definition label (`this.parser.defined`). |
 | C10 | Reference definition | A line `[@a]: x` is a paragraph with a citation group, not a reference definition (rule B22). |
 | C12 | Example label | At a block start, `@a.` or `@a)` and a space or the line end is an example list marker (rule B8), not a citation. In a paragraph, Pandoc changes a textual citation whose key is the label of an example list into a number. Panelscribe keeps the citation. Section 8.2 lists this difference. |
+| C13 | Emphasis in a group | Pandoc reads the text after an emphasis opener in the bracket content as emphasis, thus the opener can stop the group. An opener is a run of `*` or `_` with no white space after it, and no letter or digit before a `_` run. The group stops if no later delimiter of the same character follows, or if a citation key starts before it. The writer checks the normalized affix again (C7). |
 
 **Kinds.** `kind` is `reference` if the key starts with a reserved prefix (`findReservedPrefix`). The parser does not check the ID after the prefix. M5 does this.
 
@@ -426,7 +460,7 @@ The rules are the Pandoc 3.14 rules (`Parsing/Math.hs`, function `mathWith`). Th
 |---|---|---|
 | X1 | Inline open | `$`, with no white space and no line end after it. |
 | X2 | Inline close | `$`, with no white space and no line end before it, and no digit `0` to `9` after it. |
-| X3 | Display | `$$` opens, and the next `$$` closes. White space after `$$` can occur. A blank line ends the search. The content has one or more characters and does not start with `$`. Thus `$$$$` is text, and `$$ $$` is display math with an empty value. |
+| X3 | Display | `$$` opens, and the next `$$` closes. White space after `$$` can occur, and a blank line ends the search. The content has one or more characters and does not start with `$`. Thus `$$$$` is text, and `$$ $$` is display math with an empty value. |
 | X4 | Escape | `\` and the next character are one unit. `\$` does not close. |
 | X5 | Braces | `{` ... `}` is a group. A `$` in a group does not close: `$\text{a $ b}$` is one math node. |
 | X6 | Comment | `%` starts a TeX comment to the line end. A `$` in a comment does not close. A comment needs a line end after it, with no blank line. Else the search fails and the text is not math: `$5%$` and `$\text{%}$` are text (Pandoc). |
@@ -439,14 +473,14 @@ The rules are the Pandoc 3.14 rules (`Parsing/Math.hs`, function `mathWith`). Th
 
 ### 7.6 Footnotes
 
-Part A wraps the two constructs of `micromark-extension-gfm-footnote` and writes own `fromMarkdown` handlers.
+Part A wraps the two constructs of `micromark-extension-gfm-footnote` and writes own `fromMarkdown` handlers. The GFM construct for `![^label]` runs only if the source before the `]` can be such a label (rule M6).
 
 | Rule | Item | Rule |
 |---|---|---|
 | F1 | Label | One or more characters with no white space, no `^`, no `[` and no `]`. The post-pass changes a footnote call with a different label into a raw inline `reference-link`. It changes such a definition into a raw block `footnote-definition`. |
 | F2 | Match | A call matches a definition with the same label. The match is case-sensitive (Pandoc). A call with no match is text. |
 | F3 | Interrupt | A definition does not interrupt a paragraph (rule B1), but with one exception. In a footnote definition, a line that starts with `[^label]:` ends the definition and starts the next definition. Thus `[^1]: a` and `[^2]: b` on two adjacent lines give two definitions (Pandoc). The parse state counts the open definitions, as rule M5 does for lists. |
-| F4 | Content | The first line after `[^label]:` and the lines with 4 or more spaces of indentation. Lazy lines continue a paragraph, but not a line of rule F3. A blank line followed by a line with less indentation ends the definition. Pandoc also ends the definition at a line that starts with `[^label]` and no `:`. Section 8.2 lists this difference. |
+| F4 | Content | The first line after `[^label]:` and the lines with 4 or more spaces of indentation. Lazy lines continue a paragraph, but not a line of rule F3. A blank line followed by a line with less indentation ends the definition. Pandoc also ends the definition at a line that starts with `[^label]` and no `:` (a difference of Section 8.2). |
 | F5 | Call in a note | A call in a footnote definition is text (Pandoc). |
 | F6 | Duplicates | Two definitions with the same label stay in the tree. A call refers to the last definition (Pandoc). |
 | F7 | Unused | A definition with no call stays in the tree. Pandoc drops it. Panelscribe keeps the text. |
@@ -474,7 +508,7 @@ A raw node keeps the exact source text. The application shows it as plain text a
 | `pipe-table-shape` | A pipe table that Pandoc changes | Section 7.8 | The end of the table |
 | `reference-definition` | `[x]: url` | CommonMark definition | CommonMark definition end |
 | `table-caption` | `: Caption` or `Table: Caption` before or after a pipe table | The caption or the table | The end of the table or the caption |
-| `tex-block` | `\begin{figure}` ... `\end{figure}` | `\begin{name}` at a block start or at a line of rule B1, if `name` is not a math environment. Also a paragraph of step P12. | The end of the line with the matching `\end{name}` (nested environments with the same name count), or the end of the paragraph. With no matching `\end{name}`, the construct gives `nok`. |
+| `tex-block` | `\begin{figure}` ... `\end{figure}` | `\begin{name}` at a block start or at a line of rule B1, if `name` is not a math environment, or a paragraph of step P12. | The end of the line with the matching `\end{name}` (nested environments with the same name count), or the end of the paragraph. With no matching `\end{name}`, the construct gives `nok`. |
 | `title-block` | `% Title` | `%` at offset 0 of the body | The first blank line |
 | `yaml-block` | `---`, `key: value`, `---` | A line `---` (and spaces) at a block start, followed by a line that is not blank | The next line `---` or `...`. With no closing line, the construct gives `nok`. |
 
@@ -485,7 +519,7 @@ A raw node keeps the exact source text. The application shows it as plain text a
 | `attributes` | `` `x`{.r} ``, `[a](u){.c}` | An attribute block directly after a code span or a link. The raw node contains the code span or the link and the attribute block. |
 | `bracketed-span` | `[text]{.class}` | `[`, balanced brackets, `]`, then an attribute block directly after. |
 | `heading-attributes` | `## Title {#sec:x}` | An attribute block at the end of a heading line, after white space. The heading stays a heading. The raw node is its last child. |
-| `html-inline` | `<span>`, `<br>`, `<!-- x -->` | CommonMark raw HTML, if the tag is not a Pandoc block tag (Section 7.12). A block tag in a paragraph gives step P12. |
+| `html-inline` | `<span>`, `<br>`, `<!-- x -->`, `<foo:bar>` | CommonMark raw HTML, if the tag is not a Pandoc block tag (Section 7.12). A block tag in a paragraph gives step P12. Also an autolink with a scheme that Pandoc does not know (rule I4). |
 | `image` | `![alt](src)`, `![alt][ref]` | A CommonMark image. |
 | `inline-note` | `^[text]` | `^[`, balanced brackets, `]`. |
 | `math-attributes` | `$$ x $$ {#eq:id}` | An attribute block after display math, after optional spaces. The display math stays. Pandoc reads the attribute block as text. pandoc-crossref (M7) uses it. |
@@ -523,8 +557,8 @@ The rules are the Pandoc 3.14 rules (`Readers/Markdown.hs`, functions `pipeTable
 | T2 | The header row contains a `\|` outside code spans, math, raw HTML, TeX and escapes. |
 | T3 | The delimiter row has cells of `:?-+:?`, separated by `\|` or `+`. The number of delimiter cells is the number of columns. |
 | T4 | Each body row contains a `\|` (T2). A line with no `\|` ends the table. A blank line ends the table. |
-| T5 | Cells split at a pipe character only outside code spans, inline math, raw HTML, TeX and escapes. A backslash before a pipe character makes the pipe part of the cell text. Links and brackets are not opaque: `[x\|y](u)` and `[@a\|b]` in a cell give two cells. In a code span, `\|` stays as two characters: `` `x\|y` `` gives the code `x\|y`. |
-| T6 | The parser trims the cell text. Then it parses the text as inline content. |
+| T5 | Cells split at a pipe character only outside code spans, inline math, raw HTML, TeX and escapes (`\|` gives a pipe character in the cell). Raw HTML is a comment or a tag with Pandoc names: a letter, and then letters, digits, `_`, `:` or `-`. Thus `<a; b \| c>` and `<a.b \| c>` are not tags. Autolinks, links and brackets are not opaque: `[x\|y](u)` and `[@a\|b]` in a cell give two cells. In a code span, `\|` stays as two characters: `` `x\|y` `` gives the code `x\|y`. |
+| T6 | The parser trims the cell text. Then it parses the text as inline content. A `\` at the end of the trimmed text is text, not a hard break: Pandoc reads `\| a\ \|` as the text `a\`. |
 | T7 | A header row with fewer cells than columns gets empty cells. A body row with fewer cells gets empty cells. |
 | T8 | A header row or a body row with more cells than columns: Pandoc drops the cells. Empty cells at the end of a row do not count, for example the empty cell after a closing pipe. If a dropped cell has text, Panelscribe makes a raw block `pipe-table-shape` of the full table. |
 | T9 | Alignment: `:--` left, `--:` right, `:-:` center, `---` null. |
@@ -536,10 +570,10 @@ The rules are the Pandoc 3.14 rules (`Readers/Markdown.hs`, functions `pipeTable
 | Rule | Syntax | Rule |
 |---|---|---|
 | I1 | Emphasis | The CommonMark algorithm (micromark attention). Section 8.2 lists the differences from Pandoc. |
-| I2 | Code span | CommonMark rule. Line ends become spaces. Pandoc removes all white space at the start and the end of the value. CommonMark removes one space at each end, and only if both ends have a space. The oracle compares the values with no white space at the ends (Section 12.2). |
+| I2 | Code span | CommonMark rule, and line ends become spaces. Pandoc removes all white space at the start and the end of the value. CommonMark removes one space at each end, and only if both ends have a space. The oracle compares the values with no white space at the ends (Section 12.2). |
 | I3 | Link | Inline links only. The parser decodes the destination and the title. |
-| I4 | Autolink | `<scheme:...>` and `<name@host>`. The tree has a link with the URL as text. An e-mail autolink gets the URL `mailto:` and the address. |
-| I5 | Hard break | `\` at the line end, or two or more spaces at the line end. |
+| I4 | Autolink | `<scheme:...>` and `<name@host>`. The tree has a link with the URL as text, and an e-mail autolink gets the URL `mailto:` and the address. Pandoc reads only the schemes of its list (`PANDOC_URI_SCHEMES` in `syntax/raw.ts`; part A tested each scheme with the Pandoc sidecar). The match is not case-sensitive, and an autolink with a different scheme is a raw inline `html-inline` (step P1). |
+| I5 | Hard break | `\` at the line end, or two or more spaces at the line end. Pandoc first expands each tab to the next tab stop of 4 columns. Thus white space with a tab is a hard break if its width is 2 or more. |
 | I6 | Escape | `\` and an ASCII punctuation character. |
 | I7 | Space escape | `\` and a space give U+00A0 (Pandoc). The wrapped character escape construct handles this. |
 | I8 | Character reference | CommonMark rule (`&amp;`, `&#169;`). |
@@ -555,8 +589,8 @@ The rules are the Pandoc 3.14 rules (`Readers/Markdown.hs`, functions `pipeTable
 | M3 | Use `markdownSpace(code)` and `markdownLineEndingOrSpace(code)`. A tab is the code -2, followed by -1 codes. Never compare with 9 or 32 only. |
 | M4 | A construct that refuses to interrupt a paragraph checks `this.interrupt`. |
 | M5 | Rule B6 and rule B9 need to know if the line is in a list item. Part A keeps a count of open list containers in the parse state. The wrapped list construct increments the count when a list container starts (not in an `effects.check`), and its `exit` decrements it. Fixtures test each case of B6 and B9. If this method does not work, part A uses a post-pass and records the change here. |
-| M6 | A scanner that looks for a closing delimiter records each failed search in a memo of the parse state, by start offset. The bracket scanner records the match of each `[` that it passes. A later search uses the memo. Thus the scanners read each character a limited number of times. This rule applies to brackets, math groups, closing code fences, fenced divs, YAML blocks, TeX environments and Pandoc tables. |
-| M7 | Depth limit: a citation group candidate at bracket depth more than 32 is not a citation group. A brace group depth more than 64 in math ends the math search. |
+| M6 | A scanner that looks for a closing delimiter records each failed search in a memo of the parse state, by start offset. The bracket scanner records the match of each `[` that it passes. A later search uses the memo, and thus the scanners read each character a limited number of times. This rule applies to brackets, braced keys, math groups, closing code fences, fenced divs, YAML blocks, TeX environments and Pandoc tables. A search back in the events keeps its last result, and reads only the new events. |
+| M7 | Depth limit: a citation group candidate at bracket depth more than 32 is not a citation group. A brace group depth more than 64 in math ends the math search. A list item marker at a list depth more than 100 is text. The reason: the time of mdast-util-from-markdown 2.1.0 for lists is the list depth multiplied by the number of events. |
 | M8 | `this.parser.defined` gives the reference definition labels of the document. Rule C9 uses it. |
 
 ### 7.11 Post-pass
@@ -565,18 +599,20 @@ The post-pass runs once on the tree from `fromMarkdown`. It changes the tree in 
 
 | Step | Change |
 |---|---|
-| P1 | `html` (flow) becomes a raw block `html-block`. `html` (text) becomes a raw inline `html-inline`. |
+| P1 | `html` (flow) becomes a raw block `html-block`. `html` (text) becomes a raw inline `html-inline`. An autolink with a scheme that Pandoc does not know becomes a raw inline `html-inline` (rule I4). |
 | P2 | `definition` becomes a raw block `reference-definition`. `linkReference` becomes a raw inline `reference-link`. `image` and `imageReference` become a raw inline `image`. |
 | P3 | Footnotes: rules F1, F2, F5 and F6. |
 | P4 | Two adjacent lists in one parent join if both are bullet lists. Two adjacent ordered lists with the same delimiter also join. The joined list is loose if a blank line was between them. |
 | P5 | A nested ordered list with a start number that is not 1, in a list item, becomes paragraph text (rule B9). |
 | P6 | A setext heading with a line end in its content becomes a paragraph. The underline becomes text after a soft line end. |
-| P7 | A list item whose first paragraph starts with `[ ]`, `[x]` or `[X]` and a space gets a raw inline `task-marker` for these three characters. |
-| P8 | `list.spread` becomes true if a `listItem.spread` is true. The post-pass removes the `listItem.spread` fields. |
+| P7 | A list item whose first paragraph starts with `[ ]`, `[x]` or `[X]` and a space gets a raw inline `task-marker` for these characters. A bracket can have a backslash escape, because Pandoc finds the marker in the inline content. A marker at the end of its line is text if the paragraph continues. The writer then writes the space after the marker as `&#32;`. |
+| P8 | `list.spread` becomes true if a `listItem.spread` is true, or if a blank line is between two items. The post-pass does not use the `spread` of the mdast `list` node. The reason: mdast-util-from-markdown 2.1.0 also sets it for a blank line at the end of a list in a block quote. The post-pass removes the `listItem.spread` fields. |
 | P9 | Adjacent text nodes join. The post-pass removes empty text nodes. |
 | P10 | The post-pass removes the fields that `types.ts` does not have: `checked`, `meta`, `identifier`, `referenceType`, `data`. |
 | P11 | A textual citation group directly after an emphasis node or a strong node becomes text (rule C3). |
 | P12 | A paragraph that contains a raw inline `html-inline` with a Pandoc block tag, or a `\begin{name}` of rule B1, becomes one raw block. The reason is `html-block` or `tex-block`, for the first such raw inline. The value is `sliceSerialize` of the paragraph token. Pandoc splits such a paragraph into blocks. The raw block keeps all the text, and the export does not change. |
+| P13 | Rule B14: Pandoc reads a comment or `<?...?>` at the start of a paragraph as a raw block. The rest of the line starts a new block. If the rest is a paragraph, each comment becomes a raw block `html-block`, and the paragraph keeps the rest. Else the full paragraph becomes one raw block, as in step P12. First, a paragraph on the next line joins an HTML block or a TeX block (B20) with text after its end. |
+| P14 | Pandoc reads a backslash at the end of a paragraph or a heading as a hard break. The step changes the backslash into a hard break. Step N2 then removes it (Section 8.2). Without this step, the writer escapes the backslash, and Pandoc shows it as text. |
 
 ### 7.12 Block tags and environments
 
@@ -694,13 +730,14 @@ The table gives the most important differences from the experiments. "Para" incl
 | `a\ b` | Non-breaking space | Text `a\ b` | Pandoc | I7 |
 | `a\b` | Raw TeX `\b` | Text `a\b` | Pandoc | Section 7.7 |
 | `<http://x>` | Link with class `uri` | Link | Link | I4 |
+| `<foo:bar>` (a scheme that Pandoc does not know) | Raw HTML | Link | Raw inline | I4 |
 | `[a](<b c>)` | URL `b%20c` | URL `b c` | URL `b c`. The oracle changes spaces to `%20`. | Section 12.2 |
 | `http://x.org` | Text | Text | Same | I9 |
 | `![a](b.png)` alone | Figure | Paragraph with an image | Raw inline | Section 7.7 |
 
 ### 8.2 Differences that stay
 
-Panelscribe keeps the CommonMark result in these cases. Each case is rare. A fixture with the tag `known-difference` covers each case. The oracle does not compare these fixtures with Pandoc.
+Panelscribe keeps the CommonMark result in these cases. Most cases are rare. The emphasis cases are not rare in manuscripts: a bold label with punctuation and no space after it (`**Note:**the`, `**(A)**Tumour`, `**Figure 1.**Growth`, `**95%**of`). Open issue O4 tracks them. A fixture with the tag `known-difference` covers each case. The oracle does not compare these fixtures with Pandoc.
 
 In most cases, the first save does not change the Pandoc reading, because the writer writes the same text again (acceptance A10). In the cases with "Yes" in the column "Save changes Pandoc", the first save changes the Pandoc reading. The fixture also gets the tag `pandoc-changes`.
 
@@ -709,18 +746,27 @@ In most cases, the first save does not change the Pandoc reading, because the wr
 | `***a***` | Strong with emphasis inside | Emphasis with strong inside | No | The marks are the same. The semantic tree has marks as sets (Section 9.2). |
 | `*foo**bar*` | Text | Emphasis | Yes | The Pandoc emphasis algorithm is different from CommonMark. A new algorithm is a large risk (open issue O4). |
 | `*(a)*b`, `*a.*b` | Emphasis | Text | Yes | As above. |
-| `**Terms.**Tumour` | Strong | Text | Yes | As above. This pattern occurs in manuscripts: a bold term, a full stop and no space. |
+| `**Terms.**Tumour`, `**Note:**the`, `**(A)**Tumour`, `**95%**of` | Strong | Text | Yes | As above. These patterns occur in manuscripts: a bold label, a punctuation character and no space. |
 | `*a *b* c*` | Different nesting | CommonMark nesting | Yes | As above. |
-| `- a↵  2. b`, `- a↵  b. c` (tight) | Two paragraphs in the item | One paragraph `a 2. b` | No | Pandoc ends a paragraph in a list item at each list marker (rule B6). The canonical writer cannot write two paragraphs with no blank line. The text is the same. |
-| `- a↵  (1) b`, `- a↵  #. b` | Nested ordered list | One paragraph `a (1) b` | No | As above. |
 | `-↵↵  a` | Item with the paragraph `a` | Empty item, then a paragraph | Yes | In CommonMark, an item with an empty first line ends at a blank line. |
 | `[^1]: a↵[^2] b` | The note ends before `[^2]` | `[^2] b` is a lazy line of the note | Yes | Rule F4. Rare. |
 | `(@a) x↵↵See @a.` | `See 1.` | Citation `@a` | No | Rule C12. An example label that is also a citation key is rare. |
-| `a \begin{x}y↵↵z\end{x}` | One raw TeX block | Two paragraphs | No | A TeX environment in a paragraph with a blank line in it. Rare. |
+| `a \begin{x}y↵↵z\end{x}` | One raw TeX block | Two paragraphs | Yes | A TeX environment in a paragraph with a blank line in it. Rare. |
 | ```` x ````a```b ```` | Code `a` after one backtick | Text | Yes | Pandoc closes a code span with a part of a longer backtick run. Rare. |
-| A math brace group more than 64 levels deep | Math | Text | No | Rule M7. |
-| `# a\` | Heading with a line break | Heading `a\` | Yes | The writer escapes the backslash. Rare. |
-| `[^1]: # H` | Paragraph `# H` in the note | Heading in the note | No | Rare. |
+| A math brace group more than 64 levels deep | Math | Text | Yes | Rule M7. The writer escapes the `$` and the braces. |
+| A list more than 100 levels deep | Nested lists | The marker at level 101 is text | Yes | Rule M7. The writer escapes the marker. |
+| `::: note↵a` (no closing line) | A div to the end of the container | Paragraph `::: note a` | Yes | Rule B24 and Section 7.7. M2b changes this. |
+| `a\`, `# a\` (a backslash at the end of a paragraph or a heading) | A line break at the end | The normal form removes the hard break (N2) | Yes | The output has no line break at the end. Pandoc shows no visible change for most output formats. |
+| `\`↵`a` (a hard break at the paragraph start) | A line break, then `a` | The normal form removes the hard break (N2) | Yes | The editor cannot show a line break before the first word. Rare. |
+| `[^1]: # H` | Paragraph `# H` in the note | Heading in the note | Yes | Rare. |
+| `[a](u (t))` | Link with the destination `u (t)` | Link with the title `t` | Yes | CommonMark reads a title in parentheses. Rare. |
+| `-↵foo`, `>↵foo` | An item or a quote with `foo` | An empty item or quote, then a paragraph | Yes | Pandoc reads a lazy line after an empty first line. Rare. |
+| `> - x↵- the` | The second item is in the quote | A new list after the quote | Yes | In Pandoc, a list marker with no `>` continues the list in the quote. Rare. |
+| `[^1]:↵  y` (less than 4 spaces) | `y` is in the note | An empty note, then a paragraph | Yes | Pandoc reads a lazy line after an empty first line. Rare. |
+| `- ⇥<div>↵  </div>` (a tab after the marker) | The block is in the item | `</div>` is after the list | Yes | Pandoc and CommonMark calculate the content indentation after a tab differently. Rare. |
+| `> $y↵: z$` (a lazy line in math) | A definition list in the quote | Inline math in the quote | No | Pandoc adds a lazy line to the quote and then reads the blocks. Rare. |
+| `[x][l](u)` with no definition of `l` | Text | Text `[x]`, then a link | Yes | Pandoc reads a reference link with no definition as text. Rare. |
+| `\| [@{a$b}] \| b \|` with a code span `` `x$` `` in the next row | Line block | Table with a citation | No | Pandoc reads `$` in the braced key as the start of math when it splits the cells. Rare. |
 
 The writer must not make these cases from a tree. Section 10 gives the rules.
 
@@ -733,7 +779,7 @@ The writer and `semanticTree` use the normal form. The steps run in this order. 
 | Step | Change |
 |---|---|
 | N1 | Each LF in a text node becomes a space (a soft line end). Adjacent text nodes join. N1 removes empty text nodes. |
-| N2 | N2 removes spaces and tabs at the start and the end of the inline content of a paragraph, a heading and a table cell. It removes spaces and tabs directly before and after a hard break. It removes a hard break at the start or the end of the content. A hard break in a heading becomes a space. |
+| N2 | N2 removes spaces and tabs at the start and the end of the inline content of a paragraph, a heading and a table cell. It removes spaces and tabs directly before and after a hard break, and a hard break at the start or the end of the content. Exception: a hard break at the start of a paragraph stays before a raw inline comment or `<?` (rule B14). Else the comment is a raw block. A hard break in a heading becomes a space. |
 | N3 | Inline content becomes a list of runs. A run is a text with a set of marks (`link`, `bold`, `italic`, `code`), or an inline atom with a set of marks. `inlineCode` is a text run with the mark `code`. |
 | N4 | Spaces and tabs at the start and the end of a `bold` span or an `italic` span lose that mark. A span is a maximum sequence of runs with the mark. |
 | N5 | Adjacent runs with the same text kind and the same marks join. |
@@ -777,7 +823,7 @@ The writer writes the normal form of the tree (Section 9.1). Its output agrees w
 | Rule | Rule |
 |---|---|
 | W1 | One blank line separates two blocks. The output ends with one LF. A tree with no blocks gives "". |
-| W2 | No line ends with a space or a tab. The writer adds no tabs. |
+| W2 | No line ends with a space or a tab. The writer adds no tabs. Exception: the writer does not change the value of a code block, a math node or a raw node. Such a value can have a space or a tab at the end of a line. |
 | W3 | Container prefixes: a block quote adds `> ` to each line, and `>` to an empty line. A list item adds its content indentation (Section 10.4) to each line after the first, and nothing to an empty line. |
 | W4 | A paragraph is one line. A hard break is `\` and LF. Inline math and raw inlines keep their line ends. |
 | W5 | A heading is `#` (1 to 6 times), one space, then the inline content. An empty heading is the `#` characters only. |
@@ -785,6 +831,15 @@ The writer writes the normal form of the tree (Section 9.1). Its output agrees w
 | W7 | A code block uses backtick fences (Section 10.5). |
 | W8 | A raw block is its value (Section 10.9). |
 | W9 | Footnote definitions are at the end (Section 10.6). |
+| W10 | A raw block that starts with a definition line gets two blank lines before it. A definition line is up to 3 spaces, `:` or `~`, then white space or the line end. After one blank line, the block before it would become the term of a definition list. |
+| W11 | If the content of an emphasis ends with a raw TeX command name, the delimiters are `_`. Pandoc reads a `*` after the name as a part of the command. |
+| W12 | The spaces after a list marker are not content. If the first block of an item is a raw block that starts with white space, the marker is alone on its line. The raw block starts on the next line. The parser gives no raw value with white space at the start, and `checkMarkdownTree` gives `raw-value-invalid` for such a value. Thus this rule is only a guard. |
+| W13 | A raw block can have a line that opens a code fence with no closing fence. The fence of a later code block must not close it. Thus that fence is shorter than the line, or it uses the other fence character. |
+| W14 | A hard break can have an empty subscript `~~` before it and a raw node that starts with `~~` after it. Then the hard break is two spaces and a line end. After `\` and a line end, Pandoc reads a strikeout. |
+| W15 | In display math, the first line of the TeX can change the line before it, for example as a setext underline. Then the first line stays on the line of `$$`. |
+| W16 | An inline atom with a line end is math or a raw inline. Such an atom can make the first line of a paragraph the header of a setext heading or a pipe table. It can also make it the term of a definition list. Then the writer puts a line end in place of the last space before the atom. A space or a tab next to the new line end becomes a character reference. |
+| W17 | In a container, some lines of a paragraph or of a raw block of step P12 are lazy lines, with no container prefix. With the prefix, such a line can start a different block. The function `lazyLines` in `write/blocks.ts` gives the cases. |
+| W18 | A raw block that starts with `%` or U+FEFF at the start of the text comes after an empty line. At the start of the text, Pandoc reads `%` as a title block, and the parser removes U+FEFF. |
 
 ### 10.2 Inline content
 
@@ -794,7 +849,7 @@ The writer writes the normal form of the tree (Section 9.1). Its output agrees w
 | Emphasis | `*` content `*` |
 | Strong | `**` content `**` |
 | Link | `[` content `](` destination, then a space and the title if there is a title, then `)`. |
-| Autolink | `<url>` if the content is one text node equal to the URL, and the URL is a CommonMark absolute URI. `<address>` if the URL is `mailto:` and the content is the address. |
+| Autolink | `<url>` if the content is one text node equal to the URL, and the URL is a CommonMark absolute URI. The scheme must be in the Pandoc list (rule I4). `<address>` if the URL is `mailto:` and the content is the address. |
 | Inline code | A backtick run of the smallest length that does not occur in the value. The writer adds one space at each end in two cases. First: the value starts or ends with a backtick. Second: the value starts and ends with a space, and has a character that is not a space. |
 | Hard break | `\` and LF |
 | Inline math | `$` value `$` |
@@ -826,9 +881,9 @@ The writer puts `\` before a character of a text node in these cases only (FORMA
 | `^` `~` | Everywhere | Always (superscript, subscript, strikeout, inline note). |
 | `{` | Everywhere | Always (attribute blocks). |
 | `$` | Everywhere | If the next output character is not white space and not the line end. |
-| `@` | Everywhere | If the next character can start a key (C1 or `{`). Not if the output character before is a letter, a digit (categories L and N) or `.`. |
+| `@` | Everywhere | If the next character of the text (not of the output) can start a key (C1 or `{`). Not if the output character before is a letter, a digit (categories L and N) or `.`. |
 | `-` | Everywhere | If the next output character is the `@` of a textual citation group. Else Pandoc reads SuppressAuthor (`-@a`). |
-| `.` | Everywhere | If the next output character is the `@` of a textual citation group. `.@a` is text in Pandoc, but `\.@a` gives a citation (C3: an escape is not text). |
+| `.` | Everywhere | If the next output character is the `@` or the `-` of a textual citation group. `.@a` and `.-@a` are text in Pandoc, but `\.@a` gives a citation (C3: an escape is not text). |
 | `!` | Everywhere | If the next output character is `[` (an image). |
 | `<` | Everywhere | If a letter, `/`, `!` or `?` follows (HTML and autolinks). |
 | `&` | Everywhere | If a character reference follows: `#` and digits, `#x` and hex digits, or letters and digits, then `;`. |
@@ -842,9 +897,18 @@ The writer puts `\` before a character of a text node in these cases only (FORMA
 | `-` `*` `_` `=` | Line start | If the line is a thematic break or a setext underline. The writer escapes the first character. |
 | `:` `~` | Paragraph start | If a space, a tab or the line end follows (definition list, caption). |
 | `:` | Paragraph start | In `Table:` and `table:` (caption). |
+| `:` | Paragraph start, next to a table | If a character that is not punctuation follows (caption `:x`). Pandoc reads `:x` as a caption only before or after a table. |
 | `%` | The first character of the body | Always (title block). |
+| `:` | Line start | If the line opens a fenced div: three or more `:`, then text. A paragraph line can open a fenced div in Pandoc. |
 | `.` `)` | Paragraph start | After a Pandoc ordered list marker, if a space, a tab or the line end follows. A marker is digits, `#`, one letter, a Roman number, `@` or `@` and an example label (B8), with an optional `(` before. Not for one uppercase letter with `.` and one space after it. Not for `p.` before a space and a digit. |
 | `(` | Paragraph start | Before `@`, an optional example label and `)` (example list). |
+
+**Character references.** In some places, an escape cannot keep a character. Then the writer writes the character as a numeric character reference (`&#84;`):
+
+- A letter or a digit before a textual citation group. Pandoc reads `x@a` as text. Thus the text `x` and the group `@a` give `&#120;@a`.
+- A digit after inline math. Pandoc reads `$x$1` as text, because a digit must not follow the closing `$`.
+- U+FEFF as the first character of the body. The parser removes U+FEFF at the start of the text (Section 7.2).
+- The space after the text `[ ]`, `[x]` or `[X]` at the start of a list item. Pandoc reads this text as a task box, also with escapes (P7).
 
 `escape.ts` contains this table as data. A unit test checks each row in two directions. The escaped text parses back to the same text. The text with no escape gives the syntax.
 
@@ -866,6 +930,7 @@ Pairs with no blank line in a tight list item:
 | First child | Second child |
 |---|---|
 | Paragraph, heading, code block | Bullet list, or ordered list that starts at 1 |
+| Paragraph, heading, code block | Raw block with the reason `list-marker` (a nested list with a Pandoc marker, rule B6) |
 | Paragraph, heading | Code block |
 | Heading, code block | Paragraph |
 
@@ -1031,7 +1096,7 @@ The order is the mark rank: `link`, `bold`, `code`, `italic`. It is the order of
 | `listItem` | `listItem`. If the first child is not a paragraph, or there are no children, an empty `paragraph` comes first. |
 | `blockquote` with no children | `blockquote` with one empty `paragraph`. The inverse map gives a block quote with no children again. |
 | `code` | `codeBlock`, `language` = `lang`. One text node with the value, or no content for an empty value. |
-| `table` | `table`, `columnWidths`. The first row has `tableHeader` cells. The other rows have `tableCell` cells. Each cell has the `align` of its column and one `paragraph`. A table with no columns cannot occur after a parse. From a tree of other origin, it gives the problem `table-shape`. |
+| `table` | `table`, `columnWidths`. The first row has `tableHeader` cells, and the other rows have `tableCell` cells. Each cell has the `align` of its column and one `paragraph`. A table with no columns cannot occur after a parse. From a tree of other origin, it gives the problem `table-shape`. |
 | `footnoteDefinition` | `footnoteDefinition`, `label` |
 | `rawBlock` | `rawBlock`, `value`, `reason` |
 | `text` | `text` with the marks of its run |
@@ -1182,7 +1247,7 @@ The files of `fixtures/projects/minimal` are also inputs of the round-trip test.
 10. Pandoc changes each tab of the input to spaces (tab stop 4), because the oracle does not use `--preserve-tabs`. Thus the compare of the values of code, math and raw nodes counts each run of spaces and tabs as one space.
 11. `Code` values have no white space at the start or the end (rule I2).
 
-**Compare.** A Panelscribe raw node is a wildcard. It matches any sequence of Pandoc items, also an empty sequence, at its level. White space next to a wildcard is optional. A paragraph that contains only raw inlines and white space is a raw block. The test uses a sequence match with wildcards (dynamic programming, not backtracking). Inline content compares character by character, with the marks.
+**Compare.** A Panelscribe raw node is a wildcard. It matches any sequence of Pandoc items, also an empty sequence, at its level, and white space next to it is optional. A paragraph that contains only raw inlines and white space is a raw block. The test uses a sequence match with wildcards (dynamic programming, not backtracking). Inline content compares character by character, with the marks.
 
 **Pandoc stability (A10).** The test compares the `.pandoc.json` file and the `.out.pandoc.json` file of each fixture with each other. This check does not use the Panelscribe tree. Thus it finds each writer change that changes the export, also in raw nodes. A fixture with the tag `pandoc-changes` is an exception.
 
@@ -1190,8 +1255,12 @@ The files of `fixtures/projects/minimal` are also inputs of the round-trip test.
 
 ```yaml
       - name: Check the Pandoc oracle files
-        run: node scripts/markdown-oracle.mjs --check && node scripts/markdown-oracle.mjs --fuzz 200 --seed 1
+        run: |
+          node scripts/markdown-oracle.mjs --check
+          node scripts/markdown-oracle.mjs --fuzz 200 --seed 1
 ```
+
+The script imports the oracle helper `packages/core/test/helpers/markdown-oracle.ts` directly. Thus it needs a Node 22 version that removes TypeScript types (22.18 or later). The fuzz run uses the `dist` folder of the core.
 
 ### 12.3 Round-trip tests
 
@@ -1204,7 +1273,7 @@ The files of `fixtures/projects/minimal` are also inputs of the round-trip test.
 
 ### 12.4 Property tests
 
-`packages/core/test/markdown-properties.test.ts` (part C) uses `fast-check` 4.11.0. Each property runs 200 times in CI. The environment variable `PANELSCRIBE_FC_RUNS` sets a different number. A failure prints the seed and the shrunk input.
+`packages/core/test/markdown-properties.test.ts` (part C) uses `fast-check` 4.11.0. Each property runs 200 times in CI, with the seed 20261214. The environment variables `PANELSCRIBE_FC_RUNS` and `PANELSCRIBE_FC_SEED` set a different number and seed. A failure prints the seed and the shrunk input.
 
 Generators:
 
@@ -1213,7 +1282,7 @@ Generators:
   - Letters, digits, `é`, `中`, spaces, tabs, LF and CR.
   - Inline syntax pieces: `[@a]`, `@b`, `$x$`, `$$y$$`, `$5%$`, `[^1]`, `\begin{x}`, `\begin{figure}`, `\end{figure}`, `<b>`, `<div>`, `<!-- c -->`, `{#id}`.
   - Block syntax pieces: `@a.`, `(@)`, `II. `, `[^1]: n`, a pipe table, a fence, `- `, `1. `, `> `, `# `.
-- **G2 Trees.** Random trees in normal form, with keys that agree with rule C1. Affixes come from a safe grammar, and math from a safe alphabet. Text contains syntax characters. Marks start and end at word limits, and also at punctuation. Two marks can touch, for example emphasis directly after strong emphasis (Section 10.2). A textual citation can follow text that ends with `-` or `.`.
+- **G2 Trees.** Random trees in normal form, with keys that agree with rule C1. Affixes come from a safe grammar, and math from a safe alphabet. Text contains syntax characters, and marks start and end at word limits and at punctuation. Two marks can touch, for example emphasis directly after strong emphasis (Section 10.2). A textual citation can follow text that ends with `-` or `.`.
 
 | Property | Generator | Check |
 |---|---|---|
@@ -1228,7 +1297,7 @@ Generators:
 
 ### 12.5 Speed and pathological input
 
-`packages/core/test/markdown-performance.test.ts` (part C):
+`packages/core/test/markdown-performance.test.ts` and `packages/core/test/markdown-performance-write.test.ts` (part C). The write tests are in a separate file, so that they run in parallel with the parse tests. The helper `test/helpers/markdown-performance.ts` has the inputs and the time checks.
 
 - **Document test.** The test makes a document: 20,000 words, 300 citation groups, 50 inline math nodes, 20 display math nodes, 10 footnotes, 5 tables and 3 lists. The limits apply after one run for warm-up:
   - `parseMarkdown` takes less than 1000 ms.
@@ -1243,6 +1312,29 @@ Generators:
   - `---` and `a` and a blank line, a backtick fence and a line (unclosed fences, rule B12).
   - `> ` and `- ` (deep nesting).
 - Deep nesting (`> ` and `- ` repeated) must not overflow the stack. Part A uses an explicit stack, not recursion, in the post-pass, `normalizeMarkdownTree`, `semanticTree` and the writer.
+- **Linear growth.** The time for 20,000 characters must be less than 3 times the time for 10,000 characters. A quadratic algorithm gives a factor of 4. The check does not apply if the time for 20,000 characters is less than 50 ms. The test measures again, up to 3 times, before it fails.
+- **Exception.** The parse of `[x](` has no growth check. micromark 4.0.3 is quadratic for this input (O13). Plain micromark does 5,007 calls of `events.splice` for 20,000 characters, and the calls move 100,040,004 array elements. The parser of Panelscribe does the same calls. The measured factor was 2.2 to 4.3, thus the check failed at random. The limit of 1000 ms still applies.
+- The pathological tests also use these inputs:
+  - `@`, `(@`, `[@a]{`, `[x](`, `![`, `~~`, `<a `.
+  - A TeX command with an open group, and a tilde fence and a line.
+  - One long line of words, and many short lines.
+  - The deep lists `+ `, `1. ` and `> - `.
+- The write tests use the tree of each input.
+
+### 12.6 Results of the build
+
+The integration step measured these values on a computer with 4 processors (Node 22.23.5):
+
+| Item | Result |
+|---|---|
+| Fixtures | 430 in total. `blocks` 38, `lists` 51, `citations` 43, `math` 22, `footnotes` 21, `tables` 34, `inline` 27. `raw` 49, `escapes` 39, `files` 18, `known-differences` 26, `security` 10, `manuscript` 52. 163 have an `.out.md` file. 28 have the tag `pandoc-changes`. |
+| Pandoc oracle | `--check` runs Pandoc on 593 files. `--fuzz 200 --seed 1` passes. `--fuzz 1000` with the seeds 2 and 3 also passes. |
+| Unit tests | `npm test`: 38 files and 5,964 tests. The core has 5,673 tests, and 5,390 of them are in the 11 files `markdown-*.test.ts` (4,552 in the round-trip test). The CLI has 143 tests, and 21 of them test the command `markdown`. |
+| Time of the core tests | `npx vitest run --project core`: 17 to 21 s. `npm test`: 24 to 30 s. |
+| Property tests | 14 tests (P1 to P8) with 200 runs each: 2,800 runs. 2,000 runs each with the seeds 7 and 99 also pass. |
+| Document test (Section 12.5), production build | 117,243 characters. Parse 21 ms, write 45 ms, ProseMirror in two directions 3 ms (the minimum of 5 runs). |
+| Pathological inputs, development build in Vitest | The slowest parse of 20,000 characters is `[x](` with about 320 ms. The slowest write is about 210 ms. |
+| Desktop build, main JavaScript chunk | Before M2a (commit 80a2315): 494,381 bytes (gzip 136.65 kB). With M2a: 491,504 bytes (gzip 135.50 kB). With no `sideEffects` field, M2a added 9,231 bytes. |
 
 ## 13. Security
 
@@ -1266,6 +1358,7 @@ Part B adds the command `panelscribe markdown <file> [--check] [--json]` to `pac
 | `panelscribe markdown <file> --check` | The counts (`cli.markdown.summary`) and a message on the standard output. | 0 if the file is in canonical form, else 1 |
 | `--json` | A JSON object: `file` (the full path), `canonical`, `hadByteOrderMark`, `hadCarriageReturns`, `frontMatterUnclosed`, `citations` (the `listCitations` result), `rawNodes` (the `listRawNodes` result) and `output` (the canonical form). With `--check`, the object has no `output`. | As above |
 | No file, a file that does not exist, or a file that is not UTF-8 | An error message on the standard error. | 2 |
+| The writer cannot write the tree (`MarkdownTreeError`, open issue O15) | `cli.markdown.not_writable` on the standard error. | 1 |
 | An unexpected error | `cli.error.unexpected` | 3 |
 
 "Canonical" means `writeMarkdownFile(readMarkdownFile(text)) === text`, with the original text (so a byte order mark or CR makes the file not canonical).
@@ -1275,12 +1368,13 @@ New keys in `packages/core/src/ui-text/en/cli.json`:
 ```json
 {
   "cli.command.markdown.syntax": "markdown <file>",
-  "cli.command.markdown.summary": "Write a Markdown file in canonical form.",
+  "cli.command.markdown.summary": "Show the canonical form of a Markdown file.",
   "cli.markdown.usage": "Usage: panelscribe markdown <file> [--check] [--json]",
   "cli.markdown.description": "Read a Markdown file and write its canonical form to the standard output. The command does not change the file.",
   "cli.markdown.description_check": "With --check, the command compares the file with its canonical form. It does not write the canonical form.",
   "cli.markdown.exit.ok": "The command completed. With --check, the file is in canonical form.",
-  "cli.markdown.exit.not_canonical": "With --check, the file is not in canonical form.",
+  "cli.markdown.exit.not_canonical": "With --check, the file is not in canonical form. Or the tool cannot write the canonical form.",
+  "cli.markdown.not_writable": "The tool cannot write the canonical form of {path}. Number of problems: {count}.",
   "cli.markdown.exit.usage": "The command is not correct, or the tool cannot read the file.",
   "cli.markdown.result_canonical": "The file {path} is in canonical form.",
   "cli.markdown.result_not_canonical": "The file {path} is not in canonical form. Run \"panelscribe markdown {path}\" to see the canonical form.",
@@ -1300,10 +1394,10 @@ Each part changes only its files. The lead commits. No part runs `git commit`, `
 
 | Part | Files | Notes |
 |---|---|---|
-| A | Source: `text.ts`, `file.ts`, `parse.ts`, `runs.ts`, `syntax/**`, `normalize.ts`, `semantic.ts`, `check.ts`, `write/**`, `lists.ts` in `packages/core/src/markdown/`. The bodies of the functions in `markdown/index.ts` and `markdown/runs.ts`. The part A rows of Section 5.1 in `packages/core/package.json`. Tests: `markdown-parse.test.ts`, `markdown-write.test.ts`, `markdown-escape.test.ts`, `markdown-syntax.test.ts` in `packages/core/test/`. | Each rule of Sections 7, 9 and 10 has a unit test with its rule ID in the test name. |
-| B | Source: `packages/core/src/markdown/prosemirror/**`, with the bodies of the functions in `prosemirror/index.ts` and the schema exports. B does not change `markdown/index.ts`. `prosemirror-model` in `packages/core/package.json`. CLI: `packages/cli/src/commands/markdown.ts`, the `markdown` entry in `packages/cli/src/cli.ts`, and the keys of Section 14 in `packages/core/src/ui-text/en/cli.json`. Tests: `packages/core/test/markdown-prosemirror.test.ts`, `packages/cli/test/markdown.test.ts`. | B needs `normalizeMarkdownTree`, `inlineToRuns` and `runsToInline` from A. Until A delivers them, B tests with trees in normal form. |
-| C | `packages/core/test/fixtures/markdown/**`; `scripts/markdown-oracle.mjs`; `packages/core/test/markdown-roundtrip.test.ts`, `markdown-properties.test.ts`, `markdown-performance.test.ts`, `markdown-fixtures.test.ts`; `packages/core/package.json` (`fast-check` devDependency); `.gitattributes` lines for the CRLF and byte order mark fixtures | C can make all fixtures and the oracle files before A and B finish. The tests fail until A and B deliver. |
-| Lead | `packages/core/src/index.ts` (one export line); `.github/workflows/ci.yml` (Section 12.2) | |
+| A | Source: `text.ts`, `file.ts`, `parse.ts`, `runs.ts`, `syntax/**`, `normalize.ts`, `semantic.ts`, `check.ts`, `write/**`, `lists.ts` in `packages/core/src/markdown/`. The bodies of the functions in `markdown/index.ts` and `markdown/runs.ts`. The part A rows of Section 5.1 in `packages/core/package.json`. Tests: `markdown-parse.test.ts`, `markdown-parse-syntax.test.ts`, `markdown-write.test.ts`, `markdown-write-escape.test.ts` and the helpers `helpers/tree-build.ts` and `helpers/tree-text.ts` in `packages/core/test/`. | Each rule of Sections 7, 9 and 10 has a unit test with its rule ID in the test name. |
+| B | Source: `packages/core/src/markdown/prosemirror/**`, with the bodies of the functions in `prosemirror/index.ts` and the schema exports, but not `markdown/index.ts`. `prosemirror-model` in `packages/core/package.json`. CLI: `packages/cli/src/commands/markdown.ts`, the `markdown` entry in `packages/cli/src/cli.ts`, and the keys of Section 14 in `packages/core/src/ui-text/en/cli.json`. Tests: `packages/core/test/markdown-prosemirror.test.ts`, `packages/cli/test/markdown.test.ts`. | B needs `normalizeMarkdownTree`, `inlineToRuns` and `runsToInline` from A. Until A delivers them, B tests with trees in normal form. |
+| C | `packages/core/test/fixtures/markdown/**`; `scripts/markdown-oracle.mjs`; `packages/core/test/markdown-roundtrip.test.ts`, `markdown-properties.test.ts`, `markdown-performance.test.ts`, `markdown-performance-write.test.ts`, `markdown-fixtures.test.ts`; the helpers `markdown-*.ts` in `packages/core/test/helpers/`; `packages/core/package.json` (`fast-check` devDependency); `.gitattributes` lines for the CRLF and byte order mark fixtures | C can make all fixtures and the oracle files before A and B finish. The tests fail until A and B deliver. |
+| Lead | `packages/core/src/index.ts` (one export line); `.github/workflows/ci.yml` (Section 12.2); the field `sideEffects` in `packages/core/package.json` (Section 6.1); `packages/core/test/markdown-api.test.ts`; `THIRD_PARTY_NOTICES.md`; `docs/demo/M2a.md` | The integration step does these changes. |
 | Design | `docs/M2-DESIGN.md`, `docs/FORMAT.md` Sections 7 and 8, `markdown/types.ts`, `markdown/errors.ts`, the signatures in `markdown/index.ts`, `markdown/runs.ts` and `markdown/prosemirror/index.ts`, the root `package.json` script `check:text:docs` | |
 
 Three parts add dependencies to `packages/core/package.json`. Each part changes this file and `package-lock.json` only with `flock /tmp/panelscribe-npm.lock npm install --save-exact -w packages/core <pkg>@<version>`, from the repository root. No part edits these files by hand. The lock puts the installs in a sequence, and each install reads the current files. Thus the install of one part does not remove the change of a different part.
@@ -1322,7 +1416,10 @@ A change to `types.ts` or to a signature in `index.ts` needs agreement of all pa
 | O6 | An ordered list from the editor in a list item with a start number that is not 1 gives `block-not-writable` (B9). M3 must prevent this state. | M3 |
 | O7 | Tables near the limit of 72 columns can change from default widths to equal widths at the first save (Section 10.7). | Lead |
 | O8 | Deep nesting in `prosemirror-model` uses recursion. M3 decides a limit for the editor. | M3 |
-| O9 | `listCitations` does not find citations in raw nodes: the fenced divs of `legend.md` and of boxes, inline notes and bracketed spans. M5 needs M2b for the panel citations of legends. | Lead, M2b |
+| O9 | `listCitations` does not find citations in raw nodes. M2b changes only fenced divs, bracketed spans, heading attributes and math attributes. Other raw nodes also hide citations: Pandoc list markers, pipe tables with a caption, other Pandoc tables, definition lists, images, inline notes and P12 paragraphs. M5 must find these keys or show a problem, and M7 must not export a key that the resolver did not see. | Lead, M2b, M5, M7 |
 | O10 | M7 must use the reader options of the oracle: no `--preserve-tabs`, and `--columns` at 72. Rules T10 and Section 12.2 depend on them. | M7 |
 | O11 | Step P12 makes a full paragraph raw if it contains a Pandoc block tag or a TeX environment. M3 cannot change the text of this paragraph as formatted text. | M3 |
 | O12 | The cases of Section 8.2 with the tag `pandoc-changes` change the export at the first save. M3 can show a warning for these files. | M3 |
+| O13 | micromark 4.0.3 is slow for some inputs that Section 12.5 does not list. In the production build, 20,000 characters of `=` and LF take 3.4 s (setext headings), and `*a` takes 1.2 s (emphasis). `*_` and `_*` (2.8 s), `[x](` (260 ms) and deep block quotes (`> `, 120 ms) grow quadratically, also in plain micromark (Section 12.5). M3 parses the text after each change, thus a guard or an upstream change is necessary before M3. | Lead |
+| O14 | Pandoc 3.14 is slow for unclosed `[` in one paragraph: the time doubles for each `[`. 16 brackets take 2.2 s, and 20 brackets take more than 30 s. The export (M7) must stop Pandoc after a time limit and show an error. | M7 |
+| O15 | The tree of three nested bullet lists with an empty item (`- - -`) gives `block-not-writable`, because `- - -` is a thematic break. M3 must prevent this state (O5). | M3 |

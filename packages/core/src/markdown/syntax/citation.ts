@@ -1,5 +1,6 @@
 // The citation group and textual citation text constructs (docs/M2-DESIGN.md Section 7.4).
 
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import { normalizeIdentifier } from 'micromark-util-normalize-identifier';
 import type { Code, Construct, Point, State } from 'micromark-util-types';
 import {
@@ -33,8 +34,8 @@ export function createCitations(
   checks: { source: Construct; reference: Construct },
 ): CitationConstructs {
   /**
-   * After the "]" of a group: a valid link source, a valid attribute block or a reference makes
-   * the group not a citation group (Pandoc `normalCite`). Calls `yes` if one follows.
+   * After the "]" of a group, a valid link source, a valid attribute block or a reference can
+   * follow. Then the group is not a citation group (Pandoc `normalCite`). Calls `yes` if one follows.
    */
   function followedByLinkLike(
     effects: Parameters<Construct['tokenize']>[0],
@@ -59,13 +60,22 @@ export function createCitations(
       function begin(code: Code): State | undefined {
         if (code !== LEFT_BRACKET) return nok(code);
         start = self.now();
-        if (state.citeFail.has(start.offset) || state.bracketEnd.get(start.offset) === -1) {
+        if (state.citeFail.has(start.offset) || state.citeBracketEnd.get(start.offset) === -1) {
           return nok(code);
         }
         // A note marker is a footnote call, not a citation (Pandoc tries `note` first).
         if (isNoteMarkerAt(state.source, start.offset)) return fail(code);
         effects.enter('pandocCitationGroup');
-        return bracketScanner(self, effects, state, opaque, close, fail, MAX_CITATION_DEPTH)(code);
+        return bracketScanner(
+          self,
+          effects,
+          state,
+          opaque,
+          close,
+          fail,
+          MAX_CITATION_DEPTH,
+          true,
+        )(code);
       }
 
       function fail(code: Code): State | undefined {
@@ -110,8 +120,8 @@ export function createCitations(
         data.close();
         if (code !== LEFT_BRACKET) return nok(code);
         start = self.now();
-        if (state.bracketEnd.get(start.offset) === -1) return nok(code);
-        return bracketScanner(self, effects, state, opaque, close, nok)(code);
+        if (state.citeBracketEnd.get(start.offset) === -1) return nok(code);
+        return bracketScanner(self, effects, state, opaque, close, nok, undefined, true)(code);
       }
 
       function close(code: Code): State | undefined {
@@ -157,7 +167,7 @@ export function createCitations(
             if (!tail || tail[0] !== 'exit' || tail[1].type !== 'characterEscape') return nok(code);
           }
         }
-        const key = scanCiteKey(state.source, offset);
+        const key = scanCiteKey(state.source, offset, state.bracedKeyEnd);
         if (!key) return nok(code);
         remaining = key.end - offset;
         effects.enter('pandocTextualCitation');

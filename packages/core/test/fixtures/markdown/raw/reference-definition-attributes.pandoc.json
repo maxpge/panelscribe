@@ -1,0 +1,66 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "Figure",
+      "value": [
+        [
+          "",
+          [],
+          []
+        ],
+        [
+          null,
+          [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Growth",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "other",
+                "type": "Image",
+                "value": [
+                  [
+                    "",
+                    [],
+                    [
+                      [
+                        "width",
+                        "50%"
+                      ]
+                    ]
+                  ],
+                  [
+                    {
+                      "k": "text",
+                      "text": "Growth",
+                      "marks": []
+                    }
+                  ],
+                  [
+                    "growth.png",
+                    ""
+                  ]
+                ],
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

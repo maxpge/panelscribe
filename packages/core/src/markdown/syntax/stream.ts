@@ -1,6 +1,10 @@
 // Helpers for micromark constructs (docs/M2-DESIGN.md Section 7.10).
 
-import { markdownLineEnding, markdownLineEndingOrSpace, markdownSpace } from 'micromark-util-character';
+import {
+  markdownLineEnding,
+  markdownLineEndingOrSpace,
+  markdownSpace,
+} from 'micromark-util-character';
 import type { Code, Effects, TokenizeContext } from 'micromark-util-types';
 import { isLetter, isLetterOrDigit } from './chars.js';
 
@@ -18,6 +22,7 @@ declare module 'micromark-util-types' {
     pandocMathMarker: 'pandocMathMarker';
     pandocNonBreakingSpace: 'pandocNonBreakingSpace';
     pandocRawBlock: 'pandocRawBlock';
+    pandocLenientDefinition: 'pandocLenientDefinition';
     pandocRawInline: 'pandocRawInline';
     pandocTable: 'pandocTable';
     pandocTableRow: 'pandocTableRow';

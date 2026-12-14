@@ -1,0 +1,134 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!--\nA comment on\ntwo lines\n-->"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "After the comment more text.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<?php x ?>"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text after.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- a -->"
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- b -->"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text after two comments.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- a -->"
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "A heading after a comment",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "html",
+            "<!-- c -->"
+          ]
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text in a quote.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "other",
+            "type": "RawBlock",
+            "value": [
+              "html",
+              "<!-- d -->"
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Text in an item.",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

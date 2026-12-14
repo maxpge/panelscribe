@@ -1,0 +1,27 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "quote",
+            "blocks": [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "2",
+                    "marks": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -6,11 +6,11 @@
 //
 // - --write: run Pandoc and write the files "<name>.pandoc.json" and "<name>.out.pandoc.json".
 // - --check: run Pandoc and compare the result with the files. Exit 1 if a file is different or missing.
-// - --fuzz <count> --seed <n>: make random trees, write them, run Pandoc on the text and compare the
-//   result with the tree. Exit 1 at the first difference.
+// - --fuzz <count> --seed <n>: make random trees and write them. Run Pandoc on the text and compare
+//   the result with the tree. Exit 1 at the first difference.
 //
-// --write and --check also do the A10 check: the Pandoc result of the canonical output is equal to the
-// Pandoc result of the input. A fixture with the tag "pandoc-changes" must give a different result.
+// --write and --check also do the A10 check. The Pandoc result of the canonical output must be equal
+// to the Pandoc result of the input. A fixture with the tag "pandoc-changes" must give a different result.
 //
 // The script uses only the pinned Pandoc 3.14 sidecar, or the file in PANELSCRIBE_PANDOC. It never uses
 // the Pandoc on the PATH. It runs Pandoc with --sandbox, with no shell, and only on files of the
@@ -64,7 +64,9 @@ function hostTriple() {
     win32: 'pc-windows-msvc',
   }[process.platform];
   if (!arch || !os) {
-    throw new StopError(`The script does not know the platform ${process.platform} ${process.arch}.`);
+    throw new StopError(
+      `The script does not know the platform ${process.platform} ${process.arch}.`,
+    );
   }
   return `${arch}-${os}`;
 }
@@ -90,7 +92,9 @@ function findPandoc() {
   const version = execFileSync(path, ['--version'], { encoding: 'utf8', windowsHide: true });
   const first = version.split('\n')[0]?.trim() ?? '';
   if (first !== `pandoc ${PANDOC_VERSION}`) {
-    throw new StopError(`The file ${path} is "${first}". The oracle needs pandoc ${PANDOC_VERSION}.`);
+    throw new StopError(
+      `The file ${path} is "${first}". The oracle needs pandoc ${PANDOC_VERSION}.`,
+    );
   }
   return path;
 }
@@ -168,7 +172,9 @@ function fixtureFiles(fixture) {
 async function runFixtures(mode, only) {
   const pandoc = findPandoc();
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
-  const fixtures = manifest.fixtures.filter((fixture) => only === undefined || fixture.name === only);
+  const fixtures = manifest.fixtures.filter(
+    (fixture) => only === undefined || fixture.name === only,
+  );
   if (fixtures.length === 0) throw new StopError('No fixture agrees with the options.');
   const jobs = fixtures.flatMap((fixture) =>
     fixtureFiles(fixture).map((file) => ({ fixture, ...file })),

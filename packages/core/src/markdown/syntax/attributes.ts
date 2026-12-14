@@ -35,9 +35,7 @@ function skipSpnl(text: string, index: number): number {
 }
 
 function isIdentifierChar(char: string | undefined): boolean {
-  return (
-    isLetterOrDigit(char) || char === '-' || char === '_' || char === ':' || char === '.'
-  );
+  return isLetterOrDigit(char) || char === '-' || char === '_' || char === ':' || char === '.';
 }
 
 /** Pandoc `identifier`: a letter, then letters, digits and "-_:.". Returns the end or -1. */
@@ -62,7 +60,7 @@ function escapeLength(text: string, index: number): number {
 
 function unescape(raw: string): string {
   let result = '';
-  for (let index = 0; index < raw.length; ) {
+  for (let index = 0; index < raw.length;) {
     const length = escapeLength(raw, index);
     if (length > 0) {
       result += raw.slice(index + 1, index + length);

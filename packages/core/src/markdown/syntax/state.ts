@@ -5,6 +5,7 @@
 
 import type { MdAlign, RawBlockReason, RawInlineReason } from '../types.js';
 import { createMathMemo, type MathMemo } from './math-grammar.js';
+import type { TokenizeContext } from 'micromark-util-types';
 
 /** The list containers that a line continues or opens (rule M5). */
 export interface ListLineRecord {
@@ -29,6 +30,10 @@ export interface ParseState {
   unclosed: Set<number>;
   /** Memo: the offset after the "]" that matches the "[" at an offset, or -1 (rule M6). */
   bracketEnd: Map<number, number>;
+  /** Memo: as `bracketEnd`, for the bracket scanner of a citation list (keys are opaque). */
+  citeBracketEnd: Map<number, number>;
+  /** Memo of rule M6: the end of the braced key at each "{", or -1. */
+  bracedKeyEnd: Map<number, number>;
   /** Memo: the offset after the ")" that matches the "(" at an offset, or -1. */
   parenEnd: Map<number, number>;
   /** Memo: the offset after the "}" that closes a math group at an offset, or -1. */
@@ -46,12 +51,28 @@ export interface ParseState {
   /**
    * Memo of rule B1a: the scan of the open paragraph for math and code spans. `start` is the
    * paragraph start, `at` the scan position and `last` the line start of the last question.
+   * `codeStart` and `codeRun` give the last code span that the scan passed.
    */
-  inlineScan: { start: number; at: number; last: number };
+  inlineScan: { start: number; at: number; last: number; codeStart: number; codeRun: number };
+  /** Memo of the search for the open paragraph in the events of a flow (rule M6). */
+  paragraphScan: { events: unknown[] | null; length: number; last: unknown; line: number };
+  /** Memo of the search for the last `chunkFlow` event of the document (rule M6). */
+  chunkFlowScan: {
+    events: unknown[] | null;
+    length: number;
+    last: unknown;
+    index: number;
+    chunk: TokenizeContext['events'][number] | undefined;
+  };
   /** Memo of rule B1a: for each backtick run length, the offset up to which no closing run follows. */
   codeSpanFail: Map<number, number>;
   /** Memo of rule B1a: math scans. */
   paragraphMath: MathMemo;
+  /** Rule M7: the list depth of each list container (its container state), and the greatest depth of each line. */
+  listDepths: WeakMap<object, number>;
+  lineListDepth: Map<number, number>;
+  /** Memo of the thematic break test of a list marker. `other` is the last character of the line that is not the marker character, a space or a tab. */
+  ruleScan: { lineStart: number; lineEnd: number; marker: string | undefined; other: number };
   /** Rule M5: the list containers of each line. */
   listLines: Map<number, ListLineRecord>;
   /** Rule F3: the lines that open or continue a footnote definition. */
@@ -80,6 +101,14 @@ export interface ParseState {
   tableCellRanges: Map<number, number[]>;
   /** The longest backtick and tilde runs of a fence-only line after each line (rule B12). */
   fenceAfter: { backtick: Int32Array; tilde: Int32Array };
+  /** Memo of `indexAfter`: the last search for each text, as the start offset and the result. */
+  searches: Map<string, { from: number; at: number }>;
+  /** For each line index, the index of the next line with only spaces, tabs and ">", or -1. */
+  nextBlankLine: Int32Array | null;
+  /** Rule B14: the indentation before markup that is not an HTML block, by the markup offset. */
+  indentedMarkup: Map<number, string>;
+  /** The offsets of the reference definitions that only Pandoc reads (rule B22). */
+  lenientDefinitions: Set<number>;
 }
 
 /** Make the line start table of a text. */
@@ -131,6 +160,8 @@ export function createParseState(source: string, disabled: Set<number>): ParseSt
     disabled,
     unclosed: new Set(),
     bracketEnd: new Map(),
+    citeBracketEnd: new Map(),
+    bracedKeyEnd: new Map(),
     parenEnd: new Map(),
     braceEnd: new Map(),
     commentFailLine: new Set(),
@@ -138,10 +169,15 @@ export function createParseState(source: string, disabled: Set<number>): ParseSt
     mathFail: new Set(),
     rawFail: new Set(),
     strikeoutFail: { start: -1, end: -1 },
-    inlineScan: { start: -1, at: -1, last: -1 },
+    inlineScan: { start: -1, at: -1, last: -1, codeStart: -1, codeRun: 0 },
+    chunkFlowScan: { events: null, length: 0, last: undefined, index: -1, chunk: undefined },
+    paragraphScan: { events: null, length: 0, last: undefined, line: 0 },
     codeSpanFail: new Map(),
     paragraphMath: createMathMemo(),
     listLines: new Map(),
+    listDepths: new WeakMap(),
+    lineListDepth: new Map(),
+    ruleScan: { lineStart: -1, lineEnd: -1, marker: undefined, other: -1 },
     footnoteLines: new Set(),
     closedFlows: new WeakSet(),
     patchedParser: null,
@@ -155,7 +191,46 @@ export function createParseState(source: string, disabled: Set<number>): ParseSt
     tableCells: new Map(),
     tableCellRanges: new Map(),
     fenceAfter: fenceCandidates(source, lineStarts),
+    searches: new Map(),
+    nextBlankLine: null,
+    indentedMarkup: new Map(),
+    lenientDefinitions: new Set(),
   };
+}
+
+/**
+ * True if a line between the lines of `start` and `end` has only spaces, tabs and ">". In a
+ * container, such a line is a blank line. The state makes the line table once.
+ */
+export function hasBlankLineBetween(state: ParseState, start: number, end: number): boolean {
+  let table = state.nextBlankLine;
+  if (table === null) {
+    const count = state.lineStarts.length;
+    table = new Int32Array(count + 1).fill(-1);
+    for (let line = count - 1; line >= 0; line -= 1) {
+      const from = state.lineStarts[line] ?? 0;
+      const to = lineEndAt(state, from);
+      table[line] = /^[ \t>]*$/.test(state.source.slice(from, to)) ? line : (table[line + 1] ?? -1);
+    }
+    state.nextBlankLine = table;
+  }
+  const next = table[lineIndexAt(state, start) + 1] ?? -1;
+  return next !== -1 && next <= lineIndexAt(state, end);
+}
+
+/**
+ * The offset of the next `text` at or after `from` in the source, or -1. The state keeps the last
+ * result for each text. A later search from an offset between the last start and the last result
+ * uses it (rule M6). Thus searches from increasing offsets read each character once.
+ */
+export function indexAfter(state: ParseState, text: string, from: number): number {
+  const last = state.searches.get(text);
+  if (last !== undefined && last.from <= from && (last.at === -1 || last.at >= from)) {
+    return last.at;
+  }
+  const at = state.source.indexOf(text, from);
+  state.searches.set(text, { from, at });
+  return at;
 }
 
 /** The offset of the end of the line that contains `offset` (the LF or the end of the text). */
@@ -179,8 +254,8 @@ export function addTableCell(state: ParseState, start: number, end: number, colu
 
 /**
  * The end of the inline text at `offset`: the end of its table cell, or else the end of its line.
- * The inline constructs that read the source must not read past this point, because the text
- * tokenizer of a table cell stops at the end of the cell.
+ * The inline constructs that read the source must not read past this point. The text tokenizer of
+ * a table cell stops at the end of the cell.
  */
 export function inlineEndAt(state: ParseState, offset: number): number {
   const lineEnd = lineEndAt(state, offset);
@@ -293,7 +368,8 @@ export function lineIndexAt(state: ParseState, offset: number): number {
 /**
  * The text of the next lines after the line of `containerEnd`, from the source. `containerEnd` is
  * the offset after the container prefix of the current line. A next line must have a prefix of
- * the same length with only spaces, tabs and ">", with the same number of ">" as the current line.
+ * the same length with only spaces, tabs and ">". The number of ">" must be the same as on the
+ * current line.
  * At the first line with a different prefix (a lazy line, the end of a block quote or a new
  * container), the list ends.
  *
@@ -314,7 +390,11 @@ export function followingLines(state: ParseState, containerEnd: number, count: n
  * The text of one line (0-based index) after a container prefix of the same length as the prefix
  * of the line of `containerEnd`. Undefined if the line does not exist or has a different prefix.
  */
-export function lineWithPrefix(state: ParseState, containerEnd: number, line: number): string | undefined {
+export function lineWithPrefix(
+  state: ParseState,
+  containerEnd: number,
+  line: number,
+): string | undefined {
   const prefix = prefixOf(state, containerEnd);
   return textAfterPrefix(state, line, prefix.length, prefix.quotes);
 }
@@ -331,7 +411,12 @@ function prefixOf(state: ParseState, containerEnd: number): { length: number; qu
  * The text of a line after a prefix of `length` characters: only spaces, tabs and `quotes` times
  * ">". Undefined if the line does not exist or has a different prefix.
  */
-function textAfterPrefix(state: ParseState, line: number, length: number, quotes: number): string | undefined {
+function textAfterPrefix(
+  state: ParseState,
+  line: number,
+  length: number,
+  quotes: number,
+): string | undefined {
   const source = state.source;
   const start = state.lineStarts[line];
   if (start === undefined) return undefined;
@@ -350,6 +435,29 @@ function textAfterPrefix(state: ParseState, line: number, length: number, quotes
   return source.slice(at, end);
 }
 
+/**
+ * The source of a container block from `start` to `end` (rule R1). Each line after the first
+ * loses the container prefix of the first line: the characters before `start` on its line. A
+ * lazy line with a different prefix stays as it is. Line ends at the end are removed.
+ */
+export function containerBlockSource(state: ParseState, start: number, end: number): string {
+  const firstLine = lineIndexAt(state, start);
+  const prefix = prefixOf(state, start);
+  const lines = [state.source.slice(start, Math.min(end, lineEndAt(state, start)))];
+  for (let line = firstLine + 1; line < state.lineStarts.length; line += 1) {
+    const lineStart = state.lineStarts[line] ?? 0;
+    if (lineStart >= end) break;
+    const fullEnd = lineEndAt(state, lineStart);
+    const cut = fullEnd - Math.min(end, fullEnd);
+    const text =
+      textAfterPrefix(state, line, prefix.length, prefix.quotes) ??
+      state.source.slice(lineStart, fullEnd);
+    lines.push(text.slice(0, text.length - cut));
+  }
+  while (lines.length > 1 && /^[ \t>]*$/.test(lines[lines.length - 1] ?? '')) lines.pop();
+  return lines.join('\n');
+}
+
 /** Give each next line to `visit` (see `followingLines`) while `visit` gives true. */
 export function eachFollowingLine(
   state: ParseState,
@@ -364,7 +472,10 @@ export function eachFollowingLine(
 }
 
 /** The offset after the container prefix of the current line of a flow construct. */
-export function containerEndOf(events: readonly [string, { type: string; start: { offset: number } }, unknown][], offset: number): number {
+export function containerEndOf(
+  events: readonly [string, { type: string; start: { offset: number } }, unknown][],
+  offset: number,
+): number {
   const last = events[events.length - 1];
   if (last && last[0] === 'exit' && last[1].type === 'linePrefix') return last[1].start.offset;
   return offset;

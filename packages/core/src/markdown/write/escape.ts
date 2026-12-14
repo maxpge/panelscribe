@@ -3,7 +3,8 @@
 // The table is data: each row gives the characters, the context and the condition. The inline writer
 // asks `needsEscape` for each character of a text node. A unit test checks each row in two directions.
 
-import { isLetter, isLetterOrDigit } from '../syntax/chars.js';
+import { charAt, isLetter, isLetterOrDigit } from '../syntax/chars.js';
+import { isDivOpen } from '../syntax/raw-block.js';
 
 /** The context of a rule. Section 10.3 defines "line start" and "paragraph start". */
 export type EscapeContext =
@@ -40,6 +41,8 @@ export interface EscapeView {
   last: boolean;
   /** True if the inline content is the first block of the body. */
   bodyStart: boolean;
+  /** True if a table is directly before or after the paragraph. */
+  nearTable: boolean;
 }
 
 /** One row of the escape table. */
@@ -78,10 +81,12 @@ function startsEmailAutolink(following: string): boolean {
 /** True if the text starts with a character reference: `#` and digits, `#x` and hex digits, or letters and digits, then `;`. */
 export function startsWithCharacterReference(text: string): boolean {
   let at = 0;
-  const isDigit = (char: string | undefined): boolean => char !== undefined && char >= '0' && char <= '9';
+  const isDigit = (char: string | undefined): boolean =>
+    char !== undefined && char >= '0' && char <= '9';
   const isHex = (char: string | undefined): boolean =>
     char !== undefined && /^[0-9a-fA-F]$/.test(char);
-  const isAlnum = (char: string | undefined): boolean => char !== undefined && /^[0-9A-Za-z]$/.test(char);
+  const isAlnum = (char: string | undefined): boolean =>
+    char !== undefined && /^[0-9A-Za-z]$/.test(char);
   if (text[0] === '#') {
     at = 1;
     let test = isDigit;
@@ -100,8 +105,8 @@ export function startsWithCharacterReference(text: string): boolean {
 const ROMAN = /^(?:M*(?:CM)?D?(?:CD)?C*(?:XC)?L?(?:XL)?X*(?:IX)?V?(?:IV)?I*)$/;
 
 /**
- * True if `before` is a Pandoc ordered list marker without its delimiter: digits, "#", one letter,
- * a Roman number, "@" or "@" and an example label, with an optional "(" before (rule B8).
+ * True if `before` is a Pandoc ordered list marker without its delimiter (rule B8). The marker is
+ * digits, "#", one letter, a Roman number, "@" or "@" and an example label. A "(" can come before.
  */
 export function isListMarkerBody(before: string): boolean {
   let body = before;
@@ -121,13 +126,17 @@ export function isListMarkerBody(before: string): boolean {
   return ROMAN.test(body) || ROMAN.test(body.toUpperCase());
 }
 
-/** True for a Pandoc example label: letters, digits, "_" and "-" (Pandoc `exampleNum`). */
+/**
+ * True for a Pandoc example label (Pandoc `exampleNum`): letters and digits, with "_" or "-" only
+ * before a letter or a digit. Thus `__proto__` and `a-` are not labels.
+ */
 export function isExampleLabel(label: string, allowEmpty = false): boolean {
   if (label === '') return allowEmpty;
-  for (const char of label) {
-    if (!(isLetterOrDigit(char) || char === '_' || char === '-')) return false;
-  }
-  return true;
+  const chars = [...label];
+  return chars.every((char, index) => {
+    if (isLetterOrDigit(char)) return true;
+    return (char === '_' || char === '-') && isLetterOrDigit(chars[index + 1]);
+  });
 }
 
 /** True if the line is a thematic break or a setext underline: one character of `-*_=`, spaces and tabs. */
@@ -177,14 +186,18 @@ export const ESCAPE_RULES: readonly EscapeRule[] = [
     name: 'at',
     chars: ['@'],
     context: 'everywhere',
+    // The next character of the text decides, not its output: `@\{x}` is also escaped.
     applies: (view) =>
-      canStartKey(view.after) && !(isLetterOrDigit(view.before) || view.before === '.'),
+      canStartKey(charAt(view.lineRest, 1)) &&
+      !(isLetterOrDigit(view.before) || view.before === '.'),
   },
   {
     name: 'before-textual-group',
     chars: ['-', '.'],
     context: 'everywhere',
-    applies: (view) => view.nextIsTextualGroup && view.after === '@',
+    // `.-@a` is also text in Pandoc (rule C3), thus "." is escaped before "-@" too.
+    applies: (view) =>
+      view.nextIsTextualGroup && (view.after === '@' || (view.char === '.' && view.after === '-')),
   },
   { name: 'image', chars: ['!'], context: 'everywhere', applies: (view) => view.after === '[' },
   {
@@ -207,7 +220,12 @@ export const ESCAPE_RULES: readonly EscapeRule[] = [
     context: 'after-link-or-group',
     applies: (view) => view.afterLinkOrGroup,
   },
-  { name: 'pipe-in-cell', chars: ['|'], context: 'table-cell', applies: (view) => view.content === 'cell' },
+  {
+    name: 'pipe-in-cell',
+    chars: ['|'],
+    context: 'table-cell',
+    applies: (view) => view.content === 'cell',
+  },
   {
     name: 'line-block',
     chars: ['|'],
@@ -251,7 +269,14 @@ export const ESCAPE_RULES: readonly EscapeRule[] = [
     applies: (view) => atLineStart(view) && isSpaceTabOrEnd(view.lineRest[1]),
   },
   {
-    // Pandoc `tableCaption`: "Table:", or ":" before a character that is not punctuation.
+    name: 'fenced-div',
+    chars: [':'],
+    context: 'line-start',
+    applies: (view) => atLineStart(view) && isDivOpen(view.lineRest),
+  },
+  {
+    // Pandoc `tableCaption`: "Table:", or ":" before a character that is not punctuation. Pandoc
+    // reads ":x" as a caption only next to a table.
     name: 'table-caption',
     chars: [':'],
     context: 'paragraph-start',
@@ -260,20 +285,25 @@ export const ESCAPE_RULES: readonly EscapeRule[] = [
       view.paragraphLine &&
       (view.lineBefore === 'Table' ||
         view.lineBefore === 'table' ||
-        (view.lineBefore === '' && view.after !== undefined && !/^\p{P}$/u.test(view.after))),
+        (view.nearTable &&
+          view.lineBefore === '' &&
+          view.after !== undefined &&
+          !/^\p{P}$/u.test(view.after))),
   },
   {
     name: 'title-block',
     chars: ['%'],
     context: 'body-start',
-    applies: (view) => view.bodyStart && view.paragraphLine && view.lineBefore === '' && view.before === undefined,
+    applies: (view) =>
+      view.bodyStart && view.paragraphLine && view.lineBefore === '' && view.before === undefined,
   },
   {
     name: 'ordered-marker',
     chars: ['.', ')'],
     context: 'paragraph-start',
     applies: (view) => {
-      if (view.content !== 'paragraph' || !view.paragraphLine || view.lineBefore === null) return false;
+      if (view.content !== 'paragraph' || !view.paragraphLine || view.lineBefore === null)
+        return false;
       if (!isSpaceTabOrEnd(view.lineRest[1])) return false;
       if (!isListMarkerBody(view.lineBefore)) return false;
       const before = view.lineBefore;
@@ -283,7 +313,12 @@ export const ESCAPE_RULES: readonly EscapeRule[] = [
         if (next !== undefined && next !== ' ' && next !== '\t') return false;
       }
       // "p. 5": Pandoc reads a paragraph.
-      if (view.char === '.' && before === 'p' && view.lineRest[1] === ' ' && /^[0-9]$/.test(view.lineRest[2] ?? '')) {
+      if (
+        view.char === '.' &&
+        before === 'p' &&
+        view.lineRest[1] === ' ' &&
+        /^[0-9]$/.test(view.lineRest[2] ?? '')
+      ) {
         return false;
       }
       return true;

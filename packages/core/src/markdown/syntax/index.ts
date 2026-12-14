@@ -11,13 +11,14 @@ import {
   createSourceCheck,
   type OpaqueConstructs,
 } from './brackets.js';
+import { isWhite } from './chars.js';
 import { parseBracketedGroup, parseTextualGroup, scanCiteKey } from './citation-grammar.js';
 import { createCitations } from './citation.js';
 import { createMath, mathValue } from './math.js';
 import { createPipeTable } from './pipe-table.js';
 import { createRawBlocks } from './raw-block.js';
 import { createRawInlines } from './raw-inline.js';
-import type { ParseState } from './state.js';
+import { containerBlockSource, type ParseState } from './state.js';
 import { createWrappedConstructs, DISABLED_CONSTRUCTS } from './wrap.js';
 
 /** The source text of nodes, from `sliceSerialize` of their tokens (rules R1 and R2). */
@@ -26,6 +27,48 @@ export type SourceRecord = WeakMap<object, string>;
 function listOf(value: Construct | Construct[] | undefined): Construct[] {
   if (!value) return [];
   return Array.isArray(value) ? value : [value];
+}
+
+/** The greatest length of a GFM footnote label, with "^" and the brackets. */
+const MAX_FOOTNOTE_LABEL = 1002;
+
+/**
+ * True if the "]" at `offset` can end the label of `![^label]`. A label has no white space and no
+ * unescaped bracket. The test is conservative: an escaped bracket gives true.
+ */
+function mayEndImageNoteLabel(source: string, offset: number): boolean {
+  const limit = Math.max(0, offset - MAX_FOOTNOTE_LABEL);
+  for (let at = offset - 1; at >= limit; at -= 1) {
+    const char = source[at];
+    if (char === '\\') continue;
+    if (char === '[' || char === ']') {
+      if (source[at - 1] === '\\') return true;
+      return char === '[' && source[at - 1] === '!' && source[at + 1] === '^';
+    }
+    if (isWhite(char)) return false;
+  }
+  return false;
+}
+
+/**
+ * The GFM construct for `![^label]` reads all earlier events at each "]". Thus a text with many
+ * "]" took quadratic time (rule M6). This guard checks the source first.
+ */
+function guardPotentialCall(construct: Construct, state: ParseState): Construct {
+  return {
+    ...construct,
+    tokenize(effects, ok, nok) {
+      if (!mayEndImageNoteLabel(state.source, this.now().offset)) return nok;
+      return construct.tokenize.call(this, effects, ok, nok);
+    },
+  };
+}
+
+/** The flow constructs for the digits "0" to "9". */
+function digitConstructs(flow: Record<number, Construct[]>): Record<number, Construct[]> {
+  const result: Record<number, Construct[]> = {};
+  for (let code = 48; code <= 57; code += 1) result[code] = listOf(flow[code]);
+  return result;
 }
 
 /** Make the micromark extension for one parse (rule M2). */
@@ -43,12 +86,15 @@ export function pandocSyntax(state: ParseState): Extension {
   const footnoteText = gfmFootnote().text ?? {};
   const footnoteCall = listOf(footnoteText[91]);
   const noteMarker = createNoteMarkerText(state);
-  const potentialCall = listOf(footnoteText[93]);
+  const potentialCall = listOf(footnoteText[93]).map((construct) =>
+    guardPotentialCall(construct, state),
+  );
 
   return {
     document: wrapped.document,
     contentInitial: wrapped.contentInitial,
     flow: {
+      ...digitConstructs(wrapped.flow),
       35: [...listOf(wrapped.flow[35]), blocks.atxLevel],
       37: [blocks.title],
       42: listOf(wrapped.flow[42]),
@@ -121,24 +167,35 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
     };
   }
 
-  function opaqueCloser(finish: (node: Record<string, unknown>, source: string) => void) {
+  function opaqueCloser(
+    finish: (node: Record<string, unknown>, source: string, token: Token) => void,
+  ) {
     return function (this: Context, token: Token): undefined {
       this.resume();
       const node = top(this);
       const source = this.sliceSerialize(token);
       sources.set(node, source);
-      finish(node, source);
+      finish(node, source, token);
       this.exit(token);
     };
   }
 
-  function citationItems(source: string, textual: boolean): MdCitationItem[] {
-    const items = textual ? parseTextualGroup(source) : parseBracketedGroup(source);
+  /** The items of a citation. `next` is the character after a textual citation (rule C1). */
+  function citationItems(source: string, textual: boolean, next = ''): MdCitationItem[] {
+    const items = textual ? parseTextualGroup(source, next) : parseBracketedGroup(source);
     if (items) return items;
     // The construct found the group with the same grammar. Thus this branch does not run.
     const key = scanCiteKey(source, textual ? 0 : 1);
     return key
-      ? [{ key: key.key, kind: 'citation', suppressAuthor: key.suppressAuthor, prefix: '', suffix: '' }]
+      ? [
+          {
+            key: key.key,
+            kind: 'citation',
+            suppressAuthor: key.suppressAuthor,
+            prefix: '',
+            suffix: '',
+          },
+        ]
       : [];
   }
 
@@ -202,6 +259,13 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
         title: null,
         url: '',
       })),
+      pandocLenientDefinition: opener(() => ({
+        type: 'definition',
+        identifier: '',
+        label: null,
+        title: null,
+        url: '',
+      })),
       htmlFlow: opener(() => ({ type: 'html', value: '' }), true),
       htmlText: opener(() => ({ type: 'html', value: '' }), true),
       image: opener(() => ({ type: 'image', title: null, url: '', alt: null })),
@@ -244,7 +308,8 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
       },
       gfmFootnoteDefinition: function (this: Context, token: Token): undefined {
         enterNode(this, { type: 'footnoteDefinition', label: '', children: [] }, token);
-        sources.set(top(this), this.sliceSerialize(token));
+        // The token is a container token of the document: take its source from the text.
+        sources.set(top(this), containerBlockSource(state, token.start.offset, token.end.offset));
       },
       gfmFootnoteDefinitionLabelString: function (this: Context): undefined {
         this.buffer();
@@ -257,6 +322,8 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
       },
     },
     exit: {
+      lineSuffix: tabBreak,
+      pandocLenientDefinition: closer,
       pandocDisplayMath: opaqueCloser((node, source) => {
         node.value = mathValue(source, true);
       }),
@@ -266,8 +333,8 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
       pandocCitationGroup: opaqueCloser((node, source) => {
         node.items = citationItems(source, false);
       }),
-      pandocTextualCitation: opaqueCloser((node, source) => {
-        node.items = citationItems(source, true);
+      pandocTextualCitation: opaqueCloser((node, source, token) => {
+        node.items = citationItems(source, true, state.source[token.end.offset] ?? '');
       }),
       pandocRawInline: opaqueCloser((node, source) => {
         node.value = source;
@@ -296,13 +363,38 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
     },
   };
 
+  /**
+   * Rule I5: Pandoc expands each tab to the next tab stop (4 columns) before it looks for a hard
+   * break. Thus white space with a tab at the end of a paragraph line is a hard break if its width
+   * is 2 or more. CommonMark never reads a hard break from a tab.
+   */
+  function tabBreak(this: Context, token: Token): undefined {
+    const start = token.start.offset;
+    const end = token.end.offset;
+    if (!state.source.slice(start, end).includes('\t')) return;
+    let paragraph: Token | undefined;
+    for (let index = this.tokenStack.length - 1; index >= 0 && !paragraph; index -= 1) {
+      const open = this.tokenStack[index]?.[0];
+      if (open?.type === 'paragraph') paragraph = open;
+    }
+    // A line suffix at the end of the paragraph is not a break.
+    if (paragraph === undefined || end >= paragraph.end.offset) return;
+    const lineStart = state.source.lastIndexOf('\n', start - 1) + 1;
+    let column = 0;
+    let startColumn = 0;
+    for (let at = lineStart; at < end; at += 1) {
+      if (at === start) startColumn = column;
+      column = state.source[at] === '\t' ? column + 4 - (column % 4) : column + 1;
+    }
+    if (column - startColumn < 2) return;
+    this.enter({ type: 'break' }, token);
+    this.exit(token);
+    this.data.atHardBreak = true;
+  }
+
   function opaqueOpenerTable() {
     return function (this: Context, token: Token): undefined {
-      enterNode(
-        this,
-        { type: 'table', align: [], columnWidths: null, children: [] },
-        token,
-      );
+      enterNode(this, { type: 'table', align: [], columnWidths: null, children: [] }, token);
     };
   }
 }

@@ -1,0 +1,47 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "quote",
+            "blocks": [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "a",
+                    "marks": []
+                  }
+                ]
+              },
+              {
+                "k": "orderedList",
+                "start": 1,
+                "style": "LowerAlpha",
+                "delimiter": "Period",
+                "items": [
+                  [
+                    {
+                      "k": "para",
+                      "content": [
+                        {
+                          "k": "text",
+                          "text": "c",
+                          "marks": []
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

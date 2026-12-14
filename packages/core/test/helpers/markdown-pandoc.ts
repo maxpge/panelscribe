@@ -290,10 +290,7 @@ function treeInlines(nodes: MdInline[], notes: Map<string, MdBlock[]>): NormInli
         break;
       case 'link':
         result.push(
-          ...withMarks(
-            treeInlines(node.children, notes),
-            `link:${node.url.replace(/ /g, '%20')}`,
-          ),
+          ...withMarks(treeInlines(node.children, notes), `link:${node.url.replace(/ /g, '%20')}`),
         );
         break;
       case 'inlineMath':
@@ -354,12 +351,18 @@ function treeBlocks(nodes: MdBlock[], notes: Map<string, MdBlock[]>): NormBlock[
         const content = treeInlines(node.children, notes);
         const onlyRaw =
           content.length > 0 &&
-          content.every((item) => item.k === 'raw' || (item.k === 'text' && item.text.trim() === ''));
+          content.every(
+            (item) => item.k === 'raw' || (item.k === 'text' && item.text.trim() === ''),
+          );
         result.push(onlyRaw ? { k: 'raw' } : { k: 'para', content });
         break;
       }
       case 'heading':
-        result.push({ k: 'heading', depth: node.depth, content: treeInlines(node.children, notes) });
+        result.push({
+          k: 'heading',
+          depth: node.depth,
+          content: treeInlines(node.children, notes),
+        });
         break;
       case 'blockquote':
         result.push({ k: 'quote', blocks: treeBlocks(node.children, notes) });
@@ -464,9 +467,7 @@ function matchSequence(left: Item[], right: Item[]): boolean {
         continue;
       }
       row[j] =
-        rightItem !== undefined &&
-        matchItem(leftItem, rightItem) &&
-        Boolean(table[i + 1]?.[j + 1]);
+        rightItem !== undefined && matchItem(leftItem, rightItem) && Boolean(table[i + 1]?.[j + 1]);
     }
   }
   return Boolean(table[0]?.[0]);

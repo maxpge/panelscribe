@@ -4,7 +4,6 @@
 // constructs in `math.ts` use the same rules on a stream. The citation grammar uses this
 // function to find math in an affix.
 
-
 /** The result of a math scan. */
 export interface MathScan {
   /** The index after the closing delimiter. */
@@ -215,7 +214,8 @@ export function scanMath(
  * an escaped white space character at the end stays: `\ ` and a backslash before a line end.
  */
 export function trimMath(text: string): string {
-  const white = (char: string | undefined): boolean => char === ' ' || char === '\t' || char === '\n';
+  const white = (char: string | undefined): boolean =>
+    char === ' ' || char === '\t' || char === '\n';
   let start = 0;
   let end = text.length;
   while (start < end && white(text[start])) start += 1;

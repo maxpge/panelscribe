@@ -15,11 +15,16 @@ import type {
 } from './types.js';
 
 function copyMarks(marks: readonly SemanticMark[]): SemanticMark[] {
-  return marks.map((mark) => (mark.type === 'link' ? { type: 'link', url: mark.url, title: mark.title } : { type: mark.type }));
+  return marks.map((mark) =>
+    mark.type === 'link' ? { type: 'link', url: mark.url, title: mark.title } : { type: mark.type },
+  );
 }
 
 /** Make the semantic inline items of inline content in normal form. */
-function semanticInline(children: MdInline[], numbers: ReadonlyMap<string, number>): SemanticInline[] {
+function semanticInline(
+  children: MdInline[],
+  numbers: ReadonlyMap<string, number>,
+): SemanticInline[] {
   const items: SemanticInline[] = [];
   for (const run of inlineToRuns(children)) {
     const marks = copyMarks(run.marks);
@@ -39,7 +44,12 @@ function semanticInline(children: MdInline[], numbers: ReadonlyMap<string, numbe
         items.push({ kind: 'displayMath', tex: node.value, marks });
         break;
       case 'citationGroup':
-        items.push({ kind: 'citation', mode: node.mode, items: node.items.map((item) => ({ ...item })), marks });
+        items.push({
+          kind: 'citation',
+          mode: node.mode,
+          items: node.items.map((item) => ({ ...item })),
+          marks,
+        });
         break;
       case 'footnoteReference':
         items.push({ kind: 'footnote', number: numbers.get(node.label) ?? 0, marks });
@@ -96,7 +106,11 @@ function semanticBlocks(
           semantic = { kind: 'paragraph', content: semanticInline(block.children, numbers) };
           break;
         case 'heading':
-          semantic = { kind: 'heading', depth: block.depth, content: semanticInline(block.children, numbers) };
+          semantic = {
+            kind: 'heading',
+            depth: block.depth,
+            content: semanticInline(block.children, numbers),
+          };
           break;
         case 'thematicBreak':
           semantic = { kind: 'thematicBreak' };
@@ -131,7 +145,9 @@ function semanticBlocks(
             kind: 'table',
             align: [...block.align],
             columnWidths: reducedWidths(block.columnWidths),
-            rows: block.children.map((row) => row.children.map((cell) => semanticInline(cell.children, numbers))),
+            rows: block.children.map((row) =>
+              row.children.map((cell) => semanticInline(cell.children, numbers)),
+            ),
           };
           break;
         case 'rawBlock':
@@ -161,7 +177,8 @@ export function semanticOfNormalForm(
     if (block.type !== 'footnoteDefinition') continue;
     definitions.push(block);
     const number = Number(block.label);
-    if (Number.isInteger(number) && number > 0 && !numbers.has(block.label)) numbers.set(block.label, number);
+    if (Number.isInteger(number) && number > 0 && !numbers.has(block.label))
+      numbers.set(block.label, number);
   }
   const blocks = semanticBlocks(
     normal.children.filter((block) => block.type !== 'footnoteDefinition'),
@@ -169,7 +186,9 @@ export function semanticOfNormalForm(
     onBlock,
   );
   const footnotes = definitions.map((definition) =>
-    definition.type === 'footnoteDefinition' ? semanticBlocks(definition.children, numbers, onBlock) : [],
+    definition.type === 'footnoteDefinition'
+      ? semanticBlocks(definition.children, numbers, onBlock)
+      : [],
   );
   return { blocks, footnotes };
 }

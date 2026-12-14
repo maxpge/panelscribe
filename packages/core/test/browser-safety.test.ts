@@ -40,3 +40,23 @@ describe('browser safety of packages/core/src', () => {
     });
   }
 });
+
+// packages/core/package.json sets "sideEffects" to false. Thus a bundler removes each module of the
+// core that the application does not use, for example the Markdown mapper in the M2a desktop build.
+// An import for side effects only (`import './x.js';`) would then have no effect.
+describe('tree shaking of packages/core', () => {
+  it('package.json sets sideEffects to false', () => {
+    const manifest = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
+    ) as { sideEffects?: unknown };
+    expect(manifest.sideEffects).toBe(false);
+  });
+
+  for (const path of files(SRC_DIR)) {
+    const name = relative(SRC_DIR, path);
+    it(`${name} has no import for side effects only`, () => {
+      const text = readFileSync(path, 'utf8');
+      expect(text).not.toMatch(/^\s*import\s+['"][^'"]+['"]/m);
+    });
+  }
+});

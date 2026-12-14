@@ -3,9 +3,11 @@
 // Escapes, code spans, math, raw HTML and raw TeX are opaque units. The scanner records the match
 // of each "[" that it passes in the memo of the parse state.
 
+/* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import { codeText, htmlText } from 'micromark-core-commonmark';
 import type { Code, Construct, Effects, State, TokenizeContext } from 'micromark-util-types';
 import { scanAttributes } from './attributes.js';
+import { canStartCitationAt, scanCiteKey } from './citation-grammar.js';
 import { inlineEndAt, type ParseState } from './state.js';
 import { DataWriter, markdownLineEnding } from './stream.js';
 
@@ -19,9 +21,28 @@ const LESS_THAN = 60;
 const LEFT_PAREN = 40;
 const RIGHT_PAREN = 41;
 const LEFT_BRACE = 123;
+const AT = 64;
+const HYPHEN = 45;
 
 /** The greatest bracket depth of a citation group candidate (rule M7). */
 export const MAX_CITATION_DEPTH = 32;
+
+/**
+ * A code span after an escaped backtick. In "\`" and then "`a`", the code span is "a". The scanner
+ * keeps the escape as data, thus the code span construct of micromark sees a backtick before it.
+ * This construct clears the previous character, because the backtick before is not a part of a run.
+ */
+const codeTextAfterEscape: Construct = {
+  name: 'pandocCodeTextAfterEscape',
+  partial: true,
+  tokenize(effects, ok, nok) {
+    const start = codeText.tokenize.call(this, effects, ok, nok);
+    return (code: Code): State | undefined => {
+      this.previous = null;
+      return start(code);
+    };
+  },
+};
 
 /** The constructs that are opaque in a bracket. Set by `syntax/index.ts` for each parse. */
 export interface OpaqueConstructs {
@@ -41,13 +62,17 @@ export function bracketScanner(
   onClose: State,
   onFail: State,
   maxDepth = Number.POSITIVE_INFINITY,
+  keys = false,
 ): State {
   const data = new DataWriter(effects, 'pandocBracketData');
   const open: number[] = [];
+  let keyRemaining = 0;
+  // A citation list has its own memo, because a key can hide "$", "<" or "[" (rule C1).
+  const memo = keys ? state.citeBracketEnd : state.bracketEnd;
 
   function fail(code: Code): State | undefined {
     data.close();
-    for (const offset of open) state.bracketEnd.set(offset, -1);
+    for (const offset of open) memo.set(offset, -1);
     return onFail(code);
   }
 
@@ -59,7 +84,7 @@ export function bracketScanner(
     }
     if (code === LEFT_BRACKET) {
       const offset = context.now().offset;
-      if (state.bracketEnd.get(offset) === -1) return fail(code);
+      if (memo.get(offset) === -1) return fail(code);
       open.push(offset);
       if (open.length > maxDepth) {
         // Too deep: this is not a candidate. The open brackets can still close.
@@ -72,7 +97,7 @@ export function bracketScanner(
     if (code === RIGHT_BRACKET) {
       data.consume(code);
       const start = open.pop();
-      if (start !== undefined) state.bracketEnd.set(start, context.now().offset);
+      if (start !== undefined) memo.set(start, context.now().offset);
       if (open.length === 0) {
         data.close();
         return onClose;
@@ -85,7 +110,9 @@ export function bracketScanner(
     }
     if (code === GRAVE) {
       data.close();
-      return effects.attempt(codeText, inside, backtickRun)(code);
+      // The scanner reads a backtick run as one unit. Thus a backtick before is an escaped one.
+      const construct = context.previous === GRAVE ? codeTextAfterEscape : codeText;
+      return effects.attempt(construct, inside, backtickRun)(code);
     }
     if (code === DOLLAR) {
       data.close();
@@ -95,8 +122,26 @@ export function bracketScanner(
       data.close();
       return effects.attempt(htmlText, inside, literal)(code);
     }
+    if (keys && (code === AT || code === HYPHEN)) {
+      // In a citation list, a key is one unit: `[@{a$}; @b]` has no math (Pandoc `citeKey`).
+      const offset = context.now().offset;
+      const key = canStartCitationAt(state.source, offset)
+        ? scanCiteKey(state.source, offset, state.bracedKeyEnd)
+        : null;
+      if (key && key.end <= inlineEndAt(state, offset)) {
+        keyRemaining = key.end - offset;
+        return keyChars(code);
+      }
+    }
     data.consume(code);
     return inside;
+  }
+
+  function keyChars(code: Code): State | undefined {
+    if (keyRemaining === 0) return inside(code);
+    keyRemaining -= 1;
+    data.consume(code);
+    return keyChars;
   }
 
   function literal(code: Code): State | undefined {
@@ -269,5 +314,7 @@ export function isNoteMarkerAt(text: string, index: number): boolean {
 
 /** True if a valid attribute block starts at the offset (Pandoc `attributes`). */
 export function attributesAt(state: ParseState, offset: number): boolean {
-  return state.source.charCodeAt(offset) === LEFT_BRACE && scanAttributes(state.source, offset) !== null;
+  return (
+    state.source.charCodeAt(offset) === LEFT_BRACE && scanAttributes(state.source, offset) !== null
+  );
 }

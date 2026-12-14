@@ -1,0 +1,43 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<?x?>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " [^1]: not a note",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<!-- a -->"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " Text after the comment.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

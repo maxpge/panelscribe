@@ -1,0 +1,42 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Mice were from",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "orderedList",
+            "start": 1,
+            "style": "Example",
+            "delimiter": "Period",
+            "items": [
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "They were 8 weeks old.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Data folder",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Path",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Data",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "D:\\",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

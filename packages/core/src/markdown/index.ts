@@ -1,7 +1,7 @@
 // The public API of the Markdown mapper (milestone M2a). docs/M2-DESIGN.md gives the rules.
 //
-// The design step gives the signatures. The bodies throw until part A and part B build them.
-// Part A owns this file and replaces only the bodies of the functions below. A body calls a module of part A.
+// The design step gives the signatures. Part A owns this file and the bodies of the functions below.
+// A body calls a module of part A.
 // Part B owns "./prosemirror/index.ts". This file exports it, so part B does not change this file.
 // "./errors.ts" belongs to the design step.
 
@@ -22,7 +22,7 @@ import type {
 } from './types.js';
 
 export * from './types.js';
-export { MarkdownTreeError, NOT_BUILT, ProseMirrorMapError } from './errors.js';
+export { MarkdownTreeError, ProseMirrorMapError } from './errors.js';
 export * from './prosemirror/index.js';
 
 // ---------------------------------------------------------------------------------------

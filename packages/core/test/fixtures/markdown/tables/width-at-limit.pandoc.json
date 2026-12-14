@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Item",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "n",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Tumour volume at day 21 in the second model with the higher dose",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "8",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

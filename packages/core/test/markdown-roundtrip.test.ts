@@ -83,6 +83,14 @@ const FILE_CODEC: Codec = {
   write: (doc) => writeMarkdownFile(doc),
 };
 
+/** True for a Result file (FORMAT.md Section 4.3). Only these files have front matter. */
+function isResultFile(path: string): boolean {
+  return relative(REPO_ROOT, path)
+    .split('\\')
+    .join('/')
+    .startsWith('fixtures/projects/minimal/results/');
+}
+
 /** Map a tree to ProseMirror and back. The document must agree with the schema. */
 function throughProseMirror(tree: MdRoot): MdRoot {
   const json = mdastToProseMirror(tree);
@@ -246,12 +254,25 @@ describe('the round trip of the Markdown files of the fixture project', () => {
         expect(after.frontMatter).toBe(file().frontMatter);
       });
 
-      it('writes the front matter bytes with no change', () => {
-        const frontMatter = file().frontMatter;
-        expect(frontMatter).not.toBeNull();
-        expect(normalizeMarkdownText(text).text.startsWith(frontMatter ?? '')).toBe(true);
-        expect(written().startsWith(frontMatter ?? '')).toBe(true);
-      });
+      // FORMAT.md Section 4: only a Result file (results/<id>.md) starts with front matter. Section
+      // files and legend files have no front matter.
+      if (isResultFile(path)) {
+        it('writes the front matter bytes with no change', () => {
+          const frontMatter = file().frontMatter;
+          expect(frontMatter).not.toBeNull();
+          expect(normalizeMarkdownText(text).text.startsWith(frontMatter ?? '')).toBe(true);
+          expect(written().startsWith(frontMatter ?? '')).toBe(true);
+          expect(written().slice((frontMatter ?? '').length)).toBe(
+            `\n${writeMarkdown(file().tree)}`,
+          );
+        });
+      } else {
+        it('finds no front matter and writes only the body', () => {
+          expect(file().frontMatter).toBeNull();
+          expect(readMarkdownFile(text).frontMatterUnclosed).toBe(false);
+          expect(written()).toBe(writeMarkdown(file().tree));
+        });
+      }
 
       it('writes the same text after a parse of the written text (A2, A3)', () => {
         expect(FILE_CODEC.write(FILE_CODEC.read(written()))).toBe(written());

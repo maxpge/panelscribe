@@ -4,8 +4,9 @@
 // for each syntax item. Then it finds the escapes from the right to the left, because a rule can
 // look at the next output character. Then it checks the flanking of the delimiter runs.
 
-import { isLetter } from '../syntax/chars.js';
+import { isLetter, isLetterOrDigit } from '../syntax/chars.js';
 import { keyNeedsBraces } from '../syntax/citation-grammar.js';
+import { hasPandocScheme } from '../syntax/raw.js';
 import type { MdCitationGroup, MdCitationItem, MdInline, MdLink } from '../types.js';
 import { isExampleLabel, needsEscape, type EscapeView } from './escape.js';
 
@@ -16,6 +17,10 @@ export interface InlineOptions {
   content: InlineContent;
   /** True if the content is the first block of the body (the `%` rule). */
   bodyStart?: boolean;
+  /** True if a table is directly before or after the paragraph (the caption rule). */
+  nearTable?: boolean;
+  /** True if the paragraph is the first block of a list item (the task list rule). */
+  itemStart?: boolean;
 }
 
 type Role =
@@ -40,15 +45,12 @@ interface Piece {
   group?: MdCitationGroup;
   /** True for a raw TeX command that a group after white space would continue (Section 7.7). */
   texCommand?: boolean;
-  /** The output of a character that must not change (rule W8). */
+  /** The output of a character that must not change (rule W16). */
   fixed?: string;
 }
 
 const NBSP = ' ';
 const NBSP_ENTITY = '&nbsp;';
-
-/** The URL schemes that the writer writes as an autolink. Pandoc reads only known schemes. */
-const AUTOLINK_SCHEMES = ['http:', 'https:', 'ftp:'];
 
 function isAsciiPunctuation(char: string | undefined): boolean {
   return char !== undefined && /^[!-/:-@[-`{-~]$/.test(char);
@@ -87,7 +89,10 @@ function escapeReferencesAndPipes(text: string, inCell: boolean): string {
   let result = '';
   for (let at = 0; at < text.length; at += 1) {
     const char = text[at] ?? '';
-    if (char === '&' && /^&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[0-9A-Za-z]+);/.test(text.slice(at, at + 40))) {
+    if (
+      char === '&' &&
+      /^&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[0-9A-Za-z]+);/.test(text.slice(at, at + 40))
+    ) {
       result += '\\&';
     } else if (char === '|' && inCell) {
       result += '\\|';
@@ -101,19 +106,22 @@ function escapeReferencesAndPipes(text: string, inCell: boolean): string {
 /** Write a link destination (Section 10.2). */
 export function writeDestination(url: string, inCell: boolean): string {
   if (url === '') return '<>';
-  const plain = !/\s/u.test(url) && !hasControl(url) && !/[<>]/.test(url) && balancedParentheses(url);
+  const plain =
+    !/\s/u.test(url) && !hasControl(url) && !/[<>]/.test(url) && balancedParentheses(url);
   if (plain) {
     // A "\" before ASCII punctuation or at the end is an escape in Markdown. Write it as "\\".
     let result = '';
     for (let at = 0; at < url.length; at += 1) {
       const char = url[at] ?? '';
-      if (char === '\\' && (at + 1 === url.length || isAsciiPunctuation(url[at + 1]))) result += '\\\\';
+      if (char === '\\' && (at + 1 === url.length || isAsciiPunctuation(url[at + 1])))
+        result += '\\\\';
       else result += char;
     }
     return escapeReferencesAndPipes(result, inCell);
   }
   let result = '';
-  for (const char of url) result += char === '<' || char === '>' || char === '\\' ? `\\${char}` : char;
+  for (const char of url)
+    result += char === '<' || char === '>' || char === '\\' ? `\\${char}` : char;
   return `<${escapeReferencesAndPipes(result, inCell)}>`;
 }
 
@@ -127,7 +135,10 @@ export function writeTitle(title: string, inCell: boolean): string {
 function isAutolinkAddress(address: string): boolean {
   const at = address.indexOf('@');
   if (at <= 0 || at !== address.lastIndexOf('@') || at === address.length - 1) return false;
-  return /^[A-Za-z0-9._+-]+$/.test(address.slice(0, at)) && /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(address.slice(at + 1));
+  return (
+    /^[A-Za-z0-9._+-]+$/.test(address.slice(0, at)) &&
+    /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(address.slice(at + 1))
+  );
 }
 
 /** The autolink form of a link, or null (Section 10.2). */
@@ -143,7 +154,8 @@ function autolinkOf(link: MdLink): string | null {
     return child.value === address && isAutolinkAddress(address) ? `<${address}>` : null;
   }
   if (child.value !== url) return null;
-  if (!AUTOLINK_SCHEMES.some((scheme) => lower.startsWith(scheme))) return null;
+  // Pandoc reads only known schemes in an autolink.
+  if (!hasPandocScheme(url)) return null;
   if (url.length <= lower.indexOf(':') + 1) return null;
   return `<${url}>`;
 }
@@ -200,7 +212,6 @@ export function writeMath(value: string, display: boolean): string {
   return `$$ ${value} $$`;
 }
 
-
 /** Write a key with "@", in braces if the text after it would change the key (Section 10.8). */
 function writeKey(key: string, following: string, forceBraces: boolean): string {
   if (forceBraces || keyNeedsBraces(key, following)) return `@{${key}}`;
@@ -216,7 +227,9 @@ function writeItem(item: MdCitationItem, closing: string): string {
 
 /** Write the items of a bracket, separated by "; " (Section 10.8). */
 function writeItems(items: readonly MdCitationItem[]): string {
-  return items.map((item, index) => writeItem(item, index === items.length - 1 ? ']' : ';')).join('; ');
+  return items
+    .map((item, index) => writeItem(item, index === items.length - 1 ? ']' : ';'))
+    .join('; ');
 }
 
 /** Write a bracketed citation group. */
@@ -228,13 +241,18 @@ export function writeBracketedGroup(group: MdCitationGroup): string {
  * Write a textual citation group. `following` is the source text after the group.
  * `paragraphStart` is true if the group is at the start of a paragraph line (the example list rule).
  */
-export function writeTextualGroup(group: MdCitationGroup, following: string, paragraphStart: boolean): string {
+export function writeTextualGroup(
+  group: MdCitationGroup,
+  following: string,
+  paragraphStart: boolean,
+): string {
   const [first, ...rest] = group.items;
   if (first === undefined) return '';
   const bracket = first.suffix !== '' || rest.length > 0;
   const after = bracket ? ' [' : following;
   const markerEnd = /^[.)](?:[ \t]|$)/.test(after);
-  const forceBraces = paragraphStart && !first.suppressAuthor && markerEnd && isExampleLabel(first.key);
+  const forceBraces =
+    paragraphStart && !first.suppressAuthor && markerEnd && isExampleLabel(first.key);
   let text = `${first.suppressAuthor ? '-' : ''}${writeKey(first.key, after.slice(0, 2), forceBraces)}`;
   if (bracket) {
     const separator = first.suffix !== '' && rest.length > 0 ? '; ' : '';
@@ -253,7 +271,9 @@ export function writeTextualGroup(group: MdCitationGroup, following: string, par
  */
 function endsWithTexName(children: readonly MdInline[]): boolean {
   const last = children[children.length - 1];
-  return last?.type === 'rawInline' && last.reason === 'tex-inline' && isLetter(lastChar(last.value));
+  return (
+    last?.type === 'rawInline' && last.reason === 'tex-inline' && isLetter(lastChar(last.value))
+  );
 }
 
 function syntax(role: Role, text: string): Piece {
@@ -282,7 +302,9 @@ function makePieces(children: readonly MdInline[], inCell: boolean): Piece[] {
         break;
       case 'emphasis':
       case 'strong': {
-        const delimiter = (endsWithTexName(node.children) ? '_' : '*').repeat(node.type === 'strong' ? 2 : 1);
+        const delimiter = (endsWithTexName(node.children) ? '_' : '*').repeat(
+          node.type === 'strong' ? 2 : 1,
+        );
         pieces.push(syntax('open', delimiter));
         stack.push({ nodes: node.children, index: 0, close: syntax('close', delimiter) });
         break;
@@ -333,7 +355,8 @@ function makePieces(children: readonly MdInline[], inCell: boolean): Piece[] {
       default: {
         // A node type that this version does not know: write its children, if it has children.
         const unknown = node as { children?: MdInline[] };
-        if (Array.isArray(unknown.children)) stack.push({ nodes: unknown.children, index: 0, close: null });
+        if (Array.isArray(unknown.children))
+          stack.push({ nodes: unknown.children, index: 0, close: null });
       }
     }
   }
@@ -360,21 +383,22 @@ function breaksBeforeTildes(pieces: Piece[]): void {
 }
 
 /**
- * True if a line could change the line before it into a setext heading or a pipe table: only
- * "-", "=", ":", "|", "+", spaces and tabs, with one or more "-" or "=".
+ * True if a line could change the line before it into a setext heading or a pipe table. Such a
+ * line has only "-", "=", ":", "|", "+", spaces and tabs, with one or more "-" or "=".
  */
 export function isUnderlineLike(line: string): boolean {
   let mark = false;
   for (const char of line) {
     if (char === '-' || char === '=') mark = true;
-    else if (char !== ':' && char !== '|' && char !== '+' && char !== ' ' && char !== '\t') return false;
+    else if (char !== ':' && char !== '|' && char !== '+' && char !== ' ' && char !== '\t')
+      return false;
   }
   return mark;
 }
 
 /**
- * True if a line after a first paragraph line can change the first line: a line of rule
- * `isUnderlineLike`, or a definition line (":" or "~" and a space, a tab or the end).
+ * True if a line after a first paragraph line can change the first line. Such a line agrees with
+ * `isUnderlineLike`, or it is a definition line: ":" or "~", then a space, a tab or the end.
  */
 export function changesLineBefore(line: string): boolean {
   return isUnderlineLike(line) || /^ {0,3}[:~](?:[ \t]|$)/.test(line);
@@ -389,10 +413,10 @@ export function secondLine(text: string): string | undefined {
 }
 
 /**
- * Rule W8: an atom with a line end (math or a raw inline) can make the first line of a paragraph
- * the header of a setext heading or a pipe table, or the term of a definition list. Then the
- * writer puts a line end in place of the last space before the atom. Thus the atom starts on the
- * second line of the paragraph.
+ * Rule W16: an atom with a line end is math or a raw inline. Such an atom can change the first
+ * line of a paragraph. The line can become the header of a setext heading or of a pipe table, or
+ * the term of a definition list. Then the writer puts a line end in place of the last space before
+ * the atom. Thus the atom starts on the second line of the paragraph.
  */
 function moveAtomsToNewLine(pieces: Piece[]): void {
   let lastSpace = -1;
@@ -411,7 +435,11 @@ function moveAtomsToNewLine(pieces: Piece[]): void {
       // The parser removes white space at the end and at the start of a line. Other spaces and
       // tabs next to the new line end become character references.
       for (const step of [-1, 1]) {
-        for (let at = lastSpace + step, near = pieces[at]; isWhitePiece(near); at += step, near = pieces[at]) {
+        for (
+          let at = lastSpace + step, near = pieces[at];
+          isWhitePiece(near);
+          at += step, near = pieces[at]
+        ) {
           fixReference(near);
         }
       }
@@ -419,6 +447,15 @@ function moveAtomsToNewLine(pieces: Piece[]): void {
     // Only the first line of a paragraph can be a header.
     return;
   }
+}
+
+/** True if the first three pieces are the text "[ ]", "[x]" or "[X]". */
+function isTaskText(pieces: readonly Piece[]): boolean {
+  const text = pieces
+    .slice(0, 3)
+    .map((piece) => (piece.role === 'char' ? piece.raw : '\u0000'))
+    .join('');
+  return text === '[ ]' || text === '[x]' || text === '[X]';
 }
 
 function isWhitePiece(piece: Piece | undefined): piece is Piece {
@@ -432,14 +469,16 @@ function fixReference(piece: Piece): void {
 /** The source text of the pieces from `index`, up to `count` characters. */
 function rawFrom(pieces: readonly Piece[], index: number, count: number): string {
   let text = '';
-  for (let at = index; at < pieces.length && text.length < count; at += 1) text += pieces[at]?.raw ?? '';
+  for (let at = index; at < pieces.length && text.length < count; at += 1)
+    text += pieces[at]?.raw ?? '';
   return text.slice(0, count);
 }
 
 /** The output text of the pieces from `index`, up to `count` characters. */
 function outFrom(pieces: readonly Piece[], index: number, count: number): string {
   let text = '';
-  for (let at = index; at < pieces.length && text.length < count; at += 1) text += pieces[at]?.out ?? '';
+  for (let at = index; at < pieces.length && text.length < count; at += 1)
+    text += pieces[at]?.out ?? '';
   return text.slice(0, count);
 }
 
@@ -526,19 +565,24 @@ function escapePieces(
       piece.out = forcedOut;
       continue;
     }
-    const atLineEnd = next === undefined || next.role === 'break' || next.out.startsWith('\n');
+    // Before a hard break, the output line ends with "\", not with the space (rule W2).
+    const atLineEnd = next === undefined || next.out.startsWith('\n');
     if (char === NBSP) {
       const beforeClose = next?.role === 'close';
       piece.out = atLineEnd || beforeClose ? NBSP_ENTITY : '\\ ';
       continue;
     }
     // The adjacent citation groups rule: a textual group, white space, then a bracketed group.
-    // The same for a raw TeX command, white space, then a group that is not text: Pandoc reads
+    // The same for a raw TeX command, white space, then a group that is not text. Pandoc reads
     // "[...]" and "{...}" after the command as part of the command.
     const previousPiece = pieces[index - 1];
-    if ((char === ' ' || char === '\t') && (previousPiece?.role === 'textual' || previousPiece?.texCommand === true)) {
+    if (
+      (char === ' ' || char === '\t') &&
+      (previousPiece?.role === 'textual' || previousPiece?.texCommand === true)
+    ) {
       let at = index;
-      while (pieces[at]?.role === 'char' && (pieces[at]?.raw === ' ' || pieces[at]?.raw === '\t')) at += 1;
+      while (pieces[at]?.role === 'char' && (pieces[at]?.raw === ' ' || pieces[at]?.raw === '\t'))
+        at += 1;
       const after = pieces[at];
       const joins =
         previousPiece.role === 'textual'
@@ -548,6 +592,29 @@ function escapePieces(
         piece.out = `&#${char.codePointAt(0) ?? 32};`;
         continue;
       }
+    }
+    // The parser removes U+FEFF at the start of the text (a byte order mark).
+    if (char === '\uFEFF' && index === 0 && options.bodyStart === true) {
+      piece.out = characterReference(char);
+      continue;
+    }
+    // Pandoc reads "[ ]", "[x]" or "[X]" and a space at the start of a list item as a task box,
+    // also with escapes. A character reference for the space keeps the text.
+    if (char === ' ' && index === 3 && options.itemStart === true && isTaskText(pieces)) {
+      piece.out = characterReference(char);
+      continue;
+    }
+    // Pandoc reads a citation after a letter or a digit as text (rule C3). A "$" before a digit
+    // does not close inline math. A character reference keeps the citation and the math.
+    if (
+      (next?.role === 'textual' && isLetterOrDigit(char)) ||
+      (previousPiece?.role === 'atom' &&
+        /^\$[^$]/.test(previousPiece.out) &&
+        previousPiece.out.endsWith('$') &&
+        /^[0-9]$/.test(char))
+    ) {
+      piece.out = characterReference(char);
+      continue;
     }
     if (char.length !== 1 || !/[\\`*_[\]^~{$@\-.!<&(|#>+=:%)]/.test(char)) {
       piece.out = char;
@@ -568,11 +635,13 @@ function escapePieces(
         previous?.role === 'bracketed' ||
         (previous?.role === 'textual' && previous.out.endsWith(']')),
       content: options.content,
-      lineBefore: offset - lineStart <= LINE_BEFORE_LIMIT ? info.source.slice(lineStart, offset) : null,
+      lineBefore:
+        offset - lineStart <= LINE_BEFORE_LIMIT ? info.source.slice(lineStart, offset) : null,
       lineRest: info.source.slice(offset, Math.min(lineEnd, offset + 200)),
       paragraphLine: info.paragraphLines[index] ?? false,
       last: index === pieces.length - 1,
       bodyStart: options.bodyStart === true,
+      nearTable: options.nearTable === true,
     };
     piece.out = needsEscape(view) ? `\\${char}` : char;
   }
