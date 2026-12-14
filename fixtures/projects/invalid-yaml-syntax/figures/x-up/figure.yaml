@@ -1,0 +1,11 @@
+id: x-up
+kind: main
+parent: null
+file: x-up.png
+source: null
+source_data: []
+status: final
+todo: []
+panels:
+  - { id: levels, box: [0, 0, 0.5, 1] }
+  - { id: staining, box: [0.5, 0, 0.5, 1] }

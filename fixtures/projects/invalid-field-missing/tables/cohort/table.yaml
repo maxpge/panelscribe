@@ -1,0 +1,5 @@
+id: cohort
+kind: main
+parent: null
+file: table.csv
+status: draft

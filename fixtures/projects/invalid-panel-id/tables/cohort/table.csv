@@ -1,0 +1,3 @@
+group,mice,sex,age_weeks
+control,8,female,10
+x-knockout,8,female,10

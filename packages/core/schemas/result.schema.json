@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:panelscribe:schema:result",
+  "title": "Panelscribe result front matter",
+  "description": "The YAML front matter of a file results/<id>.md. See docs/FORMAT.md.",
+  "type": "object",
+  "required": ["id", "title", "figures", "status", "key_message"],
+  "properties": {
+    "id": {
+      "description": "The result ID. It is the same as the file name without \".md\".",
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "description": "The heading of the Results sub-chapter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "figures": {
+      "description": "The IDs of the main figures of this result, in tab order. The list can be empty.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "status": {
+      "description": "The work status.",
+      "enum": ["idea", "draft", "final"]
+    },
+    "key_message": {
+      "description": "The key message of the card, in one line. It can be empty.",
+      "type": "string"
+    },
+    "no_results_heading": {
+      "description": "True if the export must not write a Results heading for this result.",
+      "type": "boolean"
+    },
+    "todo": {
+      "description": "A list of to-do items.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "description": "The text of the to-do item.",
+            "type": "string",
+            "minLength": 1
+          },
+          "done": {
+            "description": "True if the to-do item is complete.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "description": "An ID: lowercase letters a to z, digits and single hyphens. It starts with a letter. Maximum 64 characters. Not a Windows reserved name.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "con",
+          "prn",
+          "aux",
+          "nul",
+          "com1",
+          "com2",
+          "com3",
+          "com4",
+          "com5",
+          "com6",
+          "com7",
+          "com8",
+          "com9",
+          "lpt1",
+          "lpt2",
+          "lpt3",
+          "lpt4",
+          "lpt5",
+          "lpt6",
+          "lpt7",
+          "lpt8",
+          "lpt9"
+        ]
+      }
+    }
+  }
+}

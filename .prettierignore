@@ -5,3 +5,9 @@ LICENSE
 apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/binaries
 *.md
+# Fixtures are byte-exact test data. Some fixtures have syntax errors on purpose.
+fixtures
+# Build and test output.
+.sidecar-cache
+apps/desktop/test-results
+apps/desktop/playwright-report

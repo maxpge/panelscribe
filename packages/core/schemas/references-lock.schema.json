@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:panelscribe:schema:references-lock",
+  "title": "Panelscribe reference lock file",
+  "description": "The file references/references.lock.json. It keeps the data of each cited item. See docs/FORMAT.md.",
+  "type": "object",
+  "required": ["format_version", "items"],
+  "properties": {
+    "format_version": {
+      "description": "The version of the lock file format.",
+      "type": "integer",
+      "const": 1
+    },
+    "items": {
+      "description": "The cited items. Each key is a citation key.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/citation_key"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "citation_key": {
+      "description": "A Pandoc citation key. It starts with a letter, a digit or \"_\". It can contain punctuation only between two letters or digits.",
+      "type": "string",
+      "pattern": "^[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_]|[:.#$%&+?<>~/-](?=[\\p{L}\\p{N}_]))*$"
+    },
+    "item": {
+      "description": "One cited item.",
+      "type": "object",
+      "required": ["uri", "csl"],
+      "properties": {
+        "uri": {
+          "description": "The Zotero item URI, or null if the item does not come from Zotero.",
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+        },
+        "csl": {
+          "description": "A copy of the item in CSL-JSON.",
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "description": "The CSL item type, for example article-journal.",
+              "type": "string",
+              "minLength": 1
+            },
+            "id": {
+              "description": "The CSL item ID.",
+              "type": ["string", "number"]
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

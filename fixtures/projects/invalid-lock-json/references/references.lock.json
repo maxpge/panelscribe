@@ -1,0 +1,29 @@
+{
+  "format_version": 1,
+  "items": {
+    "lee2021": {
+      "uri": "http://zotero.org/users/123456/items/EFGH6789",
+      "csl": {
+        "id": "lee2021",
+        "type": "article-journal",
+        "title": "Protein X and cell growth",
+        "author": [{ "family": "Lee", "given": "Min" }],
+        "container-title": "Journal of Examples",
+        "issued": { "date-parts": [[2021]] },
+        "DOI": "10.5555/example.2021.2"
+      }
+    },
+    "smith2020": {
+      "uri": "http://zotero.org/users/123456/items/ABCD2345",
+      "csl": {
+        "id": "smith2020",
+        "type": "article-journal",
+        "title": "Protein levels in human tumours",
+        "author": [{ "family": "Smith", "given": "Jane" }],
+        "container-title": "Journal of Examples",
+        "issued": { "date-parts": [[2020]] },
+        "DOI": "10.5555/example.2020.1"
+      }
+    }
+  },
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Panelscribe application icon: four white figure panels on a blue square. -->
+  <rect x="48" y="48" width="928" height="928" rx="208" fill="#1f5fae"/>
+  <g fill="#ffffff">
+    <rect x="208" y="208" width="280" height="280" rx="44"/>
+    <rect x="536" y="208" width="280" height="280" rx="44"/>
+    <rect x="208" y="536" width="280" height="280" rx="44"/>
+    <rect x="536" y="536" width="280" height="280" rx="44"/>
+  </g>
+</svg>

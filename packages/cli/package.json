@@ -1,0 +1,24 @@
+{
+  "name": "@panelscribe/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Command-line tool of Panelscribe: check a project folder and the text catalog.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "bin": {
+    "panelscribe": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@panelscribe/core": "0.0.0"
+  }
+}

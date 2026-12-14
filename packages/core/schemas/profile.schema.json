@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:panelscribe:schema:profile",
+  "title": "Panelscribe journal profile (M0 subset)",
+  "description": "The file profiles/<id>/profile.yaml. See docs/FORMAT.md.",
+  "type": "object",
+  "required": ["id", "name"],
+  "properties": {
+    "id": {
+      "description": "The profile ID. It is the same as the folder name.",
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "description": "The name that the application shows.",
+      "type": "string",
+      "minLength": 1
+    },
+    "extends": {
+      "description": "The ID of a different profile. This profile starts from the values of that profile.",
+      "$ref": "#/$defs/id"
+    },
+    "streams": {
+      "description": "The label streams for figures and for tables.",
+      "type": "object",
+      "properties": {
+        "figures": {
+          "$ref": "#/$defs/stream_map"
+        },
+        "tables": {
+          "$ref": "#/$defs/stream_map"
+        }
+      },
+      "additionalProperties": false
+    },
+    "labels": {
+      "description": "The labels. Each key is a stream name or a counter name (eq, box, note, vid).",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/label"
+      }
+    },
+    "counters": {
+      "description": "The numbering rules.",
+      "type": "object",
+      "properties": {
+        "main_numbering": {
+          "description": "How main figures get their numbers: in story order or by first citation.",
+          "enum": ["story", "first_citation"]
+        },
+        "supporting_numbering": {
+          "description": "How supporting items get their numbers: by first citation (flat) or by parent order (grouped).",
+          "enum": ["flat", "grouped"]
+        },
+        "panel_case": {
+          "description": "The case of panel letters.",
+          "enum": ["lower", "upper"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "limits": {
+      "description": "The limits of the journal. Each value is a maximum.",
+      "type": "object",
+      "properties": {
+        "main_text_words": {
+          "description": "The maximum number of words in the main text.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "abstract_words": {
+          "description": "The maximum number of words in the abstract.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "title_characters": {
+          "description": "The maximum number of characters in the title.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "display_items": {
+          "description": "The maximum number of main figures and main tables together.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "extended_data_items": {
+          "description": "The maximum number of Extended Data items.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "references": {
+          "description": "The maximum number of references.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "methods_words": {
+          "description": "The maximum number of words in the Methods.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "legend_words": {
+          "description": "The maximum number of words in one legend.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "description": "An ID: lowercase letters a to z, digits and single hyphens. It starts with a letter. Maximum 64 characters. Not a Windows reserved name.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "con",
+          "prn",
+          "aux",
+          "nul",
+          "com1",
+          "com2",
+          "com3",
+          "com4",
+          "com5",
+          "com6",
+          "com7",
+          "com8",
+          "com9",
+          "lpt1",
+          "lpt2",
+          "lpt3",
+          "lpt4",
+          "lpt5",
+          "lpt6",
+          "lpt7",
+          "lpt8",
+          "lpt9"
+        ]
+      }
+    },
+    "label": {
+      "description": "The label text of one stream or counter.",
+      "type": "object",
+      "required": ["singular"],
+      "properties": {
+        "singular": {
+          "description": "The label for one item, for example \"Fig.\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "plural": {
+          "description": "The label for two or more items, for example \"Figs.\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "sentence_start": {
+          "description": "The label at the start of a sentence, for example \"Figure\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "number_prefix": {
+          "description": "Text before the number, for example \"S\" in \"Figure S1\".",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "stream_map": {
+      "description": "The label streams. Each key is a stream name. Each value is the list of kinds in the stream. Each stream has one counter.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "description": "The kind of the item.",
+          "enum": ["main", "extended", "supplementary"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,199 @@
+# CI for each push and each pull request.
+# Job "checks": build, lint, unit tests, text checks, licence check, Rust checks and e2e tests on Linux.
+# Job "bundle": backend tests and unsigned installers for macOS, Linux and Windows.
+# The job uploads the installers as workflow artifacts.
+# This workflow does not make a release. See release.yml.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    name: Checks (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the WebKitGTK packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      # The version agrees with rust-toolchain.toml.
+      - name: Install Rust 1.97.0
+        uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Use the Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install the npm packages
+        run: npm ci
+
+      # The core builds first. The CLI and the desktop application import its "dist" folder.
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check (Prettier)
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Text check (ASD-STE100)
+        run: npm run check:text
+
+      - name: Text check of the documentation (ASD-STE100)
+        run: npm run check:text:docs
+
+      - name: Licence check
+        run: npm run check:licences
+
+      - name: Rust format check
+        run: cargo fmt --all --check
+
+      # The Tauri build script needs the sidecar files for the host triple.
+      - name: Get the sidecars for the host
+        run: npm run fetch-sidecars
+
+      - name: Rust lint (clippy)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --workspace --locked
+
+      - name: Install the Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: e2e tests (Chromium)
+        run: npm run test:e2e -w apps/desktop
+
+      - name: e2e tests (WebKit)
+        run: npm run test:e2e -w apps/desktop -- --project=webkit
+        env:
+          PANELSCRIBE_E2E_WEBKIT: '1'
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            apps/desktop/playwright-report
+            apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  bundle:
+    name: Bundle (${{ matrix.target }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the WebKitGTK packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      # The version agrees with rust-toolchain.toml.
+      - name: Install Rust 1.97.0
+        uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Use the Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install the npm packages
+        run: npm ci
+
+      # The backend crate has no Tauri dependency. This step runs its tests on macOS and Windows too,
+      # for example the rename retry, the Windows path rules and the console window flag.
+      - name: Rust tests of the backend crate
+        run: cargo test -p panelscribe-backend --locked
+
+      # The desktop build imports @panelscribe/core from its "dist" folder.
+      - name: Build the core package
+        run: npm run build -w packages/core
+
+      - name: Get the sidecars for the target
+        run: node scripts/fetch-sidecars.mjs --target ${{ matrix.target }}
+
+      # No Apple or Windows certificate. On macOS, "-" gives an ad-hoc signature with no identity.
+      - name: Build the installers (unsigned)
+        id: tauri
+        uses: tauri-apps/tauri-action@v1
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: npx tauri
+          args: --target ${{ matrix.target }}
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: panelscribe-${{ matrix.target }}
+          path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), fromJSON('"\n"')) }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Write the installer sizes to the job summary
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+          TARGET: ${{ matrix.target }}
+        run: node scripts/installer-sizes.mjs >> "$GITHUB_STEP_SUMMARY"

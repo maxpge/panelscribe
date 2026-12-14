@@ -1,0 +1,53 @@
+// The public API of @panelscribe/core.
+// This package runs in the browser and in Node. It has no Node imports and no DOM access.
+
+export * from './ids.js';
+export * from './model/types.js';
+export * from './model/paths.js';
+export { SCHEMA_NAMES, SCHEMAS, getKeyOrder, runSchema } from './schemas/index.js';
+export type { SchemaError, SchemaName } from './schemas/index.js';
+export { splitFrontMatter } from './parse/front-matter.js';
+export type { FrontMatterSplit } from './parse/front-matter.js';
+export {
+  parseFigureYaml,
+  parseProfileYaml,
+  parseProjectYaml,
+  parseReferencesLock,
+  parseResultMarkdown,
+  parseTableYaml,
+} from './parse/files.js';
+export type { ParseResult } from './parse/files.js';
+export { fieldName, schemaErrorsToIssues, typeNames } from './parse/schema-issues.js';
+export { hasErrors, makeIssue } from './validate/issues.js';
+export type { IssueParams, Severity, ValidationIssue } from './validate/issues.js';
+export { createMemoryReader } from './validate/reader.js';
+export type { ProjectReader } from './validate/reader.js';
+export { validateProjectFolder } from './validate/project.js';
+export type { IndexedItem, ProjectIndex, ValidationReport } from './validate/project.js';
+export {
+  CATALOG_FILES,
+  CATALOG_KEY_PATTERN,
+  createTranslator,
+  interpolate,
+  listPlaceholders,
+  loadCatalog,
+  mergeCatalogs,
+} from './ui-text/catalog.js';
+export type {
+  Catalog,
+  CatalogFileName,
+  CatalogProblem,
+  MessageParams,
+  Translate,
+} from './ui-text/catalog.js';
+export {
+  DESCRIPTIVE_MAX_WORDS,
+  MAX_SENTENCES,
+  PROCEDURAL_MAX_WORDS,
+  checkText,
+} from './ste/check.js';
+export type { CheckTextOptions, TextEntry, TextIssue, TextRule } from './ste/check.js';
+export { countWords, isProcedural, maskText, splitSentences } from './ste/sentences.js';
+export type { Sentence } from './ste/sentences.js';
+export * from './ste/word-lists.js';
+export * from './platform/adapter.js';

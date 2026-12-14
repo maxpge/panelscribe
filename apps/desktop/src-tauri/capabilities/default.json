@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions of the main window. The frontend can call only the three Panelscribe commands. It has no core, fs, shell or dialog permission. docs/SECURITY.md gives the reason for each permission.",
+  "windows": ["main"],
+  "permissions": ["allow-get-app-info", "allow-select-project-folder", "allow-read-project-file"]
+}
