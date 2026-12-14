@@ -1,4 +1,4 @@
-// The command "panelscribe validate <projectDir>".
+// The command "panelscribe validate <project-folder>".
 
 import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';

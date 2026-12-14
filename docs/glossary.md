@@ -27,7 +27,7 @@ The column "Do not use" gives words with the same meaning. Do not use them for t
 | item | A figure, a table, an equation, a box, a Supplementary Note or a Supplementary Video. | element, object, entity |
 | figure | A display item with an image file. Its kind is main, extended or supplementary. | image (for the item), plot, graphic |
 | main figure | A figure of the kind `main`. | primary figure, key figure |
-| Extended Data | The kind `extended`. Write "Extended Data" with uppercase letters. The short form "ED" is permitted where space is small. | extended figure, ED figure (in full text) |
+| Extended Data | The kind `extended`. Write "Extended Data" with uppercase letters. You can use the short form "ED" where space is small. | extended figure, ED figure (in full text) |
 | supplementary | The kind `supplementary`. In labels, write "Supplementary" with an uppercase S. | SI figure, appendix figure |
 | supporting figure | An Extended Data figure or a Supplementary figure. | secondary figure, child figure |
 | parent | The main figure that a supporting figure or table attaches to. | owner, main item |
@@ -48,12 +48,25 @@ The column "Do not use" gives words with the same meaning. Do not use them for t
 | citation | A link from the text to a literature item, for example `[@smith2020]`. | reference (for this meaning), cite |
 | citation key | The key of a literature item, for example `smith2020`. | cite key, BibTeX key |
 | literature item | One publication in Zotero or in the lock file. | reference (for this meaning), paper |
+| References | The section of the manuscript that lists the literature items. The navigator uses this name. Write "References" with an uppercase R. | Bibliography (in user text) |
 | lock file | The file `references/references.lock.json`. It keeps the data of each cited literature item. | cache, bibliography file |
 | label | The text that the application calculates for an item, for example "Fig. 2" or "Extended Data Fig. 3". | number (for the full text), caption |
 | label stream | A group of kinds that share one counter. The profile sets the streams. | series, sequence |
 | counter | The number sequence of one label stream, or of equations, boxes, notes or videos. | index, numbering |
 | reserved prefix | One of `fig:`, `tab:`, `eq:`, `sec:`, `box:`, `note:`, `vid:`. | namespace, type prefix |
 | chip | The element in the editor that shows a reference or a citation. | pill, tag, badge |
+
+## Screen areas
+
+Write the name of a screen area always in the same form. Keep the capitalisation of the column "Term" in a sentence. For example, write "Show or hide the Inspector".
+
+| Term | Meaning | Do not use |
+|---|---|---|
+| Navigator | The list of sections and item groups at the left side of the window. | sidebar, tree |
+| Inspector | The panel at the right side of the window. It shows the problems, the citations and the history. | details pane, info panel |
+| command palette | The dialog that lists all commands. It opens with Ctrl+K, or with Cmd+K on macOS. | command bar, `quick open` |
+| status bar | The bar at the bottom of the window. It shows the save state and the number of problems. | footer |
+| top bar | The bar at the top of the window. It shows the project title, the profile and the Zotero state. | header, toolbar |
 
 ## Files, history and export
 

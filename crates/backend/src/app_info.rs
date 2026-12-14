@@ -248,11 +248,18 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn statuses_report_the_versions_of_fake_programs() {
+        use crate::sidecar::executable_name;
         use crate::sidecar::test_support::{lock, write_script};
         let _guard = lock();
         let dir = tempfile::tempdir().unwrap();
-        write_script(&dir.path().join("pandoc"), "echo 'pandoc 3.14'");
-        write_script(&dir.path().join("typst"), "echo 'typst 0.14.0 (abc)'");
+        write_script(
+            &dir.path().join(executable_name("pandoc")),
+            "echo 'pandoc 3.14'",
+        );
+        write_script(
+            &dir.path().join(executable_name("typst")),
+            "echo 'typst 0.14.0 (abc)'",
+        );
         let statuses = sidecar_statuses(&[dir.path().to_path_buf()], VERSION_TIMEOUT);
         assert_eq!(statuses[0].found_version.as_deref(), Some("3.14"));
         assert_eq!(statuses[1].found_version.as_deref(), Some("0.14.0"));

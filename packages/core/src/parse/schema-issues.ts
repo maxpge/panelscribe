@@ -44,6 +44,23 @@ function display(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/**
+ * The names of the JSON Schema types in user text. docs/FORMAT.md uses the same names.
+ * Ajv gives the JSON Schema names, for example "string". The user does not know these names.
+ */
+const TYPE_NAMES: Record<string, string> = {
+  string: 'text',
+  array: 'list',
+  boolean: 'true or false',
+  object: 'group of fields',
+};
+
+/** Give the user names of one or more JSON Schema types, for example "text or null". */
+export function typeNames(type: unknown): string {
+  const types = Array.isArray(type) ? type : [type];
+  return types.map((name) => TYPE_NAMES[String(name)] ?? String(name)).join(' or ');
+}
+
 const ID_DEFS = ['#/$defs/id/', '#/$defs/nullable_id/'];
 const ID_KEYWORDS = new Set(['pattern', 'maxLength', 'minLength', 'not']);
 
@@ -97,7 +114,7 @@ function convert(error: SchemaError, data: unknown, path: string): ValidationIss
       if (error.instancePath === '') {
         return makeIssue('schema.not_mapping', 'error', path, 'validate.not_mapping');
       }
-      const expected = Array.isArray(params.type) ? params.type.join(' or ') : String(params.type);
+      const expected = typeNames(params.type);
       return makeIssue('schema.type', 'error', path, 'validate.field_type', { ...base, expected });
     }
     case 'enum': {

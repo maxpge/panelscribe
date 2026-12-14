@@ -193,6 +193,12 @@ function readOverrides() {
 const cell = (text) => text.replace(/\|/g, '\\|');
 
 /**
+ * Split a text into sentences. Put each sentence on its own line.
+ * @param {string} text
+ */
+const sentenceLines = (text) => text.split(/(?<=\.)\s+(?=[A-Z])/);
+
+/**
  * Make the text of THIRD_PARTY_NOTICES.md.
  * @param {Dependency[]} npm
  * @param {Dependency[] | null} cargo
@@ -212,6 +218,10 @@ function noticesText(npm, cargo, overrides) {
         (dependency) =>
           `| ${cell(dependency.name)} | ${dependency.version} | ${cell(dependency.licence ?? 'unknown')} |`,
       );
+  const decisions = [
+    ...overrides.npm.map((item) => ({ kind: 'npm', item })),
+    ...overrides.cargo.map((item) => ({ kind: 'Cargo', item })),
+  ];
   const lines = [
     '# Third-party notices',
     '',
@@ -248,7 +258,10 @@ function noticesText(npm, cargo, overrides) {
     '',
     '## 2. npm packages',
     '',
-    'These packages are production dependencies of the workspaces. The desktop application and the CLI contain them. The list does not contain development tools.',
+    'These packages are production dependencies of the workspaces.',
+    'The desktop application uses react, react-dom, scheduler, @tauri-apps/api and @panelscribe/core with its dependencies.',
+    'The CLI uses only @panelscribe/core with its dependencies (ajv, ajv-formats, yaml and the packages that they use).',
+    'The list does not contain development tools.',
     '',
     '| Package | Version | Licence |',
     '|---|---|---|',
@@ -274,16 +287,21 @@ function noticesText(npm, cargo, overrides) {
     '',
     'The file `scripts/licence-overrides.json` contains the licence decisions for packages with incorrect or incomplete metadata.',
     '',
-    '| Package | Versions | Declared licence | Decision | Reason |',
-    '|---|---|---|---|---|',
-    ...[
-      ...overrides.npm.map((entry) => ['npm', entry]),
-      ...overrides.cargo.map((entry) => ['Cargo', entry]),
-    ].map(([kind, entry]) => {
-      const item = /** @type {Override} */ (entry);
-      return `| ${kind} ${cell(item.name)} | ${item.versions.join(', ')} | ${cell(item.declared)} | ${cell(item.licence)} | ${cell(item.reason)} |`;
-    }),
+    '| Package | Versions | Declared licence | Decision |',
+    '|---|---|---|---|',
+    ...decisions.map(
+      ({ kind, item }) =>
+        `| ${kind} ${cell(item.name)} | ${item.versions.join(', ')} | ${cell(item.declared)} | ${cell(item.licence)} |`,
+    ),
     '',
+    // The reasons are paragraphs below the table, with one sentence on each line.
+    // A long table cell is difficult to read, and the text check counts the sentences of each line.
+    ...decisions.flatMap(({ kind, item }) => [
+      `**${kind} ${item.name}.**`,
+      ...sentenceLines(item.reason),
+      `Source: ${item.source}`,
+      '',
+    ]),
     '## 5. Licence texts',
     '',
     'MIT, BSD and Apache-2.0 need the copyright notice and the licence text in each copy. **Task for M9:** add a file with the full licence texts of all packages in sections 2 and 3 to each installer.',

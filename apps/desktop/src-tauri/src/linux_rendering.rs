@@ -7,7 +7,7 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-/// The folder that exists when the NVIDIA kernel driver is loaded.
+/// The folder that exists when the system runs the NVIDIA kernel driver.
 const NVIDIA_DRIVER_FOLDER: &str = "/proc/driver/nvidia";
 
 /// The variables and their values for the NVIDIA driver.
@@ -17,7 +17,7 @@ pub const NVIDIA_VARIABLES: [(&str, &str); 2] = [
 ];
 
 /// Return the variables to set. Return no variables if the NVIDIA driver is not present.
-/// Do not return a variable that is already set.
+/// If the environment already has a variable, do not return it.
 pub fn variables_to_set(
     nvidia_present: bool,
     is_set: impl Fn(&str) -> bool,

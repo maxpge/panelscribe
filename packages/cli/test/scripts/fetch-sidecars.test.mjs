@@ -97,7 +97,7 @@ describe('fetch-sidecars.mjs', () => {
       [WINDOWS]: { archivePath: 'tool-1.0/tool.exe' },
     });
     mkdirSync(test.out, { recursive: true });
-    const target = join(test.out, `tool-${WINDOWS}.exe`);
+    const target = join(test.out, `panelscribe-tool-${WINDOWS}.exe`);
     writeFileSync(target, '#!/bin/sh\necho placeholder\nexit 1\n');
 
     const result = runScript(test, ['--target', WINDOWS]);
@@ -107,6 +107,8 @@ describe('fetch-sidecars.mjs', () => {
     if (process.platform !== 'win32') expect(statSync(target).mode & 0o111).toBe(0o111);
     expect(existsSync(join(test.cache, 'tool-1.0', 'tool-1.0-windows.zip'))).toBe(true);
     expect(result.stdout).toContain('No check: the target is not the host.');
+    // A Linux package must not install a file with only the program name. See sidecar.rs.
+    expect(existsSync(join(test.out, `tool-${WINDOWS}.exe`))).toBe(false);
   });
 
   it('stops with exit code 1 if the SHA-256 value is different', () => {
@@ -117,7 +119,7 @@ describe('fetch-sidecars.mjs', () => {
     const result = runScript(test, ['--target', WINDOWS]);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(`The SHA-256 value of tool.zip is ${sha256(zip)}`);
-    expect(existsSync(join(test.out, `tool-${WINDOWS}.exe`))).toBe(false);
+    expect(existsSync(join(test.out, `panelscribe-tool-${WINDOWS}.exe`))).toBe(false);
     expect(existsSync(join(test.cache, 'tool-1.0', 'tool.zip'))).toBe(false);
     expect(existsSync(join(test.cache, 'tool-1.0', 'tool.zip.part'))).toBe(false);
   });
@@ -159,6 +161,17 @@ describe('fetch-sidecars.mjs', () => {
       expect(result.stderr).toBe('');
       expect(result.status).toBe(0);
       expect(result.stdout).toContain('tool 1.0 (test)');
+      expect(existsSync(join(test.out, `panelscribe-tool-${host}`))).toBe(true);
+
+      // Some programs write the name of their file in the version line.
+      const named = Buffer.from('#!/bin/sh\necho "panelscribe-tool 1.0"\n');
+      const namedTar = gzipSync(makeTar([{ name: 'tool-1.0/bin/tool', data: named }]));
+      const withFileName = setup('host-file-name', namedTar, 'tool.tar.gz', {
+        [host]: { archivePath: 'tool-1.0/bin/tool' },
+      });
+      const accepted = runScript(withFileName, []);
+      expect(accepted.stderr).toBe('');
+      expect(accepted.status).toBe(0);
 
       const wrong = setup(
         'host-wrong',

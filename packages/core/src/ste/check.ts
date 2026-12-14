@@ -85,14 +85,17 @@ const COMPILED_RULES: CompiledWordRule[] = [...NOT_PERMITTED_WORDS]
 
 type Range = [number, number];
 
-/** Find the text in quotation marks. The check ignores names in quotation marks for some rules. */
+/**
+ * Find the text in quotation marks. The check ignores names in quotation marks for some rules.
+ * In single quotation marks, an apostrophe between two letters does not end the quotation: 'Don't save'.
+ */
 function quotedRanges(masked: string): Range[] {
   const ranges: Range[] = [];
   const patterns = [
     /"[^"\n]*"/g,
     /“[^”\n]*”/g,
-    /(?<![\p{L}\p{N}])'[^'\n]*'(?![\p{L}\p{N}])/gu,
-    /(?<![\p{L}\p{N}])‘[^’\n]*’(?![\p{L}\p{N}])/gu,
+    /(?<![\p{L}\p{N}])'(?:[^'\n]|(?<=\p{L})'(?=\p{L}))*'(?![\p{L}\p{N}])/gu,
+    /(?<![\p{L}\p{N}])‘(?:[^’\n]|(?<=\p{L})’(?=\p{L}))*’(?![\p{L}\p{N}])/gu,
   ];
   for (const pattern of patterns) {
     for (const match of masked.matchAll(pattern)) {
@@ -225,6 +228,8 @@ export function checkText(
 
     for (const pattern of CONTRACTIONS) {
       for (const match of masked.matchAll(pattern)) {
+        // A name in quotation marks can contain a contraction, for example 'Don't save'.
+        if (inside(quoted, match.index)) continue;
         const word = text.slice(match.index, match.index + match[0].length);
         add(id, 'contraction', 'error', 'ste.contraction', { word }, word);
       }

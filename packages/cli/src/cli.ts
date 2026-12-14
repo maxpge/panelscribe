@@ -4,7 +4,7 @@ import { parseCommandArgs, type FlagSpec } from './args.js';
 import { runCheckText } from './commands/check-text.js';
 import { runValidate } from './commands/validate.js';
 import { readCliVersion, runVersion } from './commands/version.js';
-import { EXIT_OK, EXIT_USAGE, columns, type CliIo } from './io.js';
+import { EXIT_OK, EXIT_UNEXPECTED, EXIT_USAGE, columns, type CliIo } from './io.js';
 import { t } from './text.js';
 
 interface Command {
@@ -36,6 +36,7 @@ const COMMANDS: readonly Command[] = [
       [0, 'cli.validate.exit.ok'],
       [1, 'cli.validate.exit.errors'],
       [2, 'cli.validate.exit.usage'],
+      [3, 'cli.exit.unexpected'],
     ],
     async run(positionals, flags, io) {
       const projectDir = positionals[0];
@@ -56,6 +57,7 @@ const COMMANDS: readonly Command[] = [
       [0, 'cli.check_text.exit.ok'],
       [1, 'cli.check_text.exit.errors'],
       [2, 'cli.check_text.exit.usage'],
+      [3, 'cli.exit.unexpected'],
     ],
     extraHelpKeys: ['cli.check_text.description_files'],
     run(positionals, flags, io) {
@@ -68,7 +70,11 @@ const COMMANDS: readonly Command[] = [
     listKey: 'cli.command.version',
     flags: {},
     maxPositionals: 0,
-    exitCodes: [],
+    exitCodes: [
+      [0, 'cli.version.exit.ok'],
+      [2, 'cli.version.exit.usage'],
+      [3, 'cli.exit.unexpected'],
+    ],
     run(_positionals, _flags, io) {
       return runVersion(io);
     },
@@ -174,4 +180,18 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     return EXIT_USAGE;
   }
   return command.run(positionals, flags, io);
+}
+
+/**
+ * Run the CLI and catch an unexpected error. The function writes the error to the error output
+ * and gives the exit code 3. The program "panelscribe" uses this function.
+ */
+export async function runCliAndReport(argv: readonly string[], io: CliIo): Promise<number> {
+  try {
+    return await runCli(argv, io);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    io.stderr(t('cli.error.unexpected', { message }));
+    return EXIT_UNEXPECTED;
+  }
 }

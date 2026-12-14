@@ -1,6 +1,7 @@
 # CI for each push and each pull request.
-# Job "checks": build, lint, unit tests, text check, licence check, Rust checks and e2e tests on Linux.
-# Job "bundle": unsigned installers for macOS, Linux and Windows. The job uploads them as workflow artifacts.
+# Job "checks": build, lint, unit tests, text checks, licence check, Rust checks and e2e tests on Linux.
+# Job "bundle": backend tests and unsigned installers for macOS, Linux and Windows.
+# The job uploads the installers as workflow artifacts.
 # This workflow does not make a release. See release.yml.
 
 name: CI
@@ -40,8 +41,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      # The version agrees with rust-toolchain.toml.
+      - name: Install Rust 1.97.0
+        uses: dtolnay/rust-toolchain@1.97.0
         with:
           components: rustfmt, clippy
 
@@ -69,6 +71,9 @@ jobs:
 
       - name: Text check (ASD-STE100)
         run: npm run check:text
+
+      - name: Text check of the documentation (ASD-STE100)
+        run: npm run check:text:docs
 
       - name: Licence check
         run: npm run check:licences
@@ -141,8 +146,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      # The version agrees with rust-toolchain.toml.
+      - name: Install Rust 1.97.0
+        uses: dtolnay/rust-toolchain@1.97.0
         with:
           targets: ${{ matrix.target }}
 
@@ -153,6 +159,11 @@ jobs:
 
       - name: Install the npm packages
         run: npm ci
+
+      # The backend crate has no Tauri dependency. This step runs its tests on macOS and Windows too,
+      # for example the rename retry, the Windows path rules and the console window flag.
+      - name: Rust tests of the backend crate
+        run: cargo test -p panelscribe-backend --locked
 
       # The desktop build imports @panelscribe/core from its "dist" folder.
       - name: Build the core package

@@ -2,13 +2,22 @@
 // The reader refuses each path that goes outside the project folder.
 // This includes a symbolic link to a location outside the project folder.
 
-import { readFile, readdir, realpath } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
-import type { AdapterError, ProjectReader } from '@panelscribe/core';
+import { isAdapterError, type AdapterError, type ProjectReader } from '@panelscribe/core';
+
+/** The maximum size of a text file that the reader reads, in MiB. The Rust backend has the same limit. */
+export const MAX_TEXT_FILE_MIB = 64;
+const MAX_TEXT_FILE_BYTES = MAX_TEXT_FILE_MIB * 1024 * 1024;
 
 /** Make an error with the same codes as the Rust backend. See docs/IPC.md. */
-function adapterError(code: string, messageKey: string, path: string): AdapterError {
-  return { code, messageKey, params: { path } };
+function adapterError(
+  code: string,
+  messageKey: string,
+  path: string,
+  extra: Record<string, string | number> = {},
+): AdapterError {
+  return { code, messageKey, params: { path, ...extra } };
 }
 
 function errorCode(error: unknown): string {
@@ -33,6 +42,8 @@ const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
  * - A missing file or folder gives null.
  * - A path outside the project folder gives the error "path.outside_project".
  * - A file that is not UTF-8 text gives the error "path.not_utf8".
+ * - A FIFO or a different special file gives the error "io.failed". A read from a FIFO can block for ever.
+ * - A file that is larger than MAX_TEXT_FILE_MIB gives the error "io.failed".
  * - A different read error gives the error "io.failed".
  */
 export async function createNodeReader(root: string): Promise<ProjectReader> {
@@ -64,8 +75,20 @@ export async function createNodeReader(root: string): Promise<ProjectReader> {
       if (real === null) return null;
       let bytes: Buffer;
       try {
+        // Examine the file before the read. A read from a FIFO blocks until a writer opens it.
+        const stats = await stat(real);
+        if (stats.isDirectory()) return null;
+        if (!stats.isFile()) {
+          throw adapterError('io.failed', 'error.not_a_file', relPath);
+        }
+        if (stats.size > MAX_TEXT_FILE_BYTES) {
+          throw adapterError('io.failed', 'error.file_too_large', relPath, {
+            limit: MAX_TEXT_FILE_MIB,
+          });
+        }
         bytes = await readFile(real);
       } catch (error) {
+        if (isAdapterError(error)) throw error;
         if (isMissing(error) || errorCode(error) === 'EISDIR') return null;
         throw adapterError('io.failed', 'error.io_failed', relPath);
       }

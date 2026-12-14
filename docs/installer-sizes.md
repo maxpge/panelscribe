@@ -34,8 +34,8 @@ The command was `npx tauri build --bundles deb,rpm,appimage` in `apps/desktop`, 
 | Part | Size (MiB) | Size (bytes) |
 |---|---:|---:|
 | Application program `panelscribe` | 7.5 | 7,844,568 |
-| Sidecar `pandoc` | 162.0 | 169,845,072 |
-| Sidecar `typst` | 53.2 | 55,739,488 |
+| Sidecar `panelscribe-pandoc` | 162.0 | 169,845,072 |
+| Sidecar `panelscribe-typst` | 53.2 | 55,739,488 |
 
 - The `.deb` package uses 222.9 MiB on the disk after installation (`Installed-Size: 228217` KiB).
 - pandoc and Typst are approximately 97 percent of the installed size.

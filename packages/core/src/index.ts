@@ -17,7 +17,7 @@ export {
   parseTableYaml,
 } from './parse/files.js';
 export type { ParseResult } from './parse/files.js';
-export { fieldName, schemaErrorsToIssues } from './parse/schema-issues.js';
+export { fieldName, schemaErrorsToIssues, typeNames } from './parse/schema-issues.js';
 export { hasErrors, makeIssue } from './validate/issues.js';
 export type { IssueParams, Severity, ValidationIssue } from './validate/issues.js';
 export { createMemoryReader } from './validate/reader.js';

@@ -123,10 +123,10 @@ export function parseExpression(expression) {
 }
 
 /**
- * Find if a parsed expression gives an allowed licence.
- * - OR: one allowed part is sufficient.
- * - AND: all parts must be allowed.
- * - WITH: the licence and the exception must be allowed.
+ * Find if a parsed expression gives a licence on the allowlist.
+ * - OR: one part on the allowlist is sufficient.
+ * - AND: all parts must be on the allowlist.
+ * - WITH: the licence and the exception must be on the allowlist.
  * @param {SpdxNode} node
  * @returns {boolean}
  */

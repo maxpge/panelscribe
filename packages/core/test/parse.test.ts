@@ -7,6 +7,7 @@ import {
   parseResultMarkdown,
   parseTableYaml,
   splitFrontMatter,
+  typeNames,
 } from '../src/index.js';
 
 const codes = (result: { issues: { code: string }[] }): string[] =>
@@ -51,7 +52,7 @@ describe('parseProjectYaml', () => {
     expect(codes(parseProjectYaml('format_version: 1\n'))).toContain('schema.required');
     const typed = parseProjectYaml(PROJECT.replace('story: [x-up]', 'story: x-up'));
     expect(typed.issues).toMatchObject([
-      { code: 'schema.type', params: { field: 'story', expected: 'array' } },
+      { code: 'schema.type', params: { field: 'story', expected: 'list' } },
     ]);
     const newer = parseProjectYaml(PROJECT.replace('format_version: 1', 'format_version: 2'));
     expect(newer.issues).toMatchObject([
@@ -108,6 +109,8 @@ describe('parseProjectYaml', () => {
       'validate.field_type',
       'validate.email_format',
     ]);
+    // The message uses the type names of docs/FORMAT.md, not the JSON Schema names.
+    expect(result.issues[0]?.params.expected).toBe('text');
   });
 });
 
@@ -309,5 +312,16 @@ limits:
     expect(parseProfileYaml(PROFILE.replace('figure: [main]', 'Fig: [main]')).issues).toMatchObject(
       [{ code: 'id.invalid', params: { id: 'Fig', field: 'streams.figures.Fig' } }],
     );
+  });
+});
+
+describe('typeNames', () => {
+  it('gives the type names of docs/FORMAT.md', () => {
+    expect(typeNames('string')).toBe('text');
+    expect(typeNames('array')).toBe('list');
+    expect(typeNames('boolean')).toBe('true or false');
+    expect(typeNames('object')).toBe('group of fields');
+    expect(typeNames(['string', 'null'])).toBe('text or null');
+    expect(typeNames('integer')).toBe('integer');
   });
 });

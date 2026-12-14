@@ -39,13 +39,15 @@ export interface PlatformAdapter {
   getAppInfo(): Promise<AppInfo>;
   /**
    * Show a folder dialog. Return the absolute path, or null if the user cancels.
-   * If the dialog fails, the promise rejects with an AdapterError with the code "io.failed".
+   * If the dialog fails, the promise rejects with an AdapterError with the code "io.failed"
+   * and the message key "error.dialog_failed" or "error.path_not_unicode". See docs/IPC.md.
    */
   selectProjectFolder(): Promise<string | null>;
   /**
    * Read one UTF-8 text file in a project.
    * The path is relative to the project root. The backend refuses paths outside the root.
    * The Tauri backend reads only in a root that the user selected with selectProjectFolder in this session.
+   * It reads only regular files of 64 MiB or less. docs/IPC.md gives the error codes and message keys.
    */
   readProjectFile(projectRoot: string, relativePath: string): Promise<string>;
 }

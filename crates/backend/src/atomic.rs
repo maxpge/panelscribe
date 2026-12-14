@@ -7,8 +7,9 @@
 //! 3. Rename the temporary file to the target name.
 //! 4. On Unix, flush the folder to the disk (fsync). This makes the rename durable.
 //!
-//! On Windows, an antivirus program or a sync program can hold the target file for a short time.
-//! Then the rename fails with "permission denied". The function tries the rename again with a delay.
+//! On Windows, an antivirus program or a sync program can hold the target file or the temporary file
+//! for a short time. Then the rename fails with "access denied", "sharing violation" or "lock violation".
+//! The function tries the rename again with a delay.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -32,6 +33,14 @@ const RENAME_RETRY_DELAYS: [Duration; 8] = [
     Duration::from_millis(640),
     Duration::from_millis(1280),
 ];
+
+/// The Windows error `ERROR_SHARING_VIOLATION`. Another program has the file open without `FILE_SHARE_DELETE`.
+#[cfg(any(windows, test))]
+const ERROR_SHARING_VIOLATION: i32 = 32;
+
+/// The Windows error `ERROR_LOCK_VIOLATION`. Another program has a lock on a part of the file.
+#[cfg(any(windows, test))]
+const ERROR_LOCK_VIOLATION: i32 = 33;
 
 /// The maximum number of attempts to make a temporary file with a new name.
 const TEMP_NAME_ATTEMPTS: u32 = 100;
@@ -61,7 +70,7 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let (temp_path, file) = create_temp_file(folder)?;
     let result = write_and_rename(file, &temp_path, path, bytes, folder);
     if result.is_err() {
-        // Remove the temporary file. If the rename was done, the file does not exist. Ignore that error.
+        // Remove the temporary file. If the rename completed, the file does not exist. Ignore that error.
         let _ = fs::remove_file(&temp_path);
     }
     result
@@ -124,7 +133,7 @@ fn copy_permissions(_path: &Path, _file: &File) -> io::Result<()> {
 
 #[cfg(windows)]
 fn rename_into_place(from: &Path, to: &Path) -> io::Result<()> {
-    retry_on_permission_denied(
+    retry_while_held(
         || fs::rename(from, to),
         &RENAME_RETRY_DELAYS,
         std::thread::sleep,
@@ -136,17 +145,31 @@ fn rename_into_place(from: &Path, to: &Path) -> io::Result<()> {
     fs::rename(from, to)
 }
 
-/// Do the operation. If it fails with "permission denied", wait and try again.
+/// Return true if the error can come from another program that holds a file for a short time.
+///
+/// Rust gives the kind `PermissionDenied` only for `ERROR_ACCESS_DENIED`. The errors
+/// `ERROR_SHARING_VIOLATION` and `ERROR_LOCK_VIOLATION` have no special kind. Thus the function
+/// also compares the operating system code. The codes are Windows codes. Only Windows uses this function.
+#[cfg(any(windows, test))]
+fn is_held_by_other_program(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::PermissionDenied
+        || matches!(
+            error.raw_os_error(),
+            Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+        )
+}
+
+/// Do the operation. If another program holds the file, wait and try again.
 /// After the last delay, do one more attempt and return its result.
 #[cfg(any(windows, test))]
-fn retry_on_permission_denied(
+fn retry_while_held(
     mut operation: impl FnMut() -> io::Result<()>,
     delays: &[Duration],
     mut sleep: impl FnMut(Duration),
 ) -> io::Result<()> {
     for &delay in delays {
         match operation() {
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => sleep(delay),
+            Err(error) if is_held_by_other_program(&error) => sleep(delay),
             other => return other,
         }
     }
@@ -158,7 +181,7 @@ fn retry_on_permission_denied(
 fn sync_folder(folder: &Path) -> io::Result<()> {
     match File::open(folder)?.sync_all() {
         Ok(()) => Ok(()),
-        // Some file systems cannot flush a folder. The data is written and renamed, so continue.
+        // Some file systems cannot flush a folder. The data is on the disk with the new name, so continue.
         Err(error)
             if matches!(
                 error.kind(),
@@ -308,7 +331,7 @@ mod tests {
     fn retry_stops_after_success() {
         let attempts = Cell::new(0);
         let sleeps = Cell::new(0);
-        let result = retry_on_permission_denied(
+        let result = retry_while_held(
             || {
                 attempts.set(attempts.get() + 1);
                 if attempts.get() < 3 {
@@ -329,7 +352,7 @@ mod tests {
     fn retry_gives_the_last_error_after_all_delays() {
         let attempts = Cell::new(0);
         let mut waited = Vec::new();
-        let result = retry_on_permission_denied(
+        let result = retry_while_held(
             || {
                 attempts.set(attempts.get() + 1);
                 Err(io::Error::from(io::ErrorKind::PermissionDenied))
@@ -343,9 +366,47 @@ mod tests {
     }
 
     #[test]
+    fn sharing_and_lock_violations_are_retried() {
+        for code in [ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION] {
+            assert!(is_held_by_other_program(&io::Error::from_raw_os_error(
+                code
+            )));
+            let attempts = Cell::new(0);
+            let result = retry_while_held(
+                || {
+                    attempts.set(attempts.get() + 1);
+                    if attempts.get() < 4 {
+                        Err(io::Error::from_raw_os_error(code))
+                    } else {
+                        Ok(())
+                    }
+                },
+                &RENAME_RETRY_DELAYS,
+                |_| {},
+            );
+            assert!(result.is_ok(), "code {code}");
+            assert_eq!(attempts.get(), 4, "code {code}");
+        }
+    }
+
+    #[test]
+    fn other_errors_are_not_held_errors() {
+        assert!(is_held_by_other_program(&io::Error::from(
+            io::ErrorKind::PermissionDenied
+        )));
+        for error in [
+            io::Error::from(io::ErrorKind::NotFound),
+            io::Error::from(io::ErrorKind::AlreadyExists),
+            io::Error::from_raw_os_error(2),
+        ] {
+            assert!(!is_held_by_other_program(&error), "{error:?}");
+        }
+    }
+
+    #[test]
     fn retry_does_not_repeat_other_errors() {
         let attempts = Cell::new(0);
-        let result = retry_on_permission_denied(
+        let result = retry_while_held(
             || {
                 attempts.set(attempts.get() + 1);
                 Err(io::Error::from(io::ErrorKind::NotFound))

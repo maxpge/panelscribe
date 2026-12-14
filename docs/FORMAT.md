@@ -21,7 +21,7 @@ This document describes the files of a Panelscribe project. It is the reference 
 x-growth-paper/
 |- panelscribe.yaml              # the project file (Section 4.1)
 |- sections/<id>.md              # one file for each section (Section 4.2)
-|- results/<id>.md               # one file for each result (Section 4.3)
+|- results/<id>.md               # one file for each Result (Section 4.3)
 |- figures/<id>/figure.yaml      # one folder for each figure (Section 4.4)
 |- figures/<id>/legend.md
 |- tables/<id>/table.yaml        # one folder for each table (Section 4.5)
@@ -38,7 +38,7 @@ The check ignores files and folders with a name that starts with a dot.
 
 ## 3. IDs
 
-An ID identifies a result, a figure, a panel, a table, a section, a profile or a label. An ID does not change when a number changes.
+An ID identifies a Result, a figure, a panel, a table, a section, a profile or a label. An ID does not change when a number changes.
 
 **The ID rule.** An ID agrees with all of these conditions:
 
@@ -53,7 +53,7 @@ An ID identifies a result, a figure, a panel, a table, a section, a profile or a
 - Valid IDs: `growth`, `x-up`, `growth-model2`, `p1`.
 - IDs that are not valid: `Growth` (uppercase), `growth.volume` (dot), `tumour_size` (underscore), `2b` (starts with a digit), `growth--a` (two hyphens), `aux` (Windows reserved name).
 - An ID never contains a dot. In a reference, a dot separates the figure ID and the panel ID: `@fig:growth.volume`.
-- The ID of a result is its file name with no `.md`. The ID of a figure, a table or a profile is its folder name.
+- The ID of a Result is its file name with no `.md`. The ID of a figure, a table or a profile is its folder name.
 - In the problem messages, the reason codes for an ID that is not valid are: `empty`, `too_long`, `contains_dot`, `uppercase`, `invalid_character`, `must_start_with_letter`, `hyphen_position`, `reserved_name`. The functions `isValidId()` and `explainInvalidId()` in `@panelscribe/core` use these codes.
 
 **Reserved prefixes.** These prefixes start a reference to a project item: `fig:`, `tab:`, `eq:`, `sec:`, `box:`, `note:`, `vid:`. A citation key must not start with one of these prefixes.
@@ -74,7 +74,7 @@ Schema: [`project.schema.json`](../packages/core/schemas/project.schema.json).
 | `authors` | list | yes | The authors, in order. The list can be empty. |
 | `profile` | ID | yes | The ID of the journal profile, for example `nature`. |
 | `sections` | list of IDs | yes | The section order. The entry `results` is the place of the Results. Each other entry has a file `sections/<id>.md`. |
-| `story` | list of IDs | yes | The order of the Results cards on the board. Each entry is a result ID. |
+| `story` | list of IDs | yes | The order of the Results cards on the board. Each entry is a Result ID. |
 
 Fields of one author:
 
@@ -107,18 +107,18 @@ A section file contains Pandoc Markdown (Section 7) with no front matter. The se
 
 ### 4.3 `results/<id>.md`
 
-A result is one Results sub-chapter and one card on the board. The file starts with YAML front matter between two lines `---`. The Markdown text follows. The text does not repeat the title.
+A Result is one Results sub-chapter and one card on the board. The file starts with YAML front matter between two lines `---`. The Markdown text follows. The text does not repeat the title.
 
 Schema: [`result.schema.json`](../packages/core/schemas/result.schema.json).
 
 | Field | Type | Necessary | Meaning |
 |---|---|---|---|
-| `id` | ID | yes | The result ID. It is the same as the file name. |
+| `id` | ID | yes | The Result ID. It is the same as the file name. |
 | `title` | text | yes | The heading of the Results sub-chapter. |
-| `figures` | list of IDs | yes | The main figures of the result, in tab order. The list can be empty (a text-only result). |
+| `figures` | list of IDs | yes | The main figures of the Result, in tab order. The list can be empty (a text-only Result). |
 | `status` | `idea`, `draft` or `final` | yes | The work status. |
 | `key_message` | text | yes | The key message of the card, in one line. It can be empty. |
-| `no_results_heading` | true or false | no | `true` if the export must not write a Results heading for this result. Use it for a model figure that only the Discussion cites. |
+| `no_results_heading` | true or false | no | `true` if the export must not write a Results heading for this Result. Use it for a model figure that only the Discussion cites. |
 | `todo` | list | no | To-do items. Each item has `text` (necessary) and `done` (true or false). |
 
 ```markdown
@@ -148,7 +148,7 @@ Schema: [`figure.schema.json`](../packages/core/schemas/figure.schema.json).
 | `source` | object or `null` | no | `script`: the script that makes the figure file. |
 | `source_data` | list of paths | no | The source data files of the figure. |
 | `status` | `idea`, `draft` or `final` | yes | The work status. |
-| `todo` | list | no | To-do items, as in a result. |
+| `todo` | list | no | To-do items, as in a Result. |
 | `panels` | list | yes | The panels. The order gives the letters a, b, c. The list can be empty. |
 
 Fields of one panel:
@@ -198,7 +198,7 @@ Schema: [`table.schema.json`](../packages/core/schemas/table.schema.json).
 | `parent` | ID or `null` | no | Only for `extended` and `supplementary`: the ID of a main figure. |
 | `file` | path or `null` | no | The table data: a CSV file (`table.csv`) or a Markdown file with a pipe table (`table.md`). |
 | `status` | `idea`, `draft` or `final` | yes | The work status. |
-| `todo` | list | no | To-do items, as in a result. |
+| `todo` | list | no | To-do items, as in a Result. |
 
 The CSV file uses commas, UTF-8 and one header row. The `legend.md` file has the same form as a figure legend, with no panel divs.
 
@@ -299,20 +299,20 @@ With this profile, 2 Extended Data figures and 2 Supplementary figures become Fi
 | `schema.format_version` | error | The format version is 1. |
 | `id.invalid` | error | Each ID agrees with the ID rule (Section 3), panel IDs included. |
 | `id.folder_mismatch` | error | The ID in `figure.yaml`, `table.yaml` or `profile.yaml` is the folder name. |
-| `id.file_mismatch` | error | The ID in a result is the file name. |
+| `id.file_mismatch` | error | The ID in a Result is the file name. |
 | `id.duplicate` | error | A figure and a table do not have the same ID. |
 | `item.yaml_missing` | error | Each folder in `figures/` contains `figure.yaml`. Each folder in `tables/` contains `table.yaml`. |
-| `front_matter.missing`, `front_matter.unclosed` | error | Each result file starts with front matter. |
-| `sections.duplicate`, `story.duplicate` | error | A section or a result is in its list one time only. |
+| `front_matter.missing`, `front_matter.unclosed` | error | Each Result file starts with front matter. |
+| `sections.duplicate`, `story.duplicate` | error | A section or a Result is in its list one time only. |
 | `section.file_missing` | warning | Each section in `sections` has a file. |
-| `sections.results_missing` | warning | The section list contains `results` if the story is not empty. |
-| `story.unknown_result` | error | Each story entry has a result file. |
-| `result.not_in_story` | warning | Each result is in the story. |
-| `result.unknown_figure` | error | Each entry in `figures` of a result is a figure. |
-| `result.figure_not_main` | error | Each entry in `figures` of a result is a main figure. |
-| `result.figure_duplicate` | error | A figure is in the `figures` list of a result one time only. |
-| `figure.no_result` | error | Each main figure is in one result. |
-| `figure.multiple_results` | error | A main figure is not in two or more results. |
+| `sections.results_missing` | warning | The list `sections` contains `results` if the story is not empty. |
+| `story.unknown_result` | error | Each story entry has a Result file. |
+| `result.not_in_story` | warning | Each Result is in the story. |
+| `result.unknown_figure` | error | Each entry in `figures` of a Result is a figure. |
+| `result.figure_not_main` | error | Each entry in `figures` of a Result is a main figure. |
+| `result.figure_duplicate` | error | A figure is in the `figures` list of a Result one time only. |
+| `figure.no_result` | error | Each main figure is in one Result. |
+| `figure.multiple_results` | error | A main figure is not in two or more Results. |
 | `parent.on_main` | error | A main figure or main table has no parent. |
 | `parent.unknown` | error | The parent exists. |
 | `parent.not_main` | error | The parent is a main figure. |

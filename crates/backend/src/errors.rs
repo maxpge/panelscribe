@@ -62,6 +62,30 @@ impl fmt::Display for ErrorCode {
     }
 }
 
+/// Message keys for errors that need a more specific text than the default key of their code.
+/// The code of the error does not change. Each key must be in the ui-text catalog.
+pub mod message_keys {
+    /// `io.failed`: the folder dialog did not open or did not give a path.
+    pub const DIALOG_FAILED: &str = "error.dialog_failed";
+    /// `io.failed`: the selected path is not valid Unicode. JSON cannot hold it.
+    pub const PATH_NOT_UNICODE: &str = "error.path_not_unicode";
+    /// `path.outside_project`: the user did not select this project root in this session.
+    pub const ROOT_NOT_SELECTED: &str = "error.root_not_selected";
+    /// `io.failed`: the path is a folder or a special file, for example a FIFO.
+    pub const NOT_A_FILE: &str = "error.not_a_file";
+    /// `io.failed`: the file is larger than the read limit.
+    pub const FILE_TOO_LARGE: &str = "error.file_too_large";
+
+    /// All specific message keys.
+    pub const ALL: [&str; 5] = [
+        DIALOG_FAILED,
+        PATH_NOT_UNICODE,
+        ROOT_NOT_SELECTED,
+        NOT_A_FILE,
+        FILE_TOO_LARGE,
+    ];
+}
+
 /// One value for a placeholder in a message.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -115,6 +139,15 @@ impl AdapterError {
         }
     }
 
+    /// Make an error with a specific message key and no parameters.
+    pub fn with_message_key(code: ErrorCode, message_key: &str) -> Self {
+        AdapterError {
+            code,
+            message_key: message_key.to_owned(),
+            params: BTreeMap::new(),
+        }
+    }
+
     /// Add one parameter for the message.
     pub fn with_param(mut self, name: &str, value: impl Into<ParamValue>) -> Self {
         self.params.insert(name.to_owned(), value.into());
@@ -150,6 +183,40 @@ impl AdapterError {
     /// valid Unicode gets replacement characters in the parameter.
     pub fn for_os_path(code: ErrorCode, path: &Path) -> Self {
         AdapterError::for_path(code, &path.to_string_lossy())
+    }
+
+    /// The folder dialog did not open or did not give a path. The code is `io.failed`.
+    pub fn dialog_failed() -> Self {
+        AdapterError::with_message_key(ErrorCode::IoFailed, message_keys::DIALOG_FAILED)
+    }
+
+    /// The selected path is not valid Unicode. The code is `io.failed`.
+    /// The parameter `path` has replacement characters for the bytes that are not valid.
+    pub fn path_not_unicode(path: &Path) -> Self {
+        AdapterError::with_message_key(ErrorCode::IoFailed, message_keys::PATH_NOT_UNICODE)
+            .with_param("path", path.to_string_lossy().into_owned())
+    }
+
+    /// The user did not select this project root in this session. The code is `path.outside_project`.
+    pub fn root_not_selected(root: &str) -> Self {
+        AdapterError::with_message_key(
+            ErrorCode::PathOutsideProject,
+            message_keys::ROOT_NOT_SELECTED,
+        )
+        .with_param("path", root)
+    }
+
+    /// The path is a folder or a special file. The code is `io.failed`.
+    pub fn not_a_file(path: &str) -> Self {
+        AdapterError::with_message_key(ErrorCode::IoFailed, message_keys::NOT_A_FILE)
+            .with_param("path", path)
+    }
+
+    /// The file is larger than `limit_mib` MiB. The code is `io.failed`.
+    pub fn file_too_large(path: &str, limit_mib: i64) -> Self {
+        AdapterError::with_message_key(ErrorCode::IoFailed, message_keys::FILE_TOO_LARGE)
+            .with_param("path", path)
+            .with_param("limit", limit_mib)
     }
 }
 
@@ -253,12 +320,85 @@ mod tests {
             let map: BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
             keys.extend(map.into_keys());
         }
-        for code in ErrorCode::ALL {
+        let used = ErrorCode::ALL
+            .iter()
+            .map(|code| code.message_key())
+            .chain(message_keys::ALL);
+        for used_key in used {
             assert!(
-                keys.iter().any(|key| key == code.message_key()),
-                "the catalog has no key {}",
-                code.message_key()
+                keys.iter().any(|key| key == used_key),
+                "the catalog has no key {used_key}"
             );
+        }
+    }
+
+    #[test]
+    fn specific_errors_keep_the_code_of_the_contract() {
+        let cases = [
+            (
+                AdapterError::dialog_failed(),
+                "io.failed",
+                "error.dialog_failed",
+            ),
+            (
+                AdapterError::path_not_unicode(Path::new("/data/paper")),
+                "io.failed",
+                "error.path_not_unicode",
+            ),
+            (
+                AdapterError::root_not_selected("/data/paper"),
+                "path.outside_project",
+                "error.root_not_selected",
+            ),
+            (
+                AdapterError::not_a_file("results"),
+                "io.failed",
+                "error.not_a_file",
+            ),
+            (
+                AdapterError::file_too_large("big.md", 64),
+                "io.failed",
+                "error.file_too_large",
+            ),
+        ];
+        for (error, code, key) in cases {
+            assert_eq!(error.code.as_str(), code);
+            assert_eq!(error.message_key, key);
+        }
+        assert!(AdapterError::dialog_failed().params.is_empty());
+        assert_eq!(
+            AdapterError::file_too_large("big.md", 64)
+                .params
+                .get("limit"),
+            Some(&ParamValue::Integer(64))
+        );
+    }
+
+    /// Each placeholder in the catalog text must have a parameter. Otherwise the UI shows "{path}".
+    #[test]
+    fn each_placeholder_of_a_specific_message_has_a_parameter() {
+        let catalog_dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/core/src/ui-text/en");
+        let text = std::fs::read_to_string(catalog_dir.join("common.json")).unwrap();
+        let map: BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
+        for error in [
+            AdapterError::dialog_failed(),
+            AdapterError::path_not_unicode(Path::new("/a")),
+            AdapterError::root_not_selected("/a"),
+            AdapterError::not_a_file("a"),
+            AdapterError::file_too_large("a", 1),
+            AdapterError::io_failed("a"),
+            AdapterError::outside_project("a"),
+        ] {
+            let message = &map[&error.message_key];
+            for part in message.split('{').skip(1) {
+                let name = part.split('}').next().unwrap();
+                assert!(
+                    error.params.contains_key(name),
+                    "{} has no parameter {name}",
+                    error.message_key
+                );
+            }
         }
     }
 

@@ -1,9 +1,19 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadCatalog, createTranslator } from '@panelscribe/core';
 import { EXIT_ERRORS, EXIT_OK, EXIT_USAGE, createNodeReader } from '../src/index.js';
+import { MAX_TEXT_FILE_MIB } from '../src/node-reader.js';
 import { EXPECTED, FIXTURES_DIR, allText, run } from './helpers.js';
 
 const t = createTranslator(loadCatalog());
@@ -236,6 +246,40 @@ describe('the Node project reader', () => {
     const report = JSON.parse(result.stdout.join('\n')) as JsonReport;
     expect(report.issues.map((issue) => issue.code)).toContain('path.not_utf8');
     expect(allText(result)).not.toContain('[[');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'refuses a FIFO and does not block',
+    async () => {
+      const project = copyMinimal();
+      const fifo = join(project, 'results', 'growth.md');
+      rmSync(fifo);
+      expect(spawnSync('mkfifo', [fifo]).status).toBe(0);
+      const reader = await createNodeReader(project);
+      await expect(reader.readText('results/growth.md')).rejects.toMatchObject({
+        code: 'io.failed',
+        messageKey: 'error.not_a_file',
+        params: { path: 'results/growth.md' },
+      });
+      const result = await run(['validate', '--json', project]);
+      const report = JSON.parse(result.stdout.join('\n')) as JsonReport;
+      expect(report.issues.map((issue) => issue.messageKey)).toContain('error.not_a_file');
+    },
+    10_000,
+  );
+
+  it('refuses a file that is larger than the limit', async () => {
+    const project = copyMinimal();
+    const big = join(project, 'big.md');
+    writeFileSync(big, '');
+    // A sparse file uses almost no disk space.
+    truncateSync(big, MAX_TEXT_FILE_MIB * 1024 * 1024 + 1);
+    const reader = await createNodeReader(project);
+    await expect(reader.readText('big.md')).rejects.toMatchObject({
+      code: 'io.failed',
+      messageKey: 'error.file_too_large',
+      params: { path: 'big.md', limit: MAX_TEXT_FILE_MIB },
+    });
   });
 
   it('keeps a byte order mark, as the Rust backend does', async () => {

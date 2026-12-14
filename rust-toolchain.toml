@@ -1,0 +1,6 @@
+# The Rust version for local builds and for CI. rustup reads this file.
+# Change the version only on purpose, together with "rust-version" in Cargo.toml.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

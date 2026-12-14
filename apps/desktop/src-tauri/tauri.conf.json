@@ -56,6 +56,6 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/pandoc", "binaries/typst"]
+    "externalBin": ["binaries/panelscribe-pandoc", "binaries/panelscribe-typst"]
   }
 }

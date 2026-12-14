@@ -111,7 +111,7 @@ fn read_project_file_refuses_a_root_that_the_user_did_not_select() {
         error,
         json!({
             "code": "path.outside_project",
-            "messageKey": "error.path_outside_project",
+            "messageKey": "error.root_not_selected",
             "params": { "path": root }
         })
     );
@@ -156,6 +156,7 @@ fn read_project_file_reads_a_file_in_a_selected_root() {
     )
     .unwrap_err();
     assert_eq!(error["code"], "path.outside_project");
+    assert_eq!(error["messageKey"], "error.path_outside_project");
 }
 
 #[test]
@@ -170,7 +171,7 @@ fn read_project_file_needs_the_camel_case_arguments() {
     assert!(result.is_err());
 }
 
-/// The frontend must not use the plugins directly. Only the three commands are permitted.
+/// The frontend must not use the plugins directly. The capability permits only the three commands.
 #[test]
 fn frontend_cannot_call_plugin_commands() {
     let app = app();

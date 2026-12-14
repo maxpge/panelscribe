@@ -8,16 +8,14 @@ This document tells you how to build and test Panelscribe on your computer. It a
 
 | Tool | Version | Use |
 |---|---|---|
-| Node.js | 22.13 or later in the 22 line | Build, tests, CLI, scripts |
+| Node.js | 22.18 or later in the 22 line | Build, tests, CLI, scripts |
 | npm | 10 (with Node.js 22) | Packages and workspaces |
-| Rust | stable, 1.97 or later, with `rustfmt` and `clippy` | Backend and desktop shell |
+| Rust | 1.97.0, with `rustfmt` and `clippy` | Backend and desktop shell |
 | Git | a current version | Source code |
 
-Install Rust with `rustup`. Then add the two components:
+`npm run generate -w packages/core` runs a TypeScript file directly. Node.js 22.18 is the first 22 release that can do this.
 
-```sh
-rustup component add rustfmt clippy
-```
+Install Rust with `rustup`. The file `rust-toolchain.toml` sets the Rust version 1.97.0 and the components `rustfmt` and `clippy`. At the first `cargo` command in the repository, `rustup` installs them.
 
 ### 1.2 Linux (Debian and Ubuntu)
 
@@ -55,12 +53,13 @@ Run these commands in the root folder of the repository.
 | 3 | `npm run lint` | Runs ESLint. |
 | 4 | `npm run typecheck` | Runs the TypeScript check in each workspace. |
 | 5 | `npm test` | Runs the Vitest unit tests of all workspaces. |
-| 6 | `npm run check:text` | Checks the text catalog against the ASD-STE100 rules. |
+| 6 | `npm run check:text` and `npm run check:text:docs` | Checks the text catalog and the documentation against the ASD-STE100 rules. |
 | 7 | `npm run check:licences` | Checks the licences of the production dependencies. |
 | 8 | `npm run fetch-sidecars` | Gets pandoc and Typst for your computer. |
 | 9 | `cargo test --workspace` | Runs the Rust tests. |
 | 10 | `npm run format:check` | Checks the format of the files with Prettier. To correct the format, run `npm run format`. |
-| 11 | `npm run test:e2e` | Runs the Playwright e2e tests of the browser build in Chromium. |
+| 11 | `npx playwright install chromium` | Installs the Chromium browser for Playwright. Do this step one time. |
+| 12 | `npm run test:e2e` | Runs the Playwright e2e tests of the browser build in Chromium. |
 
 Do step 2 before step 5. Some CLI tests start the built program `packages/cli/dist/main.js`.
 
@@ -80,7 +79,7 @@ To show the installer sizes, run `node scripts/installer-sizes.mjs target/releas
 
 ### 2.2 Installer sizes on Linux
 
-We built the Linux installers in the build container on 2026-12-13 (`--target x86_64-unknown-linux-gnu`, release profile).
+We built the Linux installers in the build container on 2026-12-13 with `npx tauri build --bundles deb,rpm,appimage` (release profile, host target x86_64-unknown-linux-gnu).
 
 | File | Size |
 |---|---|
@@ -98,12 +97,14 @@ The CLI is in `packages/cli`. Build it with `npm run build -w packages/cli`. The
 
 | Command | What it does | Exit codes |
 |---|---|---|
-| `panelscribe validate <projectDir> [--json]` | Checks a project folder. | 0: no errors. 1: errors. 2: wrong usage, or the folder is not a project. |
-| `panelscribe check-text [--json] [files...]` | Checks the text catalog. With files, it checks the files. | 0: no errors. 1: errors. 2: wrong usage, or the CLI cannot read a file. |
-| `panelscribe version` | Shows the CLI version and the pinned sidecar versions. | 0 |
+| `panelscribe validate <project-folder> [--json]` | Checks a project folder. | 0: no errors. 1: errors. 2: wrong usage, or the folder is not a project. 3: unexpected error. |
+| `panelscribe check-text [--json] [files...]` | Checks the text catalog, or the given files. | 0: no errors. 1: errors. 2: wrong usage, or the CLI cannot read a file. 3: unexpected error. |
+| `panelscribe version` | Shows the CLI version and the pinned sidecar versions. | 0: completed. 2: wrong usage. 3: unexpected error. |
 | `panelscribe --help`, `panelscribe <command> --help` | Shows the help. | 0 |
 
 A folder with no `panelscribe.yaml` file is not a project. For such a folder, `validate` shows the error and gives exit code 2.
+
+Exit code 3 means that the CLI stopped because of an unexpected error. The CLI writes the error text to the error output. Report the error and the command.
 
 All text of the CLI is in `packages/core/src/ui-text/en/cli.json`.
 
@@ -125,11 +126,13 @@ For each sidecar and target, the script does these steps:
 
 1. It downloads the archive into `.sidecar-cache/<name>-<version>/`. If the cache contains the archive, it uses the cached file.
 2. It calculates the SHA-256 value of the archive. If the value is not the value in `sidecars.json`, the script deletes the file and stops with exit code 1.
-3. It extracts the program to `apps/desktop/src-tauri/binaries/<name>-<target triple>`. On Windows targets, the name ends with `.exe`.
+3. It extracts the program to `apps/desktop/src-tauri/binaries/panelscribe-<name>-<target triple>`. On Windows targets, the name ends with `.exe`.
 4. It sets the executable bit.
 5. If the target is the host, it runs the program with `--version` and compares the version.
 
 The script writes over the files in `binaries/`, also over placeholder files. Git ignores the `binaries/` folder and the `.sidecar-cache/` folder.
+
+The file names start with `panelscribe-`. Tauri puts the sidecars next to the application program, for example in `/usr/bin` for the `.deb` package. The prefix prevents a conflict with the `pandoc` package of the distribution. The backend finds only names with this prefix. See `docs/SECURITY.md` Section 6.
 
 The script reads `.zip` and `.tar.gz` files with Node.js only. For `.tar.xz` files, it uses the system `tar` program. GNU tar on Linux (with `xz-utils`) and the tar program of macOS can read `.tar.xz` files. On Windows, `--all` also needs a tar program that can read `.tar.xz` files. We did not test this on Windows.
 
@@ -160,10 +163,10 @@ The Typst release has no Linux build for glibc. The Linux targets use the static
 
 1. Download each archive for the new version from the release page of the project.
 2. Calculate the SHA-256 value of each archive, for example with `sha256sum` or `shasum -a 256`.
-3. List each archive and find the path of the program.
+3. List each archive. Find the path of the program.
 4. Write the version, the URLs, the SHA-256 values and the paths into `sidecars.json`.
 5. Run `npm run fetch-sidecars -- --all --out-dir <a temporary folder>`. Make sure that the script completes.
-6. Run the golden export tests. They must pass with the new versions.
+6. From milestone M7, run the golden export tests. They must pass with the new versions.
 
 ## 4. Licence check
 
@@ -188,9 +191,9 @@ A push, a pull request or a manual start runs this workflow.
 
 **Job "checks"** (ubuntu-24.04):
 
-1. Installs Node.js 22, the WebKitGTK packages and Rust stable.
+1. Installs Node.js 22, the WebKitGTK packages and Rust 1.97.0.
 2. Runs `npm ci` and `npm run build`.
-3. Runs lint, the format check, type check, unit tests, the text check and the licence check.
+3. Runs lint, the format check, type check, unit tests, the text checks of the catalog and of the documentation, and the licence check.
 4. Runs `cargo fmt --check`.
 5. Gets the sidecars for the host.
 6. Runs `cargo clippy` with `-D warnings` and `cargo test`.
@@ -205,16 +208,17 @@ A push, a pull request or a manual start runs this workflow.
 | ubuntu-22.04 | x86_64-unknown-linux-gnu | `.AppImage`, `.deb`, `.rpm` |
 | windows-latest | x86_64-pc-windows-msvc | `.msi`, NSIS `.exe` |
 
-Each bundle job gets the sidecars for its target. Then `tauri-apps/tauri-action@v1` builds the installers with `--target <triple>`. The job uploads the installers as a workflow artifact with the name `panelscribe-<target triple>`. It writes the installer sizes to the job summary.
+Each bundle job runs the Rust tests of the backend crate (`cargo test -p panelscribe-backend`) on its operating system. Thus CI also tests the code for macOS and Windows. Then the job gets the sidecars for its target, and `tauri-apps/tauri-action@v1` builds the installers with `--target <triple>`. The job uploads the installers as a workflow artifact with the name `panelscribe-<target triple>`. It writes the installer sizes to the job summary.
 
 ### 5.2 `release.yml`
 
 A tag that starts with `v` runs this workflow, for example `v0.1.0`.
 
 1. The first job compares the tag with the version in `apps/desktop/src-tauri/tauri.conf.json`. If they do not agree, the job stops.
-2. The first job makes one draft release.
-3. The bundle jobs build the installers for the same four targets. `tauri-action` adds the installers to the draft release.
-4. A maintainer examines the draft release and publishes it.
+2. The first job stops if the installers do not contain the licence texts of the sidecars. The pandoc licence (GPL) needs the licence text and a source offer. Milestone M9 adds them. Until then, the workflow makes no release.
+3. The first job makes one draft release.
+4. The bundle jobs build the installers for the same four targets. `tauri-action` adds the installers to the draft release.
+5. A maintainer examines the draft release and publishes it.
 
 ## 6. Get the unsigned installers
 
@@ -235,12 +239,14 @@ GitHub keeps the artifacts for 30 days.
 2. Push the tag `v0.1.0`.
 3. Wait for the "Release" workflow. Then open the draft release on the "Releases" page.
 
+Until milestone M9, the workflow stops before it makes the release. See Section 5.2. Use the installers from a CI run.
+
 ### 6.3 Open an unsigned installer
 
 The installers have no signature from Apple or Microsoft.
 
-- **macOS.** The macOS build has an ad-hoc signature with no identity. Open the application one time. Then open System Settings, then Privacy & Security, and click "Open Anyway".
-- **Windows.** SmartScreen can show a warning. Click "More info", then click "Run anyway".
+- **macOS.** The macOS build has an ad-hoc signature with no identity. Open the application one time. Open System Settings, then Privacy & Security. Click "Open Anyway".
+- **Windows.** SmartScreen can show a warning. Click "More info". Then click "Run anyway".
 - **Linux.** For the AppImage, set the executable bit: `chmod +x Panelscribe_*.AppImage`. For the `.deb` file, run `sudo apt install ./<file>.deb`.
 
 ## 7. Known limits
@@ -250,6 +256,6 @@ The installers have no signature from Apple or Microsoft.
 - **macOS ad-hoc signature.** CI sets `APPLE_SIGNING_IDENTITY` to `-`. This gives an ad-hoc signature. We did not test if Tauri also signs the sidecar programs in the `.app` folder.
 - **Other targets.** CI builds no installer for Windows on Arm and for Linux on Arm. The pandoc project has no Windows Arm build of version 3.14. `sidecars.json` contains the Linux Arm archives, but no CI job uses them.
 - **Installer sizes.** Each installer contains pandoc and Typst. Thus each installer is large. The bundle jobs write the measured sizes to the job summary.
-- **Sidecar names in the Linux packages.** The `.deb` and `.rpm` packages put the sidecars in `/usr/bin/pandoc` and `/usr/bin/typst`. The Debian `pandoc` package also owns `/usr/bin/pandoc`. In a test on 2026-12-13, dpkg refused the Panelscribe package on a system with this package: "trying to overwrite '/usr/bin/pandoc'". The Fedora `pandoc` package possibly causes the same conflict for the `.rpm` package. The AppImage has no such conflict.
-- **Sidecar licences.** The installers do not yet contain the pandoc source archive, the pandoc `COPYING` file and the Typst `NOTICE` file. `THIRD_PARTY_NOTICES.md` lists this task for M9.
+- **Sidecar names in the Linux packages.** The `.deb` and `.rpm` packages put the sidecars in `/usr/bin/panelscribe-pandoc` and `/usr/bin/panelscribe-typst`. Before 2026-12-14, the names were `/usr/bin/pandoc` and `/usr/bin/typst`. Then dpkg refused the Panelscribe package on a system with the Debian `pandoc` package. We did not test the `.rpm` package on Fedora.
+- **Sidecar licences.** The installers do not yet contain the pandoc source archive, the pandoc `COPYING` file and the Typst `NOTICE` file. `THIRD_PARTY_NOTICES.md` lists this task for M9. Until then, `release.yml` makes no release.
 - **Tests of the scripts.** The tests of `scripts/` are in `packages/cli/test/scripts/`. They run with the CLI tests and use no network.

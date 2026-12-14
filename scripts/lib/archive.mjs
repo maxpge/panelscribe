@@ -264,7 +264,7 @@ function finish(stream) {
 }
 
 /**
- * Read a number field of a tar header: octal text, or base-256 if the first bit is set.
+ * Read a number field of a tar header: octal text, or base-256 if the first bit has the value 1.
  * @param {Buffer} field
  */
 function tarNumber(field) {

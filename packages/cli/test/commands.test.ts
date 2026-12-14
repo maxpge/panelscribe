@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTranslator, loadCatalog, mergeCatalogs } from '@panelscribe/core';
 import { entriesFromText, runCheckText } from '../src/commands/check-text.js';
-import { EXIT_ERRORS, EXIT_OK, EXIT_USAGE } from '../src/index.js';
+import {
+  EXIT_ERRORS,
+  EXIT_OK,
+  EXIT_UNEXPECTED,
+  EXIT_USAGE,
+  runCliAndReport,
+} from '../src/index.js';
 import { REPO_ROOT, allText, run } from './helpers.js';
 
 const t = createTranslator(loadCatalog());
@@ -156,7 +162,7 @@ describe('help and usage errors', () => {
   it('shows the main help for --help and for "help"', async () => {
     const help = await run(['--help']);
     expect(help.code).toBe(EXIT_OK);
-    expect(help.stdout[0]).toMatch(/^Panelscribe command-line tool /);
+    expect(help.stdout[0]).toMatch(/^Panelscribe CLI /);
     expect(help.stdout.join('\n')).toContain(t('cli.command.validate.summary'));
     expect(help.stdout.join('\n')).toContain(t('cli.command.check_text.summary'));
     expect(help.stdout.join('\n')).toContain(t('cli.command.version.summary'));
@@ -191,6 +197,27 @@ describe('help and usage errors', () => {
     const result = await run(['--json', 'validate']);
     expect(result.code).toBe(EXIT_USAGE);
     expect(result.stderr).toEqual([t('cli.error.unknown_main_option', { option: '--json' })]);
+  });
+
+  it.each(['validate', 'check-text', 'version'])(
+    'shows the exit code 3 in the help of the command %s',
+    async (name) => {
+      const result = await run([name, '--help']);
+      expect(result.stdout.join('\n')).toContain(t('cli.exit.unexpected'));
+    },
+  );
+
+  it('gives exit code 3 and a message for an unexpected error', async () => {
+    const stderr: string[] = [];
+    const code = await runCliAndReport(['version'], {
+      stdout: () => {
+        throw new Error('the output is closed');
+      },
+      stderr: (line) => stderr.push(line),
+      cwd: REPO_ROOT,
+    });
+    expect(code).toBe(EXIT_UNEXPECTED);
+    expect(stderr).toEqual([t('cli.error.unexpected', { message: 'the output is closed' })]);
   });
 
   it('takes all output text from the catalog', async () => {

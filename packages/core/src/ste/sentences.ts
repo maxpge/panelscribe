@@ -1,6 +1,14 @@
 // Split text into sentences and words for the ASD-STE100 check.
 
-import { ABBREVIATIONS, CONDITION_WORDS, IMPERATIVE_VERBS, LEADING_ADVERBS } from './word-lists.js';
+import {
+  ABBREVIATIONS,
+  ABBREVIATIONS_BEFORE_NUMBER,
+  CONDITION_WORDS,
+  IMPERATIVE_VERBS,
+  LEADING_ADVERBS,
+  NOUN_VERBS,
+  OBJECT_STARTS,
+} from './word-lists.js';
 
 /** A sentence in a text. The offsets refer to the original text. */
 export interface Sentence {
@@ -26,15 +34,23 @@ export function maskText(text: string): string {
     .replace(/`[^`\n]*`/g, (match) => match.replace(/\S/g, 'x'));
 }
 
-/** Return true if the full stop at this position ends an abbreviation, for example "Fig." or "e.g.". */
-function isAbbreviation(masked: string, dotIndex: number): boolean {
+/**
+ * Return true if the full stop at this position ends an abbreviation, for example "Fig." or "e.g.".
+ * `following` is the text after the full stop and its spaces.
+ */
+function isAbbreviation(masked: string, dotIndex: number, following: string): boolean {
   let start = dotIndex;
   while (start > 0 && /[\p{L}.]/u.test(masked.charAt(start - 1))) start -= 1;
-  const word = masked.slice(start, dotIndex).toLowerCase();
+  const original = masked.slice(start, dotIndex);
+  const word = original.toLowerCase();
   if (word === '') return false;
   if (ABBREVIATIONS.has(word)) return true;
-  // A single letter, for example an initial in "J. Smith".
-  return /^\p{L}$/u.test(word);
+  // A word such as "no" or "p" is an abbreviation only before a number: "No. 3", "p. 12".
+  if (ABBREVIATIONS_BEFORE_NUMBER.has(word)) return /^\p{N}/u.test(following);
+  // An initial, for example "J." in "J. Smith": one uppercase letter after a space or at the start.
+  // A letter after "+" or "-" is a key name, for example "Ctrl+W.". It is not an initial.
+  const before = start > 0 ? masked.charAt(start - 1) : ' ';
+  return /^\p{Lu}$/u.test(original) && /[\s("“‘']/u.test(before);
 }
 
 const CLOSING = /["'”’)\]]/;
@@ -42,7 +58,8 @@ const CLOSING = /["'”’)\]]/;
 /**
  * Split a text into sentences. A line break always ends a sentence.
  * A full stop, a question mark or an exclamation mark ends a sentence if a space or the end of the line follows.
- * A full stop does not end a sentence after an abbreviation ("Fig.", "No.", "e.g.") or before a lowercase letter.
+ * A full stop does not end a sentence after an abbreviation ("Fig.", "e.g.", "No. 3") or after an initial ("J. Smith").
+ * A full stop before a lowercase word ends a sentence, for example before "pandoc" or "npm".
  * In a number ("3.5"), no space follows the full stop. Thus that full stop does not end a sentence.
  */
 export function splitSentences(text: string): Sentence[] {
@@ -74,9 +91,8 @@ export function splitSentences(text: string): Sentence[] {
     const next = masked.charAt(end);
     if (end < masked.length && !/\s/.test(next)) continue;
     if (char === '.' && end === index + 1) {
-      if (isAbbreviation(masked, index)) continue;
-      const following = /\S/.exec(masked.slice(end));
-      if (following && /\p{Ll}/u.test(following[0])) continue;
+      const following = masked.slice(end).replace(/^[^\S\n]+/, '');
+      if (isAbbreviation(masked, index, following)) continue;
     }
     push(start, end);
     start = end;
@@ -100,25 +116,66 @@ function clean(word: string | undefined): string {
   return (word ?? '').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 }
 
+/** One word of a sentence: the masked form and the original form. */
+interface Token {
+  masked: string;
+  original: string;
+}
+
+/** Split a sentence into words. Keep the original form of each word, for example of a placeholder. */
+function tokens(sentence: string): Token[] {
+  // The masked text has the same spaces as the original text. Thus the parts agree.
+  const masked = maskText(sentence).split(/\s+/);
+  const original = sentence.split(/\s+/);
+  const result: Token[] = [];
+  masked.forEach((word, index) => {
+    if (LETTER_OR_DIGIT.test(word))
+      result.push({ masked: word, original: original[index] ?? word });
+  });
+  return result;
+}
+
+/**
+ * Return true if the word starts the object of an instruction.
+ * An object starts with a word such as "the", "a" or "each", a placeholder, a quotation mark,
+ * inline code, a number or a name with an uppercase letter.
+ */
+function startsObject(token: Token | undefined): boolean {
+  if (token === undefined) return false;
+  if (OBJECT_STARTS.has(clean(token.original))) return true;
+  return /^(?:[{"“‘'`(]|\p{N}|\p{Lu})/u.test(token.original);
+}
+
+/** Return true if the word at this position is the imperative verb of an instruction. */
+function isImperativeAt(list: readonly Token[], position: number): boolean {
+  const word = clean(list[position]?.masked);
+  if (!IMPERATIVE_VERBS.has(word)) return false;
+  // "Export the file." is an instruction. "Export check errors stop the export." is not.
+  if (NOUN_VERBS.has(word)) return startsObject(list[position + 1]);
+  return true;
+}
+
 /**
  * Return true if the sentence is an instruction (procedural sentence).
  * An instruction starts with an imperative verb, or with a condition and then an imperative verb after a comma.
+ * A verb that is also a noun ("Export", "Type") must have an object after it.
  */
 export function isProcedural(sentence: string): boolean {
-  const list = words(maskText(sentence));
+  const list = tokens(sentence);
   // Ignore a list marker such as "1." or "a)".
-  if (/^(?:\d+|[a-z])[.)]$/.test(list[0] ?? '')) list.shift();
-  let position = 0;
-  while (LEADING_ADVERBS.has(clean(list[position])) && position < list.length - 1) position += 1;
-  const first = clean(list[position]);
-  if (IMPERATIVE_VERBS.has(first)) return true;
-  if (CONDITION_WORDS.has(first)) {
-    const commaIndex = list.findIndex((word) => word.endsWith(','));
-    if (commaIndex >= 0) {
-      let next = commaIndex + 1;
-      while (LEADING_ADVERBS.has(clean(list[next])) && next < list.length - 1) next += 1;
-      return IMPERATIVE_VERBS.has(clean(list[next]));
+  if (/^(?:\d+|[a-z])[.)]$/.test(list[0]?.masked ?? '')) list.shift();
+  const skipAdverbs = (from: number): number => {
+    let position = from;
+    while (LEADING_ADVERBS.has(clean(list[position]?.masked)) && position < list.length - 1) {
+      position += 1;
     }
+    return position;
+  };
+  const position = skipAdverbs(0);
+  if (isImperativeAt(list, position)) return true;
+  if (CONDITION_WORDS.has(clean(list[position]?.masked))) {
+    const commaIndex = list.findIndex((word) => word.masked.endsWith(','));
+    if (commaIndex >= 0) return isImperativeAt(list, skipAdverbs(commaIndex + 1));
   }
   return false;
 }

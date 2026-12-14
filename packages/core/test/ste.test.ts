@@ -211,6 +211,146 @@ describe('rules', () => {
   });
 });
 
+describe('review probes: sentence type', () => {
+  it('finds instructions that start with the added verbs', () => {
+    const extract =
+      'Extract the archive into the binaries folder of the desktop application and then set the executable bit on each extracted program file.';
+    expect(isProcedural(extract)).toBe(true);
+    expect(errors(extract)).toMatchObject([
+      { messageKey: 'ste.procedural_too_long', params: { count: 22, max: 20 } },
+    ]);
+    const enable =
+      'Enable the option in the settings dialog and then restart the application so that the new value of the option can take effect.';
+    expect(isProcedural(enable)).toBe(true);
+    expect(errors(enable)).toMatchObject([
+      { messageKey: 'ste.procedural_too_long', params: { count: 23, max: 20 } },
+    ]);
+    for (const verb of ['Calculate', 'List', 'Disable', 'Configure', 'Upload', 'Verify', 'Unzip']) {
+      expect(isProcedural(`${verb} the values.`), verb).toBe(true);
+    }
+  });
+
+  it('does not count a sentence that starts with a noun as an instruction', () => {
+    const exportCheck =
+      'Export check errors stop the export, and the application shows each error with its file name, its line and its column.';
+    expect(isProcedural(exportCheck)).toBe(false);
+    expect(errors(exportCheck)).toEqual([]);
+    const typeChecks =
+      'Type checks run in CI on each push, and the job also runs the unit tests and the lint rules for each workspace.';
+    expect(isProcedural(typeChecks)).toBe(false);
+    expect(errors(typeChecks)).toEqual([]);
+  });
+
+  it('counts a verb that is also a noun as an instruction if an object follows', () => {
+    expect(isProcedural('Export the file.')).toBe(true);
+    expect(isProcedural('Type a command.')).toBe(true);
+    expect(isProcedural('Use {name} for the label.')).toBe(true);
+    expect(isProcedural('Run "panelscribe --help".')).toBe(true);
+    expect(isProcedural('Run `npm ci` in the root folder.')).toBe(true);
+    expect(isProcedural('Start Zotero.')).toBe(true);
+    expect(isProcedural('If Zotero is closed, start Zotero.')).toBe(true);
+    expect(isProcedural('If the file is open, export check errors stop the export.')).toBe(false);
+  });
+});
+
+describe('review probes: sentence split', () => {
+  const texts = (text: string): string[] => splitSentences(text).map((sentence) => sentence.text);
+
+  it('ends a sentence after a key name', () => {
+    expect(texts('Push Ctrl+K. Then type a command.')).toEqual([
+      'Push Ctrl+K.',
+      'Then type a command.',
+    ]);
+    const text =
+      'Close the dialog with Ctrl+W. Then type the name of the command and push Enter to run the command in the open project.';
+    expect(errors(text)).toEqual([]);
+  });
+
+  it('ends a sentence after a word that is also an abbreviation', () => {
+    const text =
+      'The field has the value no. Use yes or no as the value of the field in each file of the project folder for this check.';
+    expect(texts(text)).toHaveLength(2);
+    expect(errors(text)).toEqual([]);
+    expect(texts('Open the new tab. Then save.')).toEqual(['Open the new tab.', 'Then save.']);
+    expect(texts('See No. 3 and p. 12 in vol. 2.')).toEqual(['See No. 3 and p. 12 in vol. 2.']);
+  });
+
+  it('ends a sentence before a lowercase word', () => {
+    expect(
+      texts(
+        'The application program is 7.5 MiB. pandoc (162.0 MiB) and Typst (53.2 MiB) are the largest parts.',
+      ),
+    ).toEqual([
+      'The application program is 7.5 MiB.',
+      'pandoc (162.0 MiB) and Typst (53.2 MiB) are the largest parts.',
+    ]);
+    expect(texts('Install Node.js. npm comes with it.')).toEqual([
+      'Install Node.js.',
+      'npm comes with it.',
+    ]);
+    expect(texts('Smith et al. reported the value.')).toEqual(['Smith et al. reported the value.']);
+  });
+});
+
+describe('review probes: contractions and passive voice', () => {
+  it('ignores a contraction in a quoted name', () => {
+    expect(check("Click 'Don't save' in the Zotero dialog.")).toEqual([]);
+    expect(check('Click "Don\'t save" in the Zotero dialog.')).toEqual([]);
+    expect(rules("Don't click 'Save'.")).toEqual(["contraction:Don't"]);
+  });
+
+  it('finds more passive forms', () => {
+    expect(rules('The value is overridden by the profile.')).toEqual([
+      'passive-voice:is overridden',
+    ]);
+    expect(rules('The file is not yet saved.')).toEqual(['passive-voice:is not yet saved']);
+    expect(rules('The file is being written.')).toEqual(['passive-voice:is being written']);
+  });
+});
+
+describe('review probes: marketing and filler words', () => {
+  it('finds marketing words', () => {
+    expect(
+      rules('This intuitive and easy tool helps you quickly create beautiful manuscripts.'),
+    ).toEqual([
+      'word-list:intuitive',
+      'word-list:beautiful',
+      'word-list:quickly',
+      'word-list:easy',
+    ]);
+    expect(rules('Panelscribe uses cutting edge, state of the art technology.')).toEqual([
+      'word-list:state of the art',
+      'word-list:cutting edge',
+    ]);
+    expect(errors('Feel free to unlock the full potential of your figures.')).toMatchObject([
+      { excerpt: 'Feel free to' },
+      { excerpt: 'unlock' },
+    ]);
+  });
+
+  it('finds filler words', () => {
+    const text =
+      'Moreover, it is crucial to note that this comprehensive feature lets you delve into your data.';
+    expect(errors(text).map((issue) => issue.excerpt)).toEqual(['Moreover', 'delve']);
+    expect(
+      check(text)
+        .filter((issue) => issue.severity === 'warning')
+        .map((issue) => issue.excerpt),
+    ).toEqual(['comprehensive', 'note that', 'crucial']);
+    expect(rules('Unfortunately, the export did not work.')).toEqual(['word-list:Unfortunately']);
+    expect(errors('Due to the fact that Zotero is off, the list is empty.')).toMatchObject([
+      { excerpt: 'Due to the fact that', params: { suggestion: 'because' } },
+    ]);
+    expect(check('You may want to restart the application.')).toMatchObject([
+      { severity: 'warning', excerpt: 'may want to' },
+    ]);
+  });
+
+  it('does not find a word in a compound name', () => {
+    expect(check('Show the quick-fix names.')).toEqual([]);
+  });
+});
+
 describe('the full ui-text catalog', () => {
   // This test protects the text of all parts of the application.
   it('has no ASD-STE100 errors', () => {

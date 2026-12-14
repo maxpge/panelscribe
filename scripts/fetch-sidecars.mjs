@@ -4,9 +4,12 @@
 // The script reads sidecars.json. For each target triple, it:
 // 1. downloads the archive into .sidecar-cache/ (or uses the cached copy),
 // 2. checks the SHA-256 value and stops on a difference,
-// 3. extracts the binary to apps/desktop/src-tauri/binaries/<name>-<triple>[.exe],
+// 3. extracts the binary to apps/desktop/src-tauri/binaries/panelscribe-<name>-<triple>[.exe],
 // 4. sets the executable bit,
 // 5. runs "<binary> --version" if the target is the host.
+//
+// The prefix "panelscribe-" makes sure that a Linux package does not install a second "pandoc"
+// or "typst" in /usr/bin. Such a file can conflict with a package of the distribution.
 //
 // Usage: node scripts/fetch-sidecars.mjs [--target <triple>] [--all] [--help]
 // Behind an HTTPS proxy, set NODE_USE_ENV_PROXY=1 (Node.js 22.21 or later).
@@ -27,6 +30,8 @@ const DEFAULT_MANIFEST = join(REPO_ROOT, 'sidecars.json');
 const DEFAULT_CACHE = join(REPO_ROOT, '.sidecar-cache');
 const DEFAULT_OUT = join(REPO_ROOT, 'apps', 'desktop', 'src-tauri', 'binaries');
 const DOWNLOAD_ATTEMPTS = 3;
+/** The prefix of each sidecar file name. The Rust backend finds only names with this prefix. */
+const FILE_PREFIX = 'panelscribe-';
 
 const HELP = `Usage: node scripts/fetch-sidecars.mjs [options]
 
@@ -38,6 +43,7 @@ Options:
   --manifest <file>    Use a different manifest file. The default is sidecars.json.
   --cache-dir <dir>    Keep the downloaded archives in this folder. The default is .sidecar-cache.
   --out-dir <dir>      Write the programs to this folder. The default is apps/desktop/src-tauri/binaries.
+                       The file names are panelscribe-<name>-<triple>, with .exe for Windows targets.
   --help, -h           Show this help.`;
 
 /** An error with a message for the user. The script stops with exit code 1. */
@@ -85,7 +91,7 @@ function formatSize(bytes) {
 }
 
 /**
- * Download a URL to a file. "file:" URLs are copied. The tests use them.
+ * Download a URL to a file. The function copies "file:" URLs. The tests use them.
  * @param {string} url
  * @param {string} destination
  */
@@ -127,7 +133,7 @@ async function getArchive(asset, cacheDir) {
   if (existsSync(path)) {
     const actual = await sha256File(path);
     if (actual === expected) {
-      console.log(`Use the cached file ${path}.`);
+      console.log(`The script uses the cached file ${path}.`);
       return path;
     }
     console.log(
@@ -137,7 +143,7 @@ async function getArchive(asset, cacheDir) {
   }
   await mkdir(cacheDir, { recursive: true });
   const partial = `${path}.part`;
-  console.log(`Download ${asset.url}.`);
+  console.log(`The script downloads ${asset.url}.`);
   await download(asset.url, partial);
   const actual = await sha256File(partial);
   if (actual !== expected) {
@@ -164,7 +170,11 @@ function checkVersion(binary, name, version) {
     );
   }
   const firstLine = result.stdout.split(/\r?\n/)[0] ?? '';
-  const pattern = new RegExp(`^${name} ${version.replace(/\./g, '\\.')}(?:\\s|$)`);
+  // Some builds of a program write the name of their file, for example "panelscribe-pandoc.exe".
+  const pattern = new RegExp(
+    `^(?:${FILE_PREFIX})?${name}(?:[.\\-_]\\S*)? ${version.replace(/\./g, '\\.')}(?:\\s|$)`,
+    'i',
+  );
   if (!pattern.test(firstLine)) {
     throw new StopError(
       `${binary} --version gives "${firstLine}". The pinned version is ${version}.`,
@@ -224,7 +234,7 @@ async function fetchSidecar(sidecar, triple, options) {
 
   await mkdir(options.outDir, { recursive: true });
   const extension = triple.includes('windows') ? '.exe' : '';
-  const destination = join(options.outDir, `${sidecar.name}-${triple}${extension}`);
+  const destination = join(options.outDir, `${FILE_PREFIX}${sidecar.name}-${triple}${extension}`);
   const temporary = `${destination}.part-${process.pid}`;
   const binarySize = await extractFile(archive, asset.archivePath, temporary);
   // Remove the old file first. It can be a placeholder or a symbolic link.
@@ -301,7 +311,7 @@ async function main() {
   }
 }
 
-/** Find the host triple for the version check. Return null if it cannot be found. */
+/** Find the host triple for the version check. Return null if the function cannot find the triple. */
 function hostOrNull() {
   try {
     return hostTriple();

@@ -5,7 +5,7 @@ These folders are Panelscribe projects for the tests of the core and the CLI.
 - `minimal/`: a small valid project. The check finds no errors and no warnings.
 - `invalid-*/`: a copy of `minimal/` with one change. The check finds exactly one error and no warnings.
 
-The file `expected.json` gives the expected result for each folder:
+The file `expected.json` gives the expected check output for each folder:
 
 | Field | Meaning |
 |---|---|

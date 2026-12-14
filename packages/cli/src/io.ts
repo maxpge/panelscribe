@@ -16,6 +16,8 @@ export const EXIT_OK = 0;
 export const EXIT_ERRORS = 1;
 /** The command line is not correct, or the input does not exist. */
 export const EXIT_USAGE = 2;
+/** The tool stopped because of an unexpected error, for example an error in the tool itself. */
+export const EXIT_UNEXPECTED = 3;
 
 /** Make rows of two columns. The first column has the width of its longest text. */
 export function columns(rows: readonly (readonly [string, string])[], indent = '  '): string[] {

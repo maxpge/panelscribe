@@ -33,7 +33,10 @@ The installers contain two separate programs. Panelscribe starts each program as
 
 ## 2. npm packages
 
-These packages are production dependencies of the workspaces. The desktop application and the CLI contain them. The list does not contain development tools.
+These packages are production dependencies of the workspaces.
+The desktop application uses react, react-dom, scheduler, @tauri-apps/api and @panelscribe/core with its dependencies.
+The CLI uses only @panelscribe/core with its dependencies (ajv, ajv-formats, yaml and the packages that they use).
+The list does not contain development tools.
 
 | Package | Version | Licence |
 |---|---|---|
@@ -479,9 +482,16 @@ These crates are normal dependencies and build dependencies of the Cargo workspa
 
 The file `scripts/licence-overrides.json` contains the licence decisions for packages with incorrect or incomplete metadata.
 
-| Package | Versions | Declared licence | Decision | Reason |
-|---|---|---|---|---|
-| npm citeproc | 2.5.0 | CPAL-1.0 OR AGPL-1.0 | CPAL-1.0 OR AGPL-3.0-or-later | The npm metadata gives AGPL-1.0. The LICENSE file in the package gives a choice: CPAL version 1 or later, or AGPL version 3 or later. Panelscribe uses the package under AGPL-3.0-or-later. The plan adds the package in M6. |
+| Package | Versions | Declared licence | Decision |
+|---|---|---|---|
+| npm citeproc | 2.5.0 | CPAL-1.0 OR AGPL-1.0 | CPAL-1.0 OR AGPL-3.0-or-later |
+
+**npm citeproc.**
+The npm metadata gives AGPL-1.0.
+The LICENSE file in the package gives a choice: CPAL version 1 or later, or AGPL version 3 or later.
+Panelscribe uses the package under AGPL-3.0-or-later.
+The plan adds the package in M6.
+Source: LICENSE file in https://registry.npmjs.org/citeproc/-/citeproc-2.5.0.tgz, read on 2026-12-13.
 
 ## 5. Licence texts
 

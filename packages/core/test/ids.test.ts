@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ID_MAX_LENGTH,
@@ -9,6 +10,7 @@ import {
   explainInvalidId,
   findReservedPrefix,
   isValidId,
+  runSchema,
 } from '../src/index.js';
 
 describe('ID rule', () => {
@@ -72,5 +74,50 @@ describe('ID rule', () => {
     expect(findReservedPrefix('Note:x')).toBe('note:');
     expect(findReservedPrefix('smith2020')).toBeNull();
     expect(findReservedPrefix('figueroa2019')).toBeNull();
+  });
+});
+
+/**
+ * The shared ID test cases. The Rust backend reads the same file in crates/backend/tests/id_cases.rs.
+ * Thus a change of the ID rule on one side only makes a test fail.
+ */
+describe('shared ID test cases (crates/backend/tests/data/id-cases.json)', () => {
+  const file = new URL('../../../crates/backend/tests/data/id-cases.json', import.meta.url);
+  const cases = JSON.parse(readFileSync(file, 'utf8')) as { valid: string[]; invalid: string[] };
+
+  /** A valid project file. The field "profile" uses the ID definition of the schema. */
+  const projectWithProfile = (profile: string): Record<string, unknown> => ({
+    format_version: 1,
+    project_id: '3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b',
+    title: 'A title',
+    authors: [],
+    profile,
+    sections: ['abstract', 'results'],
+    story: ['x-up'],
+  });
+  const profileErrors = (profile: string): string[] =>
+    runSchema('project', projectWithProfile(profile))
+      .filter((error) => error.instancePath === '/profile')
+      .map((error) => error.keyword);
+
+  it('has valid and invalid cases', () => {
+    expect(cases.valid.length).toBeGreaterThan(10);
+    expect(cases.invalid.length).toBeGreaterThan(10);
+  });
+
+  it('accepts each valid case in the core and in the schema', () => {
+    for (const id of cases.valid) {
+      expect(isValidId(id), id).toBe(true);
+      expect(explainInvalidId(id), id).toBeNull();
+      expect(profileErrors(id), id).toEqual([]);
+    }
+  });
+
+  it('refuses each invalid case in the core and in the schema', () => {
+    for (const id of cases.invalid) {
+      expect(isValidId(id), id).toBe(false);
+      expect(explainInvalidId(id), id).not.toBeNull();
+      expect(profileErrors(id), id).not.toEqual([]);
+    }
   });
 });

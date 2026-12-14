@@ -21,7 +21,7 @@ export async function readCliVersion(): Promise<string> {
   return typeof version === 'string' ? version : '0.0.0';
 }
 
-/** Read the pinned sidecar versions from sidecars.json. Return null if the file cannot be read. */
+/** Read the pinned sidecar versions from sidecars.json. Return null if the function cannot read the file. */
 export async function readPinnedSidecars(
   file: URL = SIDECARS_FILE,
 ): Promise<PinnedSidecar[] | null> {

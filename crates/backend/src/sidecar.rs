@@ -5,10 +5,16 @@
 //! - The backend never starts a sidecar through a shell.
 //! - Each start has a timeout.
 //!
+//! The bundled files have the prefix `panelscribe-`, for example `panelscribe-pandoc`.
+//! Thus a Linux package does not put a second `pandoc` in `/usr/bin`.
+//! Such a file can conflict with the `pandoc` package of the distribution,
+//! and it can replace the `pandoc` of the user on `PATH`.
+//!
 //! Tauri copies each `externalBin` file into the folder of the main executable.
-//! The copy has no target triple in its name, for example `pandoc` or `pandoc.exe`.
+//! The copy has no target triple in its name, for example `panelscribe-pandoc` or `panelscribe-pandoc.exe`.
 //! The source folder `apps/desktop/src-tauri/binaries` has the names with the target triple,
-//! for example `pandoc-x86_64-unknown-linux-gnu`. [`find_sidecar`] accepts both forms.
+//! for example `panelscribe-pandoc-x86_64-unknown-linux-gnu`. [`find_sidecar`] accepts both forms.
+//! It never accepts a file with only the program name, for example a system `pandoc`.
 
 use std::fmt;
 use std::io::{self, Read};
@@ -30,6 +36,9 @@ const MAX_VERSION_OUTPUT: u64 = 64 * 1024;
 /// The time between two checks for the end of the process.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
+/// The prefix of each bundled sidecar file name.
+pub const FILE_PREFIX: &str = "panelscribe-";
+
 /// One pinned sidecar program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SidecarSpec {
@@ -39,14 +48,18 @@ pub struct SidecarSpec {
     pub pinned_version: String,
 }
 
-/// The file name of the sidecar next to the main executable, for example `pandoc.exe` on Windows.
+/// The file name of the sidecar next to the main executable,
+/// for example `panelscribe-pandoc`, or `panelscribe-pandoc.exe` on Windows.
 pub fn executable_name(name: &str) -> String {
-    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+    format!("{FILE_PREFIX}{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
-/// The file name with the target triple, for example `pandoc-x86_64-unknown-linux-gnu`.
+/// The file name with the target triple, for example `panelscribe-pandoc-x86_64-unknown-linux-gnu`.
 pub fn triple_executable_name(name: &str) -> String {
-    format!("{name}-{TARGET_TRIPLE}{}", std::env::consts::EXE_SUFFIX)
+    format!(
+        "{FILE_PREFIX}{name}-{TARGET_TRIPLE}{}",
+        std::env::consts::EXE_SUFFIX
+    )
 }
 
 /// The folder of the running executable. Tauri puts the sidecars in this folder.
@@ -95,7 +108,7 @@ impl std::error::Error for VersionError {}
 
 /// Run `<program> --version` and return the version.
 ///
-/// The argument list is fixed. There is no shell. Standard input is empty.
+/// The function uses a fixed argument list and no shell. Standard input is empty.
 /// If the program does not stop before `timeout`, the function stops the program.
 pub fn query_version(
     program: &Path,
@@ -109,7 +122,7 @@ pub fn query_version(
 }
 
 /// Find the sidecar and return the version that it reports.
-/// Return `None` if the program is not found or does not give a version.
+/// Return `None` if the function cannot find the program or the program does not give a version.
 pub fn found_version(spec: &SidecarSpec, folders: &[PathBuf], timeout: Duration) -> Option<String> {
     let program = find_sidecar(&spec.name, folders)?;
     query_version(&program, &spec.name, timeout).ok()
@@ -119,7 +132,7 @@ pub fn found_version(spec: &SidecarSpec, folders: &[PathBuf], timeout: Duration)
 ///
 /// Examples of a first line:
 /// - `pandoc 3.14`
-/// - `pandoc.exe 3.14` (pandoc uses the name of the file that started it)
+/// - `panelscribe-pandoc.exe 3.14` (some builds of pandoc use the name of the file that started them)
 /// - `typst 0.15.1 (8ace67d9 @ 2026-11-02)`
 pub fn parse_version(name: &str, output: &str) -> Option<String> {
     let first_line = output.lines().next()?;
@@ -127,6 +140,7 @@ pub fn parse_version(name: &str, output: &str) -> Option<String> {
     let program = words.next()?.to_ascii_lowercase();
     let version = words.next()?;
 
+    let program = program.strip_prefix(FILE_PREFIX).unwrap_or(&program);
     let rest = program.strip_prefix(&name.to_ascii_lowercase())?;
     let name_agrees = rest.is_empty() || rest.starts_with(['.', '-', '_']);
     let version_is_valid = version.starts_with(|c: char| c.is_ascii_digit())
@@ -267,18 +281,24 @@ mod tests {
 
     #[test]
     fn parse_accepts_the_program_file_name() {
-        assert_eq!(
-            parse_version("pandoc", "pandoc.exe 3.14").as_deref(),
-            Some("3.14")
-        );
-        assert_eq!(
-            parse_version("pandoc", "pandoc-x86_64-unknown-linux-gnu 3.14").as_deref(),
-            Some("3.14")
-        );
-        assert_eq!(
-            parse_version("typst", "Typst 0.15.1").as_deref(),
-            Some("0.15.1")
-        );
+        for (name, output, version) in [
+            ("pandoc", "pandoc.exe 3.14", "3.14"),
+            ("pandoc", "pandoc-x86_64-unknown-linux-gnu 3.14", "3.14"),
+            ("pandoc", "panelscribe-pandoc 3.14", "3.14"),
+            ("pandoc", "panelscribe-pandoc.exe 3.14", "3.14"),
+            (
+                "pandoc",
+                "panelscribe-pandoc-x86_64-pc-windows-msvc.exe 3.14",
+                "3.14",
+            ),
+            ("typst", "Typst 0.15.1", "0.15.1"),
+        ] {
+            assert_eq!(
+                parse_version(name, output).as_deref(),
+                Some(version),
+                "output {output:?}"
+            );
+        }
     }
 
     #[test]
@@ -297,6 +317,8 @@ mod tests {
             ("pandoc", "pandoc"),
             ("pandoc", "typst 0.15.1"),
             ("pandoc", "pandocx 3.14"),
+            ("pandoc", "panelscribe-typst 3.14"),
+            ("pandoc", "panelscribe- 3.14"),
             ("pandoc", "pandoc version"),
             ("pandoc", "pandoc v3.14"),
             ("typst", "typst 0.15.1;rm"),
@@ -307,12 +329,37 @@ mod tests {
     }
 
     #[test]
-    fn executable_names_use_the_platform_suffix() {
+    fn executable_names_use_the_prefix_and_the_platform_suffix() {
         let suffix = std::env::consts::EXE_SUFFIX;
-        assert_eq!(executable_name("pandoc"), format!("pandoc{suffix}"));
+        assert_eq!(
+            executable_name("pandoc"),
+            format!("panelscribe-pandoc{suffix}")
+        );
         assert_eq!(
             triple_executable_name("typst"),
-            format!("typst-{TARGET_TRIPLE}{suffix}")
+            format!("panelscribe-typst-{TARGET_TRIPLE}{suffix}")
+        );
+    }
+
+    /// A Linux package puts the main executable in `/usr/bin`. The system `pandoc` can also be there.
+    /// The backend must not use it.
+    #[test]
+    fn find_ignores_a_program_with_only_the_program_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let suffix = std::env::consts::EXE_SUFFIX;
+        std::fs::write(dir.path().join(format!("pandoc{suffix}")), "").unwrap();
+        std::fs::write(
+            dir.path().join(format!("pandoc-{TARGET_TRIPLE}{suffix}")),
+            "",
+        )
+        .unwrap();
+        assert_eq!(find_sidecar("pandoc", &[dir.path().to_path_buf()]), None);
+
+        let bundled = dir.path().join(executable_name("pandoc"));
+        std::fs::write(&bundled, "").unwrap();
+        assert_eq!(
+            find_sidecar("pandoc", &[dir.path().to_path_buf()]),
+            Some(bundled)
         );
     }
 
@@ -466,7 +513,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             write_script(
                 &dir.path().join(triple_executable_name("pandoc")),
-                &format!("echo 'pandoc-{TARGET_TRIPLE} 3.14'"),
+                &format!("echo 'panelscribe-pandoc-{TARGET_TRIPLE} 3.14'"),
             );
             let spec = SidecarSpec {
                 name: "pandoc".to_owned(),

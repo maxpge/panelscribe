@@ -35,7 +35,8 @@ impl ProjectRoots {
 
     /// Read a UTF-8 text file in a permitted root.
     ///
-    /// If the user did not select the root, the error code is `path.outside_project`.
+    /// If the user did not select the root, the error code is `path.outside_project`
+    /// with the message key `error.root_not_selected`.
     pub fn read_text(
         &self,
         project_root: &str,
@@ -43,7 +44,7 @@ impl ProjectRoots {
     ) -> Result<String, AdapterError> {
         let root = Path::new(project_root);
         if !self.is_allowed(root) {
-            return Err(AdapterError::outside_project(project_root));
+            return Err(AdapterError::root_not_selected(project_root));
         }
         read_project_text(root, relative_path)
     }
@@ -73,7 +74,8 @@ mod tests {
         let roots = ProjectRoots::default();
         let root = dir.path().to_str().unwrap();
         let error = roots.read_text(root, "abstract.md").unwrap_err();
-        assert_eq!(error, AdapterError::outside_project(root));
+        assert_eq!(error, AdapterError::root_not_selected(root));
+        assert_eq!(error.code, ErrorCode::PathOutsideProject);
     }
 
     #[test]

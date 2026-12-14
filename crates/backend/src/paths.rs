@@ -256,7 +256,7 @@ mod tests {
         for relative in ["/etc/passwd", "/", "\\temp\\x", "\\"] {
             assert_outside(dir.path(), relative);
         }
-        // An absolute path of the current platform is also refused.
+        // The function also refuses an absolute path of the current platform.
         let absolute = dir.path().join("results/growth.md");
         assert_outside(dir.path(), absolute.to_str().unwrap());
     }

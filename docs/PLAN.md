@@ -410,7 +410,7 @@ All steps except Render are in the pure TypeScript core. Thus the headless CLI d
 **Pinned sidecars: pandoc 3.14 and Typst 0.15.1, the same versions in the container, in CI and in the application**
 - **Reason.** A failure is confirmed: the output of pandoc 3.1.3 `-s -t typst` does not compile with Typst 0.15.1 ("font fallback list must not be empty"). The same document compiles with pandoc 3.14.
 - **Release files** (HTTP 200 on 2026-12-13): pandoc 3.14 for Linux amd64 and arm64, Windows x86_64, macOS x86_64 and arm64. Typst 0.15.1 for Linux (musl), macOS x86_64 and aarch64, Windows x86_64 and aarch64. I found no pandoc file for Windows arm64 (UNVERIFIED).
-- **Delivery.** The installer contains both binaries (default). Tauri `bundle.externalBin` needs one binary for each target triple, for example `pandoc-aarch64-apple-darwin`. Option: download at the first export, check SHA-256, keep in the application data folder.
+- **Delivery.** The installer contains both binaries (default). Tauri `bundle.externalBin` needs one binary for each target triple, for example `panelscribe-pandoc-aarch64-apple-darwin`. Option: download at the first export, check SHA-256, keep in the application data folder.
 - **System pandoc.** The application uses it only if `pandoc --version` gives the pinned version.
 - **Size.** The pandoc 3.14 Linux binary is approximately 170 MB unpacked. M0 measures the installer sizes. The plan then gives the measured sizes.
 - **Fonts.** Each `template.typ` sets a list of fonts. The application contains open fonts. It starts Typst with `--ignore-system-fonts` and `--font-path` (option confirmed in typst-cli 0.15.1). Thus the PDF is the same on all systems.
@@ -498,7 +498,7 @@ All steps except Render are in the pure TypeScript core. Thus the headless CLI d
 | "It looks like the local API might be disabled." | "The Zotero local API is off. Open Zotero Settings, then Advanced. Select 'Allow other applications'." |
 
 **How the build keeps this rule**
-1. All text is in one catalog file (`ui-text/en.json`). Components use keys. A lint rule refuses literal text in components.
+1. All text is in the catalog files `ui-text/en/common.json`, `en/app.json` and `en/cli.json`. Components use keys. A lint rule refuses literal text in components.
 2. A CI check tests each string: sentence length, a list of words that are not permitted (for example "utilize", "via", "leverage", "seamless", "simply", "oops", "please note"), passive-voice patterns, exclamation marks.
 3. You review new strings at each milestone demo.
 4. ASD gives the ASD-STE100 specification free of charge on request (UNVERIFIED). Its licence possibly does not permit a copy of the dictionary in the application (UNVERIFIED). Thus the check uses our own word lists.
@@ -568,7 +568,7 @@ The platform adapter isolates Tauri. Thus Playwright tests run in a normal brows
 | Zotero contract | Mock server: Zotero not open; ping 200 + API 403; API 200; 304 not changed; Zotero 7 keys in `extra`; BBT present; BBT not present; key collision; recorded 10,000-item library |
 | Golden export | Pinned pandoc 3.14 and Typst 0.15.1 only. Unzip DOCX, normalize the XML, check styles, `lnNumType`, order, labels, split references. A Nature citation is a superscript run in `document.xml`. A PDF figure in DOCX is a PNG. A TIFF figure compiles in the PDF. `@tab:cohort` is "Table 1" in DOCX, PDF and preview. Compile PDF, extract text, check labels. Parity: preview labels = export labels |
 | Security | A project with `<script>` in Markdown and SVG runs no script |
-| Text standard | ASD-STE100 check on `ui-text/en.json`, CLI text and generated documents |
+| Text standard | ASD-STE100 check on the `ui-text/en/*.json` catalog, CLI text and generated documents |
 | e2e | Playwright on the browser build with the mock adapter: Chromium in the container, WebKit in CI. Screenshot tests of the 3 main screens |
 | Native smoke test | Each OS in CI: install, open the sample project, export. `tauri-driver` supports only Linux and Windows. Thus macOS gets a manual checklist |
 | Performance | Test project: 100 figures (12 main, 10 ED, 78 Supplementary), 300 references. Typing less than 16 ms, open less than 2 s, renumber less than 100 ms |

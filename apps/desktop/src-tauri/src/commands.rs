@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use panelscribe_backend::app_info::sidecar_statuses_not_found;
 use panelscribe_backend::sidecar::{VERSION_TIMEOUT, executable_folder};
-use panelscribe_backend::{AdapterError, AppInfo, ErrorCode};
+use panelscribe_backend::{AdapterError, AppInfo};
 use tauri::{AppHandle, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
@@ -38,8 +38,11 @@ pub async fn get_app_info<R: Runtime>(app: AppHandle<R>) -> AppInfo {
 /// `select_project_folder`: show the folder dialog. Return the absolute path, or `null` if the user cancels.
 ///
 /// The dialog runs in Rust. The frontend has no dialog permission.
-/// The plugin requires the blocking dialog on a thread that is not the main thread.
+/// The plugin needs the blocking dialog on a thread that is not the main thread.
 /// The selected folder becomes a permitted project root for `read_project_file`.
+///
+/// Errors (code `io.failed`): `error.dialog_failed` if the dialog fails,
+/// `error.path_not_unicode` if the path is not valid Unicode.
 #[tauri::command]
 pub async fn select_project_folder<R: Runtime>(
     window: WebviewWindow<R>,
@@ -52,18 +55,16 @@ pub async fn select_project_folder<R: Runtime>(
             .set_parent(&window)
             .blocking_pick_folder()
     });
-    let picked = task
-        .await
-        .map_err(|_| AdapterError::new(ErrorCode::IoFailed))?;
+    let picked = task.await.map_err(|_| AdapterError::dialog_failed())?;
     let Some(picked) = picked else {
         return Ok(None);
     };
     let path = picked
         .into_path()
-        .map_err(|_| AdapterError::new(ErrorCode::IoFailed))?;
+        .map_err(|_| AdapterError::dialog_failed())?;
     // JSON text must be valid Unicode. A path with other bytes cannot go to the frontend.
     let Some(text) = path.to_str().map(str::to_owned) else {
-        return Err(AdapterError::for_os_path(ErrorCode::IoFailed, &path));
+        return Err(AdapterError::path_not_unicode(&path));
     };
     roots.allow(&path);
     Ok(Some(text))

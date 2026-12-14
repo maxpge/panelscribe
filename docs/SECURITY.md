@@ -146,12 +146,16 @@ The sidecars are pandoc and Typst. `sidecars.json` gives the pinned versions.
 2. Each start uses a fixed argument list. The backend never uses a shell.
 3. Standard input is empty. The backend reads a limited quantity of output.
 4. Each start has a timeout. For `--version`, the timeout is 5 seconds. After the timeout, the backend stops the program.
-5. The backend looks for the sidecars only in the folder of the application executable (and in folders that the code gives explicitly). It does not search `PATH`. Thus it does not use a system pandoc of a different version.
+5. The backend looks for the sidecars only in the folder of the application executable. It does not search `PATH`. It accepts only the file names with the prefix `panelscribe-`, for example `panelscribe-pandoc`. Thus it does not use a system pandoc, also in `/usr/bin`.
 6. On Windows, the backend starts a sidecar with no console window.
 7. CI downloads the pinned sidecars and checks the SHA-256 values in `sidecars.json`.
 
-Tauri copies each `externalBin` file into the folder of the executable, without the target triple in the name.
-The source files are `apps/desktop/src-tauri/binaries/<name>-<target triple>[.exe]`. Git does not keep these files.
+Tauri copies each `externalBin` file into the folder of the executable, without the target triple in the name: `panelscribe-pandoc` and `panelscribe-typst`.
+The source files are `apps/desktop/src-tauri/binaries/panelscribe-<name>-<target triple>[.exe]`. Git does not keep these files.
+
+The `.deb` and `.rpm` packages put the executable and the sidecars in `/usr/bin`.
+The prefix `panelscribe-` prevents a conflict with the `pandoc` package of the distribution.
+It also makes sure that the installation does not replace the `pandoc` or `typst` of the user on `PATH`.
 
 ## 7. File writes
 
