@@ -76,10 +76,17 @@ fn clean_command(program: &str) -> Command {
 }
 
 /// Make the user repository. With `git`, a real repository with one commit. Without `git`, the usual
-/// files of a repository. `home` is an empty folder, so that `git` uses no configuration of the test
-/// home.
+/// files of a repository. `home` is a folder with no other configuration, so that `git` uses no
+/// configuration of the test home.
 fn make_user_repository(root: &Path, home: &Path) {
     fs::create_dir_all(home).unwrap();
+    // `git commit` can start a background maintenance task. That task writes
+    // `objects/maintenance.lock` while the test records the folder. Stop that task.
+    fs::write(
+        home.join("gitconfig"),
+        "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
+    )
+    .unwrap();
     let git_works = clean_command("git")
         .current_dir(root)
         .env("HOME", home)
