@@ -597,25 +597,29 @@ mod tests {
     fn root_list_is_sorted_and_shows_hidden_names() {
         let dir = project();
         fs::write(dir.path().join("b.md"), "").unwrap();
-        fs::write(dir.path().join("B.md"), "").unwrap();
+        // On macOS (APFS, default) and on Windows (NTFS), "B.md" and "b.md" are the same file.
+        // There, the list has only "b.md". On Linux, the list has the two names.
+        let case_sensitive = !dir.path().join("B.md").exists();
+        if case_sensitive {
+            fs::write(dir.path().join("B.md"), "").unwrap();
+        }
         fs::write(dir.path().join("\u{e9}.md"), "").unwrap();
         fs::write(dir.path().join("\u{1f600}.md"), "").unwrap();
         fs::write(dir.path().join("\u{ff61}.md"), "").unwrap();
         let names = list_project_dir(dir.path(), "").unwrap().unwrap();
         // UTF-16 order: a character above U+FFFF (a surrogate pair, 0xD83D) comes before U+FF61.
-        assert_eq!(
-            names,
-            [
-                ".git",
-                ".panelscribe",
-                "B.md",
-                "b.md",
-                "results",
-                "\u{e9}.md",
-                "\u{1f600}.md",
-                "\u{ff61}.md"
-            ]
-        );
+        let mut expected = vec![".git", ".panelscribe"];
+        if case_sensitive {
+            expected.push("B.md");
+        }
+        expected.extend([
+            "b.md",
+            "results",
+            "\u{e9}.md",
+            "\u{1f600}.md",
+            "\u{ff61}.md",
+        ]);
+        assert_eq!(names, expected);
     }
 
     #[test]
