@@ -10,8 +10,11 @@ use panelscribe_backend::project_fs::{list_project_dir, read_text_file};
 use panelscribe_backend::session::Session;
 use panelscribe_backend::types::WriteCondition;
 
-const RESERVED: [&str; 9] = [
+/// Reserved paths. `.git:x` also has a character that Windows refuses in a name. The rules for reserved
+/// names come first in each command, also on Windows.
+const RESERVED: [&str; 10] = [
     ".git/config",
+    ".git:x/config",
     ".GIT/HEAD",
     "sub/.git/x",
     ".git./config",
@@ -73,9 +76,11 @@ fn reserved_paths_are_refused() {
             assert_eq!(error.message_key, "error.path_reserved", "{command} {path}");
         }
     }
-    for (command, error) in all_commands(&session, &root, ".vscode/tasks.json") {
-        assert_eq!(error.code, ErrorCode::PathReserved, "{command}");
-        assert_eq!(error.message_key, "error.path_hidden", "{command}");
+    for path in [".vscode/tasks.json", ".vscode/a:b.md"] {
+        for (command, error) in all_commands(&session, &root, path) {
+            assert_eq!(error.code, ErrorCode::PathReserved, "{command} {path}");
+            assert_eq!(error.message_key, "error.path_hidden", "{command} {path}");
+        }
     }
     assert_eq!(common::tree(&project.root.join(".git")), git_before);
     assert_eq!(

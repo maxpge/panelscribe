@@ -377,7 +377,12 @@ impl HistoryStore {
         }
 
         // The check after the quiet period (step 7).
-        let checked = writer.check_after_quiet_period(quiet_period, input.cache, start)?;
+        let checked = writer.check_after_quiet_period(
+            quiet_period,
+            input.cache,
+            start,
+            input.hash_only_above,
+        )?;
         let mut files: Vec<(String, TreeFile)> = Vec::new();
         for (relative, executable, check) in read_files {
             let Some(stored) = &checked[check] else {
@@ -1232,7 +1237,6 @@ enum ReadState {
 /// The read of one file of a snapshot.
 struct SnapshotRead {
     path: PathBuf,
-    walked: Option<fs::Metadata>,
     want_sha256: bool,
     reads: u8,
     state: ReadState,
@@ -1248,6 +1252,10 @@ struct ObjectWriter<'r> {
     reads: Vec<SnapshotRead>,
     /// A file larger than this limit goes through `write_stream`. Tests use a small limit.
     memory_limit: u64,
+    /// Tests only: a function that runs after each wait of the check after the quiet period. Thus a
+    /// test can change a file at a known time.
+    #[cfg(test)]
+    after_wait: Option<Box<dyn FnMut()>>,
 }
 
 impl<'r> ObjectWriter<'r> {
@@ -1259,6 +1267,8 @@ impl<'r> ObjectWriter<'r> {
             folders: BTreeSet::new(),
             reads: Vec::new(),
             memory_limit: MAX_MEMORY_BLOB,
+            #[cfg(test)]
+            after_wait: None,
         }
     }
 
@@ -1323,7 +1333,6 @@ impl<'r> ObjectWriter<'r> {
         };
         self.reads.push(SnapshotRead {
             path: path.to_path_buf(),
-            walked: walked.cloned(),
             want_sha256,
             reads: 1,
             state,
@@ -1343,7 +1352,9 @@ impl<'r> ObjectWriter<'r> {
         if size <= self.memory_limit {
             match collect::read_checked(path, walked, self.memory_limit) {
                 Ok(Some(read)) => {
-                    let blob = self.write_blob(&read.bytes).map_err(StoreFileError::Store)?;
+                    let blob = self
+                        .write_blob(&read.bytes)
+                        .map_err(StoreFileError::Store)?;
                     return Ok(ReadState::Waiting {
                         stored: StoredFile {
                             blob,
@@ -1412,9 +1423,11 @@ impl<'r> ObjectWriter<'r> {
     ///
     /// 1. Wait one time, until `quiet_period` has passed after the last read.
     /// 2. Calculate the blob ID of each read file again. If it is the ID of the stored blob, the blob
-    ///    is final. Put it in the cache if the cache rules permit it.
+    ///    is final. Put a project file in the cache if the cache rules permit it.
     /// 3. Read each changed file one more time and do steps 1 and 2 again. A file that changes again
-    ///    is not stored.
+    ///    is not stored. Before the second read, read the metadata again with the rules of the walk
+    ///    ([`collect::metadata_again`]). Thus a save with a rename after the walk gives the new file,
+    ///    not `read_failed`. `max_size` is the limit of the walk (`hash_only_above`).
     ///
     /// Thus the extra time of a snapshot is at most two quiet periods and the second reads, also for
     /// many files. The result has one item for each call of [`Self::store_file`]. `None` means
@@ -1424,6 +1437,7 @@ impl<'r> ObjectWriter<'r> {
         quiet_period: Duration,
         cache: Option<&BlobCache>,
         start: SystemTime,
+        max_size: u64,
     ) -> Result<Vec<Option<StoredFile>>, HistoryError> {
         for _round in 0..2 {
             let last = self
@@ -1437,6 +1451,10 @@ impl<'r> ObjectWriter<'r> {
             if let Some(last) = last {
                 collect::wait_until(last + quiet_period);
             }
+            #[cfg(test)]
+            if let Some(hook) = self.after_wait.as_mut() {
+                hook();
+            }
             for read in &mut self.reads {
                 let ReadState::Waiting { stored, after, .. } = &read.state else {
                     continue;
@@ -1445,7 +1463,9 @@ impl<'r> ObjectWriter<'r> {
                     read.state = ReadState::Again;
                     continue;
                 }
+                // A linked file does not use the cache: its record needs the SHA-256 hash.
                 if let Some(cache) = cache
+                    && !read.want_sha256
                     && !collect::is_recent(after, start, collect::RECENT_WINDOW)
                 {
                     cache.put(read.path.clone(), StatKey::of(after), stored.blob);
@@ -1460,15 +1480,18 @@ impl<'r> ObjectWriter<'r> {
                     self.reads[index].state = ReadState::Failed;
                     continue;
                 }
+                self.reads[index].reads = 2;
                 let path = self.reads[index].path.clone();
-                let walked = self.reads[index].walked.clone();
+                let Some(walked) = collect::metadata_again(&path, max_size) else {
+                    self.reads[index].state = ReadState::Failed;
+                    continue;
+                };
                 let want_sha256 = self.reads[index].want_sha256;
-                let state = match self.read_once(&path, walked.as_ref(), want_sha256) {
+                let state = match self.read_once(&path, Some(&walked), want_sha256) {
                     Ok(state) => state,
                     Err(StoreFileError::Read) => ReadState::Failed,
                     Err(StoreFileError::Store(error)) => return Err(error),
                 };
-                self.reads[index].reads = 2;
                 self.reads[index].state = state;
             }
         }
@@ -1890,31 +1913,55 @@ mod tests {
     }
 
     /// Store one file with an object writer and do the check after the quiet period. `memory_limit`
-    /// selects the read through memory or the read through `write_stream`.
+    /// selects the read through memory or the read through `write_stream`. `linked` selects the rules
+    /// of a linked file. `after_wait` runs after each wait of the check.
     fn store_one(
         store: &HistoryStore,
         path: &Path,
         memory_limit: u64,
         quiet_period: Duration,
+        cache: Option<&BlobCache>,
+        linked: bool,
+        after_wait: Option<Box<dyn FnMut()>>,
     ) -> Option<Vec<u8>> {
         let repo = store.repo().unwrap();
         let mut writer = ObjectWriter::new(&repo, store.path());
         writer.memory_limit = memory_limit;
+        writer.after_wait = after_wait;
         let walked = fs::symlink_metadata(path).unwrap();
-        let check = match writer.store_file(path, Some(&walked), None, SystemTime::now(), true) {
+        let start = SystemTime::now();
+        let check = match writer.store_file(path, Some(&walked), cache, start, linked) {
             Ok(check) => check,
             Err(StoreFileError::Read) => return None,
             Err(StoreFileError::Store(error)) => panic!("{error}"),
         };
         let checked = writer
-            .check_after_quiet_period(quiet_period, None, SystemTime::now())
+            .check_after_quiet_period(quiet_period, cache, start, HASH_ONLY_ABOVE)
             .unwrap();
         writer.flush().unwrap();
         let stored = checked[check].clone()?;
         let bytes = store.read_blob(stored.blob).unwrap();
         assert_eq!(stored.size, bytes.len() as u64);
-        assert_eq!(stored.sha256, Some(ContentHash::of_bytes(&bytes)));
+        if linked {
+            assert_eq!(stored.sha256, Some(ContentHash::of_bytes(&bytes)));
+        }
         Some(bytes)
+    }
+
+    /// A temporary folder with a canonical path. The second read compares the canonical path.
+    fn canonical_dir() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = fs::canonicalize(dir.path()).unwrap();
+        (dir, path)
+    }
+
+    /// Write a file in place with the same size. Then set an old modification time. Thus only the
+    /// content shows the change.
+    fn write_in_place(path: &Path, bytes: &[u8]) {
+        let mut file = File::options().write(true).open(path).unwrap();
+        file.write_all(bytes).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(60))
+            .unwrap();
     }
 
     /// A writer stops in the middle of a version for a time shorter than the quiet period. Both read
@@ -1924,10 +1971,10 @@ mod tests {
         use std::io::Write as _;
         const SIZE: usize = 256 * 1024;
         for memory_limit in [MAX_MEMORY_BLOB, 1024] {
-            let dir = tempfile::tempdir().unwrap();
-            let path = dir.path().join("moving.bin");
+            let (_dir, dir) = canonical_dir();
+            let path = dir.join("moving.bin");
             fs::write(&path, vec![1u8; SIZE]).unwrap();
-            let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+            let store = HistoryStore::open_or_create(&dir.join("history")).unwrap();
             let (stopped, wait) = std::sync::mpsc::channel();
             let writer = {
                 let path = path.clone();
@@ -1940,7 +1987,15 @@ mod tests {
                 })
             };
             wait.recv().unwrap();
-            let result = store_one(&store, &path, memory_limit, Duration::from_millis(400));
+            let result = store_one(
+                &store,
+                &path,
+                memory_limit,
+                Duration::from_millis(400),
+                None,
+                true,
+                None,
+            );
             writer.join().unwrap();
             if let Some(bytes) = result {
                 assert_eq!(bytes.len(), SIZE);
@@ -1952,54 +2007,189 @@ mod tests {
         }
     }
 
-    /// A file that changes in each quiet period gets two reads, then `read_failed`. The check waits at
-    /// most two quiet periods.
+    /// The first read gets a mix of two versions. The writer completes the version during the quiet
+    /// period. The check finds the change, and the second read gets the complete version. The test
+    /// changes the file after the wait, at a known time.
     #[test]
-    fn a_file_that_changes_in_each_quiet_period_is_not_stored() {
-        use std::sync::atomic::{AtomicBool, Ordering};
-        const QUIET: Duration = Duration::from_millis(200);
+    fn a_mix_found_by_the_check_gives_the_complete_version() {
+        const SIZE: usize = 64 * 1024;
         for memory_limit in [MAX_MEMORY_BLOB, 1024] {
-            let dir = tempfile::tempdir().unwrap();
-            let path = dir.path().join("moving.bin");
-            fs::write(&path, [0u8; 4096]).unwrap();
-            let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
-            let stop = std::sync::Arc::new(AtomicBool::new(false));
-            let writer = {
-                let path = path.clone();
-                let stop = stop.clone();
-                std::thread::spawn(move || {
-                    let mut version = 0u8;
-                    while !stop.load(Ordering::SeqCst) {
-                        version = version.wrapping_add(1);
-                        fs::write(&path, [version; 4096]).unwrap();
-                        std::thread::sleep(Duration::from_millis(2));
-                    }
-                })
-            };
-            let started = std::time::Instant::now();
-            let result = store_one(&store, &path, memory_limit, QUIET);
-            let took = started.elapsed();
-            stop.store(true, Ordering::SeqCst);
-            writer.join().unwrap();
-            assert!(result.is_none(), "limit {memory_limit}: the file was stored");
-            assert!(took >= QUIET, "{took:?}");
-            assert!(took < 2 * QUIET + Duration::from_secs(5), "{took:?}");
+            let (_dir, dir) = canonical_dir();
+            let path = dir.join("moving.bin");
+            let mut mix = vec![1u8; SIZE];
+            mix[..SIZE / 2].fill(2);
+            fs::write(&path, &mix).unwrap();
+            let store = HistoryStore::open_or_create(&dir.join("history")).unwrap();
+            let mut waits = 0;
+            let hook_path = path.clone();
+            let hook = Box::new(move || {
+                waits += 1;
+                if waits == 1 {
+                    write_in_place(&hook_path, &[2u8; SIZE]);
+                }
+            });
+            let stored = store_one(
+                &store,
+                &path,
+                memory_limit,
+                Duration::from_millis(20),
+                None,
+                false,
+                Some(hook),
+            );
+            assert_eq!(stored, Some(vec![2u8; SIZE]), "limit {memory_limit}");
         }
     }
 
-    /// A file with no change is stored after one quiet period, in both read paths.
+    /// A file that changes in each quiet period gets two reads, then `read_failed`. The check waits two
+    /// quiet periods. The file keeps an old modification time. Thus only the failed check keeps the
+    /// file out of the cache.
     #[test]
-    fn a_quiet_file_is_stored_in_both_read_paths() {
+    fn a_file_that_changes_in_each_quiet_period_is_not_stored() {
+        const QUIET: Duration = Duration::from_millis(50);
         for memory_limit in [MAX_MEMORY_BLOB, 1024] {
-            let dir = tempfile::tempdir().unwrap();
-            let path = dir.path().join("still.bin");
+            let (_dir, dir) = canonical_dir();
+            let path = dir.join("moving.bin");
+            fs::write(&path, [0u8; 4096]).unwrap();
+            write_in_place(&path, &[0u8; 4096]);
+            let store = HistoryStore::open_or_create(&dir.join("history")).unwrap();
+            let mut version = 0u8;
+            let hook_path = path.clone();
+            let hook = Box::new(move || {
+                version += 1;
+                write_in_place(&hook_path, &[version; 4096]);
+            });
+            let cache = BlobCache::default();
+            let started = std::time::Instant::now();
+            let result = store_one(
+                &store,
+                &path,
+                memory_limit,
+                QUIET,
+                Some(&cache),
+                false,
+                Some(hook),
+            );
+            let took = started.elapsed();
+            assert!(
+                result.is_none(),
+                "limit {memory_limit}: the file was stored"
+            );
+            assert!(cache.is_empty());
+            assert!(took >= 2 * QUIET, "{took:?}");
+        }
+    }
+
+    /// A save with a temporary file and a rename replaces the file after the read. The second read
+    /// examines the metadata again and stores the new file. Before this rule, the second read compared
+    /// the new file with the metadata of the walk, and the snapshot skipped the file with
+    /// `read_failed`.
+    #[test]
+    fn a_save_with_a_rename_in_the_quiet_period_gives_the_new_file() {
+        for (memory_limit, linked) in [(MAX_MEMORY_BLOB, false), (1024, false), (1024, true)] {
+            let (_dir, dir) = canonical_dir();
+            let path = dir.join("saved.md");
+            fs::write(&path, "first version\n").unwrap();
+            let store = HistoryStore::open_or_create(&dir.join("history")).unwrap();
+            let mut waits = 0;
+            let hook_dir = dir.clone();
+            let hook = Box::new(move || {
+                waits += 1;
+                if waits == 1 {
+                    let temporary = hook_dir.join(".saved.md.tmp");
+                    fs::write(&temporary, "second version\n").unwrap();
+                    fs::rename(&temporary, hook_dir.join("saved.md")).unwrap();
+                }
+            });
+            let stored = store_one(
+                &store,
+                &path,
+                memory_limit,
+                Duration::from_millis(20),
+                None,
+                linked,
+                Some(hook),
+            );
+            assert_eq!(
+                stored.as_deref(),
+                Some(&b"second version\n"[..]),
+                "limit {memory_limit}, linked {linked}"
+            );
+        }
+    }
+
+    /// A link that replaces the file or its folder after the read does not give a file outside the
+    /// walk. The second read finds the link and the snapshot skips the file.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_quiet_period_is_not_followed() {
+        for replace_folder in [false, true] {
+            let (_dir, dir) = canonical_dir();
+            let outside = dir.join("outside");
+            fs::create_dir_all(&outside).unwrap();
+            fs::write(outside.join("a.md"), "secret\n").unwrap();
+            let folder = dir.join("project/notes");
+            fs::create_dir_all(&folder).unwrap();
+            let path = folder.join("a.md");
+            fs::write(&path, "project file\n").unwrap();
+            let store = HistoryStore::open_or_create(&dir.join("history")).unwrap();
+            let mut waits = 0;
+            let (hook_folder, hook_outside) = (folder.clone(), outside.clone());
+            let hook = Box::new(move || {
+                waits += 1;
+                if waits != 1 {
+                    return;
+                }
+                if replace_folder {
+                    fs::rename(&hook_folder, hook_folder.with_file_name("notes-old")).unwrap();
+                    std::os::unix::fs::symlink(&hook_outside, &hook_folder).unwrap();
+                } else {
+                    fs::remove_file(hook_folder.join("a.md")).unwrap();
+                    std::os::unix::fs::symlink(hook_outside.join("a.md"), hook_folder.join("a.md"))
+                        .unwrap();
+                }
+            });
+            let stored = store_one(
+                &store,
+                &path,
+                MAX_MEMORY_BLOB,
+                Duration::from_millis(20),
+                None,
+                false,
+                Some(hook),
+            );
+            assert_eq!(stored, None, "replace folder {replace_folder}");
+        }
+    }
+
+    /// A file with no change is stored after one quiet period, in both read paths. Its old
+    /// modification time lets the check put a project file in the cache. A linked file does not use
+    /// the cache.
+    #[test]
+    fn a_quiet_file_is_stored_and_cached_in_both_read_paths() {
+        for (memory_limit, linked) in [(MAX_MEMORY_BLOB, false), (1024, false), (1024, true)] {
+            let (_dir, dir) = canonical_dir();
+            let path = dir.join("still.bin");
             let bytes: Vec<u8> = (0..70_000u32).map(|n| (n % 253) as u8).collect();
             fs::write(&path, &bytes).unwrap();
-            let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+            write_in_place(&path, &bytes);
+            let store = HistoryStore::open_or_create(&dir.join("history")).unwrap();
+            let cache = BlobCache::default();
             let started = std::time::Instant::now();
-            let stored = store_one(&store, &path, memory_limit, Duration::from_millis(100));
+            let stored = store_one(
+                &store,
+                &path,
+                memory_limit,
+                Duration::from_millis(100),
+                Some(&cache),
+                linked,
+                None,
+            );
             assert!(started.elapsed() >= Duration::from_millis(100));
-            assert_eq!(stored, Some(bytes));
+            assert_eq!(stored, Some(bytes.clone()));
+            let key = StatKey::of(&fs::metadata(&path).unwrap());
+            let expected = (!linked).then(|| crate::hash::git_blob_id(&bytes).unwrap());
+            assert_eq!(cache.get(&path, &key), expected, "linked {linked}");
         }
     }
 

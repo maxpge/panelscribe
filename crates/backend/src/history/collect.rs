@@ -245,7 +245,7 @@ impl BlobCache {
 pub enum ReadProblem {
     /// The open or the read failed.
     Failed(io::Error),
-    /// A different program changed the file during the read, two times.
+    /// The file is not the item of the walk, or a different program changed it during the read.
     Changed,
 }
 
@@ -303,10 +303,12 @@ pub const RECENT_WINDOW: Duration = Duration::from_secs(2);
 /// The value is 500 ms for these reasons:
 ///
 /// - A program that writes a file in place can stop in the middle of a version. The scheduler of a
-///   loaded computer can stop a thread for some time slices. On Windows Server, one time slice is
-///   12 clock ticks (approximately 190 ms). Thus 500 ms is longer than two such stops.
-/// - The snapshot waits for this time one time, or two times if a file changed. Thus a milestone takes
-///   at most approximately 1 s more. A user can accept this time.
+///   loaded computer can stop a thread for some time slices. The book "Windows Internals" gives
+///   12 clock ticks (approximately 190 ms) for one time slice on Windows Server. The project did not
+///   measure this value. Thus 500 ms is an assumption: it is longer than two such stops.
+/// - The snapshot waits for this time one time, or two times if a file changed. The check also reads
+///   each file again that the snapshot read from the disk. Thus a snapshot takes up to 1 s more, plus
+///   the time of the second read of these files. A blob from the cache needs no check.
 pub const QUIET_PERIOD: Duration = Duration::from_millis(500);
 
 /// One read of a file of a snapshot.
@@ -396,10 +398,44 @@ pub fn current_blob_id(path: &Path, expected: &Metadata) -> Option<gix::ObjectId
 const HASH_BLOCK: u64 = 1024 * 1024;
 
 /// Wait until `deadline` on the monotonic clock. The function returns at once if the time is past.
+///
+/// The sleep of the operating system can use a different clock than [`Instant`]. Thus the function
+/// reads the monotonic clock after each sleep and sleeps again until the deadline is past.
 pub fn wait_until(deadline: Instant) {
-    if let Some(rest) = deadline.checked_duration_since(Instant::now()) {
-        std::thread::sleep(rest);
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return;
+        }
+        std::thread::sleep(deadline - now);
     }
+}
+
+/// The metadata of a file for its second read (Section 5.1, step 7).
+///
+/// A save with a temporary file and a rename gives a new file after the walk. The second read cannot
+/// compare such a file with the metadata of the walk. Thus the function reads the metadata again, with
+/// the rules of the walk:
+///
+/// - The item must be a file, not a link, and not a cloud placeholder. Its size must be `max_size` or
+///   less.
+/// - `path` must be canonical (the project root and a walked relative path, or the canonical target of
+///   a linked file). The function makes the path canonical again and compares it with `path`. Thus no
+///   part of the path is a link at this time, as in the walk.
+///
+/// The read then compares this metadata with the open file. `None` means that the file does not agree
+/// with these rules.
+pub fn metadata_again(path: &Path, max_size: u64) -> Option<Metadata> {
+    // The metadata comes first. On Windows, `canonicalize` opens the file, and an open of a cloud
+    // placeholder can start a download.
+    let metadata = fs::symlink_metadata(path).ok()?;
+    if !metadata.is_file()
+        || crate::project_fs::is_cloud_placeholder(&metadata)
+        || metadata.len() > max_size
+    {
+        return None;
+    }
+    (fs::canonicalize(path).ok()? == path).then_some(metadata)
 }
 
 /// Read up to `expected + 1` bytes. One more byte shows that the file grew.

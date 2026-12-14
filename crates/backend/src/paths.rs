@@ -14,7 +14,9 @@ use crate::names::{NameProblem, invalid_character, name_error};
 /// The name rules that the resolution applies to each part before it reads the disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartRules {
-    /// Linux and macOS. A name can contain each character except `/` and the null character.
+    /// Linux and macOS. The resolution splits each path at `/` and at `\`, on all platforms. Thus a
+    /// part never contains these two characters. Each other character, except the null character, can
+    /// be in a part.
     Unix,
     /// Windows. A part with a character that Windows does not accept in a name gives
     /// `path.invalid_name`. No file on Windows has such a name. Without this rule, Windows reads
@@ -80,7 +82,7 @@ pub fn resolve_in_project(root: &Path, relative: &str) -> Result<PathBuf, Adapte
 ///
 /// The function examines the parts in their sequence. The first problem gives the error:
 /// `path.outside_project` for an absolute path, a drive prefix or a `..` part above the root, and the
-/// error of [`check_part`] for a part. Each returned part is safe to join to a folder path.
+/// error of `check_normal_part` for a part. Each returned part is safe to join to a folder path.
 pub fn split_relative(relative: &str, rules: PartRules) -> Result<Vec<&str>, AdapterError> {
     let outside = || AdapterError::outside_project(relative);
 
@@ -104,7 +106,7 @@ pub fn split_relative(relative: &str, rules: PartRules) -> Result<Vec<&str>, Ada
                 }
             }
             _ => {
-                check_part(relative, part, rules)?;
+                check_normal_part(relative, part, rules)?;
                 parts.push(part);
             }
         }
@@ -119,7 +121,7 @@ pub fn split_relative(relative: &str, rules: PartRules) -> Result<Vec<&str>, Ada
 /// 2. The platform must read the part as one normal name, else `path.outside_project`. On Windows,
 ///    for example, `C:` in the middle of a path is a drive prefix, and a join with it replaces the
 ///    full path. Rule 1 refuses such a part on Windows before this rule.
-pub fn check_part(relative: &str, part: &str, rules: PartRules) -> Result<(), AdapterError> {
+fn check_normal_part(relative: &str, part: &str, rules: PartRules) -> Result<(), AdapterError> {
     if rules == PartRules::Windows
         && let Some(character) = invalid_character(part)
     {
@@ -364,7 +366,7 @@ mod tests {
             );
         }
         assert_eq!(
-            split_relative("a:b.md/../../x", PartRules::Windows)
+            split_relative("ab:c.md/../../x", PartRules::Windows)
                 .unwrap_err()
                 .code,
             ErrorCode::PathInvalidName
@@ -393,7 +395,10 @@ mod tests {
         );
         let dir = project();
         let resolved = resolve_in_project(dir.path(), "results/a:b.md").unwrap();
-        assert_eq!(resolved, canonical(dir.path()).join("results").join("a:b.md"));
+        assert_eq!(
+            resolved,
+            canonical(dir.path()).join("results").join("a:b.md")
+        );
     }
 
     /// The resolution on Windows gives the name error for a part that is a drive-relative path or a

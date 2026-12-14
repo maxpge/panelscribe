@@ -3,18 +3,19 @@
 
 mod common;
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use common::CraftEntry;
 use gix::objs::tree::EntryKind;
-use panelscribe_backend::clock::SystemClock;
+use panelscribe_backend::clock::{SystemClock, Timestamp};
 use panelscribe_backend::errors::ErrorCode;
-use panelscribe_backend::history::HistoryStore;
+use panelscribe_backend::history::collect::{BlobCache, QUIET_PERIOD};
+use panelscribe_backend::history::linked::LinkPolicy;
+use panelscribe_backend::history::{HASH_ONLY_ABOVE, HistoryStore, SnapshotInput, WARN_ABOVE};
 use panelscribe_backend::session::SessionOptions;
 use panelscribe_backend::test_support::SplitMix64;
 use panelscribe_backend::types::{NotRestoredReason, SkipReason, SnapshotKind, WriteCondition};
@@ -72,7 +73,10 @@ fn write_random(root: &Path, relative: &str, bytes: &[u8]) {
 }
 
 #[cfg(unix)]
-fn modes(root: &Path, files: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, bool> {
+fn modes(
+    root: &Path,
+    files: &std::collections::BTreeMap<String, Vec<u8>>,
+) -> std::collections::BTreeMap<String, bool> {
     use std::os::unix::fs::PermissionsExt;
     files
         .keys()
@@ -412,13 +416,27 @@ fn a_link_to_an_outside_folder_goes_to_the_trash() {
     manager.close_all();
 }
 
+/// A writer thread writes a file in place. It stops in the middle of some versions for a short time,
+/// as a loaded computer stops a thread. Sometimes it stops between two versions for a long time. Each
+/// snapshot must store a complete version or skip the file with `read_failed` (Section 5.1, step 7).
 #[test]
 fn a_file_in_a_write_gives_a_complete_version_or_read_failed() {
     const SIZE: usize = 4 * 1024 * 1024;
     const BLOCK: usize = 64 * 1024;
+    const ROUNDS: usize = 12;
+    const SEED: u64 = 0x5eed_0f01_2026_1214;
+    println!("writer seed: {SEED:#x}");
     let project = common::Project::new();
     project.write("data/moving.bin", &vec![0u8; SIZE]);
-    let manager = common::manager(&project.app);
+    // The full quiet period of the application. The stops of the writer are shorter.
+    let manager = common::manager_with(
+        &project.app,
+        Arc::new(SystemClock),
+        SessionOptions {
+            quiet_period: QUIET_PERIOD,
+            ..common::options()
+        },
+    );
     let session = common::open(&manager, &project.root);
     let stop = Arc::new(AtomicBool::new(false));
     let path = project.root.join("data/moving.bin");
@@ -427,6 +445,7 @@ fn a_file_in_a_write_gives_a_complete_version_or_read_failed() {
         let path = path.clone();
         std::thread::spawn(move || {
             use std::io::{Seek, SeekFrom, Write};
+            let mut random = SplitMix64::new(SEED);
             let mut version = 0u8;
             while !stop.load(Ordering::SeqCst) {
                 version = version.wrapping_add(1);
@@ -435,19 +454,35 @@ fn a_file_in_a_write_gives_a_complete_version_or_read_failed() {
                 file.seek(SeekFrom::Start(0)).unwrap();
                 for _ in 0..SIZE / BLOCK {
                     file.write_all(&block).unwrap();
+                    // A stop in the middle of a version. It is much shorter than the quiet period.
+                    if random.range(0, 15) == 0 {
+                        std::thread::sleep(Duration::from_millis(random.range(1, 20)));
+                    }
                 }
                 drop(file);
-                std::thread::sleep(Duration::from_millis(3));
+                // A stop between two versions: usually short, sometimes longer than the quiet period.
+                let pause = if random.range(0, 9) == 0 {
+                    random.range(800, 1500)
+                } else {
+                    3
+                };
+                std::thread::sleep(Duration::from_millis(pause));
             }
         })
     };
     let store = HistoryStore::open_or_create(&project.root.join(".panelscribe/history")).unwrap();
     let mut complete = 0;
     let mut failed = 0;
-    for round in 0..40 {
+    let mut second_reads = 0;
+    for round in 0..ROUNDS {
+        let started = Instant::now();
         let result = session
             .take_snapshot(SnapshotKind::Milestone, Some(&format!("Round {round}")))
             .unwrap();
+        // A snapshot that takes two quiet periods found a change and read the file again.
+        if started.elapsed() >= 2 * QUIET_PERIOD {
+            second_reads += 1;
+        }
         if result
             .skipped_files
             .iter()
@@ -469,12 +504,167 @@ fn a_file_in_a_write_gives_a_complete_version_or_read_failed() {
     }
     stop.store(true, Ordering::SeqCst);
     writer.join().unwrap();
-    println!("complete versions: {complete}, read_failed: {failed}");
+    println!(
+        "complete versions: {complete}, read_failed: {failed}, rounds with a second read: \
+         {second_reads}"
+    );
+    assert_eq!(complete + failed, ROUNDS);
     assert!(complete > 0);
     session
         .write_file("notes/a.md", "end\n", WriteCondition::Any)
         .unwrap();
     manager.close_all();
+}
+
+/// A program writes a file in place. It stops in the middle of a version for 100 ms, a time shorter
+/// than the quiet period, while the snapshot reads the file. The snapshot stores a complete version or
+/// skips the file. Before the check after the quiet period, the snapshot stored a mix of two versions
+/// in each run of this test.
+#[test]
+fn a_stop_in_a_write_shorter_than_the_quiet_period_gives_no_mix() {
+    use std::io::Write;
+    const SIZE: usize = 4 * 1024 * 1024;
+    let project = common::Project::new();
+    project.write("data/moving.bin", &vec![1u8; SIZE]);
+    let root = project.canonical();
+    let store = HistoryStore::open_or_create(&root.join(".panelscribe/history")).unwrap();
+    let cache = BlobCache::default();
+    let (stopped, wait) = std::sync::mpsc::channel();
+    let path = root.join("data/moving.bin");
+    let writer = std::thread::spawn(move || {
+        let mut file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        file.write_all(&vec![2u8; SIZE / 2]).unwrap();
+        stopped.send(()).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        file.write_all(&vec![2u8; SIZE / 2]).unwrap();
+    });
+    wait.recv().unwrap();
+    let started = Instant::now();
+    let result = store.write_snapshot(store_input(&root, &cache)).unwrap();
+    let took = started.elapsed();
+    writer.join().unwrap();
+    assert!(took >= QUIET_PERIOD, "{took:?}");
+    let content = store.load(&result.snapshot.snapshot_id).unwrap();
+    match content.files.get("data/moving.bin") {
+        None => {
+            assert!(
+                result
+                    .skipped_files
+                    .iter()
+                    .any(|file| file.path == "data/moving.bin"
+                        && file.reason == SkipReason::ReadFailed),
+                "{result:?}"
+            );
+            println!("read_failed after {took:?}");
+        }
+        Some(file) => {
+            let bytes = store.read_blob(file.blob).unwrap();
+            let old = bytes.iter().filter(|byte| **byte == 1).count();
+            let new = bytes.iter().filter(|byte| **byte == 2).count();
+            println!("stored after {took:?}: {old} bytes of version 1, {new} bytes of version 2");
+            assert_eq!(old + new, SIZE);
+            assert!(old == 0 || new == 0, "a mix of versions");
+        }
+    }
+}
+
+/// A Git checkout or a copy changes many files at the same time. The snapshot waits for the quiet
+/// period one time for all of them, not one time for each file.
+#[test]
+fn many_recent_files_cost_one_quiet_period() {
+    const FILES: usize = 500;
+    let project = common::Project::new();
+    for index in 0..FILES {
+        project.write(
+            &format!("data/part-{}/file-{index}.txt", index % 10),
+            format!("first {index}\n").as_bytes(),
+        );
+    }
+    let root = project.canonical();
+    let store = HistoryStore::open_or_create(&root.join(".panelscribe/history")).unwrap();
+    let cache = BlobCache::default();
+    // The same work without the wait: the reads, the blobs, the second reads and the flush.
+    let started = Instant::now();
+    let first = store
+        .write_snapshot_with(store_input(&root, &cache), Duration::ZERO)
+        .unwrap();
+    let reads = started.elapsed();
+    assert!(first.skipped_files.is_empty(), "{first:?}");
+    for index in 0..FILES {
+        project.write(
+            &format!("data/part-{}/file-{index}.txt", index % 10),
+            format!("second {index}\n").as_bytes(),
+        );
+    }
+    let started = Instant::now();
+    let second = store.write_snapshot(store_input(&root, &cache)).unwrap();
+    let took = started.elapsed();
+    println!("{FILES} files: {reads:?} without the wait, {took:?} with the wait");
+    assert!(second.skipped_files.is_empty(), "{second:?}");
+    assert_eq!(second.snapshot.file_count, first.snapshot.file_count);
+    assert!(took >= QUIET_PERIOD, "{took:?}");
+    assert!(
+        took < QUIET_PERIOD + reads * 2 + Duration::from_secs(5),
+        "{took:?}, the reads took {reads:?}"
+    );
+}
+
+/// The application saves the file that the user edits while a snapshot waits for the quiet period.
+/// The save writes a temporary file and renames it. The snapshot stores the new file, not
+/// `read_failed`, and the newest snapshot after the close keeps the last edit.
+#[test]
+fn a_save_during_a_snapshot_stays_in_the_history() {
+    let project = common::Project::new();
+    let manager = common::manager_with(
+        &project.app,
+        Arc::new(SystemClock),
+        SessionOptions {
+            quiet_period: Duration::from_secs(1),
+            ..common::options()
+        },
+    );
+    let session = common::open(&manager, &project.root);
+    session.take_snapshot(SnapshotKind::Auto, None).unwrap();
+    session
+        .write_file("notes/a.md", "second\n", WriteCondition::Any)
+        .unwrap();
+    let snapshot = {
+        let session = session.clone();
+        std::thread::spawn(move || session.take_snapshot(SnapshotKind::Auto, None).unwrap())
+    };
+    std::thread::sleep(Duration::from_millis(300));
+    session
+        .write_file("notes/a.md", "third, the last edit\n", WriteCondition::Any)
+        .unwrap();
+    let result = snapshot.join().unwrap();
+    assert!(result.skipped_files.is_empty(), "{result:?}");
+    manager.close_all();
+    let store = HistoryStore::open_or_create(&project.root.join(".panelscribe/history")).unwrap();
+    let newest = &store.list().unwrap()[0];
+    let content = store.load(&newest.info.snapshot_id).unwrap();
+    assert_eq!(
+        store.read_blob(content.files["notes/a.md"].blob).unwrap(),
+        b"third, the last edit\n"
+    );
+}
+
+/// The input of a snapshot directly in the store, with a blob cache as in a session.
+fn store_input<'a>(root: &'a Path, cache: &'a BlobCache) -> SnapshotInput<'a> {
+    SnapshotInput {
+        root,
+        kind: SnapshotKind::Milestone,
+        name: Some("Store"),
+        project_id: "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
+        now: Timestamp::from_system_time(SystemTime::now()),
+        hash_only_above: HASH_ONLY_ABOVE,
+        warn_above: WARN_ABOVE,
+        dedupe: false,
+        links: LinkPolicy {
+            root: root.to_path_buf(),
+            ..LinkPolicy::default()
+        },
+        cache: Some(cache),
+    }
 }
 
 /// Step 8 never overwrites a file that the `before-restore` snapshot did not store. Here the file grew
@@ -625,62 +815,4 @@ fn a_restore_moves_a_link_at_a_file_path_to_the_trash() {
     assert_eq!(fs::read(project.root.join("notes/b.md")).unwrap(), b"b\n");
     assert_eq!(fs::read(&outside).unwrap(), b"outside\n");
     manager.close_all();
-}
-
-/// The input of a snapshot directly in the store, with the blob cache of a session.
-fn store_input<'a>(
-    root: &'a Path,
-    cache: &'a panelscribe_backend::history::collect::BlobCache,
-) -> panelscribe_backend::history::SnapshotInput<'a> {
-    panelscribe_backend::history::SnapshotInput {
-        root,
-        kind: SnapshotKind::Milestone,
-        name: Some("Paused"),
-        project_id: "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
-        now: panelscribe_backend::clock::Timestamp::from_system_time(std::time::SystemTime::now()),
-        hash_only_above: panelscribe_backend::history::HASH_ONLY_ABOVE,
-        warn_above: panelscribe_backend::history::WARN_ABOVE,
-        dedupe: false,
-        links: panelscribe_backend::history::linked::LinkPolicy {
-            root: root.to_path_buf(),
-            ..Default::default()
-        },
-        cache: Some(cache),
-    }
-}
-
-#[test]
-fn repro_paused_writer() {
-    use std::io::Write;
-    const SIZE: usize = 4 * 1024 * 1024;
-    let project = common::Project::new();
-    project.write("data/moving.bin", &vec![1u8; SIZE]);
-    let root = project.canonical();
-    let store = HistoryStore::open_or_create(&root.join(".panelscribe/history")).unwrap();
-    let cache = panelscribe_backend::history::collect::BlobCache::default();
-    let (paused, wait) = std::sync::mpsc::channel();
-    let path = root.join("data/moving.bin");
-    let writer = std::thread::spawn(move || {
-        let mut file = fs::OpenOptions::new().write(true).open(&path).unwrap();
-        file.write_all(&vec![2u8; SIZE / 2]).unwrap();
-        paused.send(()).unwrap();
-        std::thread::sleep(Duration::from_millis(100));
-        file.write_all(&vec![2u8; SIZE / 2]).unwrap();
-    });
-    wait.recv().unwrap();
-    let started = std::time::Instant::now();
-    let result = store.write_snapshot(store_input(&root, &cache)).unwrap();
-    let took = started.elapsed();
-    writer.join().unwrap();
-    let content = store.load(&result.snapshot.snapshot_id).unwrap();
-    match content.files.get("data/moving.bin") {
-        None => println!("REPRO: read_failed after {took:?}: {:?}", result.skipped_files),
-        Some(file) => {
-            let bytes = store.read_blob(file.blob).unwrap();
-            let ones = bytes.iter().filter(|b| **b == 1).count();
-            let twos = bytes.iter().filter(|b| **b == 2).count();
-            println!("REPRO: stored after {took:?}: {ones} bytes of version 1, {twos} bytes of version 2");
-            assert!(ones == 0 || twos == 0, "a mix of versions");
-        }
-    }
 }

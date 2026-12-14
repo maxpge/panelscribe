@@ -55,12 +55,14 @@ pub fn project_text(id: &str) -> String {
     format!("format_version: 1\nproject_id: {id}\ntitle: Test\n")
 }
 
-/// Options for tests: short waits and no watcher.
+/// Options for tests: short waits, a short quiet period and no watcher. A test of the check after the
+/// quiet period (Section 5.1, step 7) must set `quiet_period` to `QUIET_PERIOD`.
 pub fn options() -> SessionOptions {
     SessionOptions {
         gate_wait: Duration::from_secs(5),
         lock_wait: Duration::from_secs(5),
         watch: false,
+        quiet_period: Duration::from_millis(20),
         ..SessionOptions::default()
     }
 }

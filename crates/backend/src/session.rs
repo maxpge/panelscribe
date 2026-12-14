@@ -26,7 +26,7 @@ use crate::errors::{AdapterError, ErrorCode, message_keys};
 use crate::events::EventSink;
 use crate::exclude::is_excluded;
 use crate::hash::{ContentHash, hash_file};
-use crate::history::collect::BlobCache;
+use crate::history::collect::{BlobCache, QUIET_PERIOD};
 use crate::history::linked::LinkPolicy;
 use crate::history::manifest::check_milestone_name;
 use crate::history::restore::{LinkedFolder, RestoreContext, restore_files};
@@ -68,6 +68,9 @@ pub struct SessionOptions {
     pub watch: bool,
     /// The settings of the watcher.
     pub watcher: WatcherConfig,
+    /// The quiet period of a snapshot (`collect::QUIET_PERIOD`, 500 ms). Tests use a short value. A
+    /// test of the check after the quiet period must use the full value.
+    pub quiet_period: Duration,
 }
 
 impl Default for SessionOptions {
@@ -79,6 +82,7 @@ impl Default for SessionOptions {
             lock_wait: Duration::from_secs(2),
             watch: true,
             watcher: WatcherConfig::default(),
+            quiet_period: QUIET_PERIOD,
         }
     }
 }
@@ -871,7 +875,11 @@ impl Session {
     /// fails with an input or output error and the path breaks a Windows name rule, the result is the
     /// name error: Linux and macOS give `ENAMETOOLONG` for a name with more than 255 bytes before the
     /// name rules run.
+    ///
+    /// The rules for reserved and hidden names come first, as in the other commands (Section 7.5).
+    /// Thus each command gives the same error for the same path.
     fn resolve_for_write(&self, relative: &str) -> Result<(PathBuf, String), AdapterError> {
+        check_not_reserved(relative)?;
         let normal = normalize_relative(relative)?;
         match resolve_frontend_path(&self.root, relative) {
             Ok(path) => Ok((path, normal)),
@@ -1165,10 +1173,23 @@ impl Session {
             },
             cache: Some(&self.cache),
         };
-        let result = store
-            .write_snapshot(input)
-            .map_err(|error| error.to_adapter(&label))?;
-        *lock(&self.first_change) = None;
+        // Clear the time of the first change before the walk (Section 11.4). A write or a watcher
+        // event during the snapshot then sets a new time, and a later snapshot stores that change. A
+        // clear after the snapshot removes that time. Then the change can stay out of the history:
+        // the snapshot can read the file before the change, or skip it with `read_failed`.
+        let first_change = lock(&self.first_change).take();
+        let result = match store.write_snapshot_with(input, self.options.quiet_period) {
+            Ok(result) => result,
+            Err(error) => {
+                // Put the time back. The first change is the earlier of the two times.
+                let mut first = lock(&self.first_change);
+                *first = match (*first, first_change) {
+                    (Some(newer), Some(older)) => Some(newer.min(older)),
+                    (newer, older) => newer.or(older),
+                };
+                return Err(error.to_adapter(&label));
+            }
+        };
         self.needs_first_snapshot.store(false, Ordering::SeqCst);
         if result.created {
             self.emit(ProjectEvent::HistoryChanged {
@@ -2023,7 +2044,9 @@ fn finish_old_store_removal(
             true
         }
         Err(error) => {
-            log::warn!("history: cannot remove the old store {recorded}, the next open tries again: {error}");
+            log::warn!(
+                "history: cannot remove the old store {recorded}, the next open tries again: {error}"
+            );
             false
         }
     }
@@ -2102,6 +2125,7 @@ mod tests {
             gate_wait: Duration::from_millis(200),
             lock_wait: Duration::from_millis(200),
             watch: false,
+            quiet_period: Duration::from_millis(20),
             ..SessionOptions::default()
         }
     }
@@ -2631,6 +2655,56 @@ mod tests {
         assert_eq!(session.list_snapshots().unwrap().len(), 2);
     }
 
+    /// A write during a snapshot sets the time of the first change again. Thus the next tick stores
+    /// the write. Before this rule, the snapshot cleared the time at its end, and no tick and no close
+    /// stored a write that the snapshot did not read.
+    #[test]
+    fn a_write_during_a_snapshot_stays_in_the_history() {
+        let fixture = fixture();
+        let manager = SessionManager::with_options(
+            AppData::new(fixture.app.clone()),
+            fixture.clock.clone(),
+            CloudContext::empty(Platform::current()),
+            SessionOptions {
+                // The write below comes in this wait.
+                quiet_period: Duration::from_secs(1),
+                gate_wait: Duration::from_secs(30),
+                ..options()
+            },
+        );
+        let session = open(&manager, &fixture);
+        session
+            .write_file("notes/a.md", "second\n", WriteCondition::Any)
+            .unwrap();
+        let snapshot = {
+            let session = session.clone();
+            std::thread::spawn(move || {
+                session.take_snapshot(SnapshotKind::Milestone, Some("During"))
+            })
+        };
+        let end = Instant::now() + Duration::from_secs(10);
+        while session.gate.try_lock().is_ok() {
+            assert!(Instant::now() < end, "the snapshot did not start");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        session
+            .write_file("notes/a.md", "third\n", WriteCondition::Any)
+            .unwrap();
+        snapshot.join().unwrap().unwrap();
+        assert!(lock(&session.first_change).is_some());
+        fixture.clock.advance(Duration::from_secs(10 * 60));
+        manager.tick_all();
+        assert!(lock(&session.first_change).is_none());
+        let newest = session.list_snapshots().unwrap()[0].snapshot_id.clone();
+        let store = lock(&session.gate).store.clone().unwrap();
+        let content = store.load(&newest).unwrap();
+        assert_eq!(
+            store.read_blob(content.files["notes/a.md"].blob).unwrap(),
+            b"third\n"
+        );
+    }
+
     #[test]
     fn the_retention_removes_old_automatic_snapshots() {
         let fixture = fixture();
@@ -2725,6 +2799,148 @@ mod tests {
             .set_history_location(HistoryLocation::AppData)
             .unwrap();
         assert_eq!(session.list_snapshots().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_old_store_is_only_the_store_of_the_other_location() {
+        let root = Path::new("/home/ada/paper");
+        let dir = Path::new("/home/ada/.local/share/panelscribe/projects/x");
+        let project_store = store_path(root, dir, HistoryLocation::Project);
+        let app_store = store_path(root, dir, HistoryLocation::AppData);
+        let text = |path: &Path| display_path(path);
+        assert_eq!(
+            recorded_old_store(
+                &text(&project_store),
+                root,
+                dir,
+                HistoryLocation::AppData,
+                false
+            ),
+            Some(project_store.clone())
+        );
+        assert_eq!(
+            recorded_old_store(
+                &text(&app_store),
+                root,
+                dir,
+                HistoryLocation::Project,
+                false
+            ),
+            Some(app_store.clone())
+        );
+        // Never the active store, never a different folder.
+        for (recorded, active) in [
+            (text(&project_store), HistoryLocation::Project),
+            (text(&app_store), HistoryLocation::AppData),
+            ("/home/ada".to_owned(), HistoryLocation::AppData),
+            (String::new(), HistoryLocation::AppData),
+        ] {
+            assert_eq!(
+                recorded_old_store(&recorded, root, dir, active, false),
+                None,
+                "{recorded}"
+            );
+        }
+        // In a cloud folder, the store in the project folder can belong to a different person.
+        assert_eq!(
+            recorded_old_store(
+                &text(&project_store),
+                root,
+                dir,
+                HistoryLocation::AppData,
+                true
+            ),
+            None
+        );
+    }
+
+    /// The canonical root on Windows has the prefix `\\?\`. `oldStore` has the display text without
+    /// it. Before the comparison of display texts, the open did not find the old store on Windows.
+    #[cfg(windows)]
+    #[test]
+    fn the_old_store_text_agrees_with_a_canonical_windows_root() {
+        let root = Path::new(r"\\?\C:\Users\Ada\paper");
+        let dir = Path::new(r"C:\Users\Ada\AppData\Roaming\panelscribe\projects\x");
+        assert_eq!(
+            recorded_old_store(
+                r"C:\Users\Ada\paper\.panelscribe\history",
+                root,
+                dir,
+                HistoryLocation::AppData,
+                false
+            ),
+            Some(root.join(".panelscribe").join("history"))
+        );
+    }
+
+    #[test]
+    fn a_change_to_the_same_location_removes_a_remaining_old_store() {
+        let fixture = fixture();
+        let manager = manager(&fixture);
+        let session = open(&manager, &fixture);
+        session.take_snapshot(SnapshotKind::Auto, None).unwrap();
+        session
+            .set_history_location(HistoryLocation::AppData)
+            .unwrap();
+        // The state after an open that could not remove the old store, for example because a sync
+        // program held a file on Windows.
+        let old = fixture.root.join(".panelscribe/history");
+        fs::create_dir_all(old.join("objects/ab")).unwrap();
+        fs::write(old.join("objects/ab/cdef"), "x").unwrap();
+        let canonical_old = session.root().join(".panelscribe").join("history");
+        lock(&session.gate).settings.as_mut().unwrap().old_store =
+            Some(display_path(&canonical_old));
+        session
+            .set_history_location(HistoryLocation::AppData)
+            .unwrap();
+        assert!(!old.exists());
+        let id = session.info().project_id.unwrap();
+        assert_eq!(manager.app_data().load_settings(&id).old_store, None);
+        assert_eq!(session.list_snapshots().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_open_never_removes_the_active_store() {
+        let fixture = fixture();
+        let manager = manager(&fixture);
+        let session = open(&manager, &fixture);
+        let snapshot = session.take_snapshot(SnapshotKind::Auto, None).unwrap();
+        let id = session.info().project_id.unwrap();
+        let store = session.root().join(".panelscribe").join("history");
+        manager.close_all();
+        // A damaged `settings.json` names the active store as the old store.
+        let mut settings = manager.app_data().load_settings(&id);
+        settings.history_location = Some(HistoryLocation::Project);
+        settings.old_store = Some(display_path(&store));
+        manager.app_data().save_settings(&settings).unwrap();
+        let session = open(&manager, &fixture);
+        let listed: Vec<String> = session
+            .list_snapshots()
+            .unwrap()
+            .into_iter()
+            .map(|item| item.snapshot_id)
+            .collect();
+        assert!(
+            listed.contains(&snapshot.snapshot.snapshot_id),
+            "{listed:?}"
+        );
+        assert_eq!(manager.app_data().load_settings(&id).old_store, None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_old_store_removal_removes_a_link_and_not_its_target() {
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("target");
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("keep"), "keep").unwrap();
+        let link = temp.path().join("history");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        remove_old_store(&link).unwrap();
+        assert!(fs::symlink_metadata(&link).is_err());
+        assert_eq!(fs::read(target.join("keep")).unwrap(), b"keep");
+        // A missing store counts as removed.
+        remove_old_store(&link).unwrap();
     }
 
     #[test]
