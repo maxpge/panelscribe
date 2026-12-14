@@ -6,10 +6,10 @@ import type { StoryEntry } from '../project/load-project';
 import { StatusDot } from './StatusDot';
 
 export interface NavigatorProps {
-  /** True if a project is open. If no project is open, the items are disabled. */
+  /** True if a project is open. If no project is open, the navigator disables the items. */
   hasProject: boolean;
   story: StoryEntry[];
-  /** Give the count of a group, or null if the count is not known. */
+  /** Give the count of a group, or null if the application does not know the count. */
   count: (group: NavCount) => number | null;
   view: View;
   onSelect: (view: View) => void;
@@ -28,7 +28,7 @@ export function Navigator({ hasProject, story, count, view, onSelect }: Navigato
                 type="button"
                 className="nav-item"
                 disabled={!hasProject}
-                aria-current={sameView(view, target) ? 'page' : undefined}
+                aria-current={hasProject && sameView(view, target) ? 'page' : undefined}
                 onClick={() => onSelect(target)}
               >
                 <span className="nav-label">{t(item.label)}</span>

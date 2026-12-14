@@ -1,0 +1,128 @@
+# Release workflow. A tag "v*" (for example v0.1.0) starts it.
+# The workflow makes a draft release and adds the unsigned installers for macOS, Linux and Windows.
+# A maintainer examines the draft release and publishes it manually.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  create-release:
+    name: Create the draft release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      release-id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      # The tag must agree with the application version, for example v0.1.0 and 0.1.0.
+      - name: Compare the tag with the application version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "$TAG" != "v$version" ]; then
+            echo "The tag $TAG does not agree with the version $version in tauri.conf.json." >&2
+            exit 1
+          fi
+
+      # One job makes the release. Thus the build jobs do not make two draft releases at the same time.
+      - name: Create the draft release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$TAG" \
+            -f name="Panelscribe $TAG" \
+            -f body="Unsigned alpha build. See docs/BUILD.md for the installation on each operating system." \
+            -F draft=true \
+            -F prerelease=true \
+            --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  bundle:
+    name: Bundle (${{ matrix.target }})
+    needs: create-release
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the WebKitGTK packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install the npm packages
+        run: npm ci
+
+      - name: Build the core package
+        run: npm run build -w packages/core
+
+      - name: Get the sidecars for the target
+        run: node scripts/fetch-sidecars.mjs --target ${{ matrix.target }}
+
+      # No Apple or Windows certificate. On macOS, "-" gives an ad-hoc signature with no identity.
+      - name: Build the installers and add them to the draft release
+        id: tauri
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: npx tauri
+          args: --target ${{ matrix.target }}
+          releaseId: ${{ needs.create-release.outputs.release-id }}
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: true
+
+      - name: Write the installer sizes to the job summary
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+          TARGET: ${{ matrix.target }}
+        run: node scripts/installer-sizes.mjs >> "$GITHUB_STEP_SUMMARY"

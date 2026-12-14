@@ -11,4 +11,6 @@ apps/desktop/src-tauri/binaries/*
 !apps/desktop/src-tauri/binaries/.gitkeep
 .sidecar-cache/
 apps/desktop/src-tauri/gen/schemas/
+# The e2e tests write new screenshots at each run. docs/screenshots/ keeps the reviewed copies.
+apps/desktop/e2e/screenshots/
 .DS_Store

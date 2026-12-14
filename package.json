@@ -18,12 +18,18 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:e2e": "npm run test:e2e -w apps/desktop",
+    "check:text": "node packages/cli/dist/main.js check-text",
+    "check:licences": "node scripts/check-licences.mjs",
+    "notices": "node scripts/check-licences.mjs --write-notices",
+    "fetch-sidecars": "node scripts/fetch-sidecars.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",
     "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
     "prettier": "3.10.2",
     "typescript": "6.0.3",

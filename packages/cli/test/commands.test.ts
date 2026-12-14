@@ -81,6 +81,7 @@ describe('panelscribe check-text', () => {
       '| Tool | Use |',
       '|---|---|',
       '| pandoc | Make DOCX files. |',
+      '- **Signatures.** The installers have no signature.',
     ].join('\n');
     const entries = entriesFromText('a.md', markdown);
     expect(entries).toEqual([
@@ -88,6 +89,7 @@ describe('panelscribe check-text', () => {
       { id: 'a.md:7', text: 'Read the guide.' },
       { id: 'a.md:8', text: 'Tool\nUse' },
       { id: 'a.md:10', text: 'pandoc\nMake DOCX files.' },
+      { id: 'a.md:11', text: '- Signatures. The installers have no signature.' },
     ]);
   });
 

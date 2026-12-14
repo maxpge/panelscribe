@@ -27,8 +27,13 @@ Tauri and the browser preview server use this exact policy:
 default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'
 ```
 
-The policy is in `apps/desktop/src-tauri/tauri.conf.json` (`app.security.csp`).
+The policy is in these locations:
+
+- `apps/desktop/src-tauri/tauri.conf.json` (`app.security.csp`). Tauri uses this copy.
+- `apps/desktop/csp.ts` (`PRODUCTION_CSP`). The browser preview server (`vite preview`) sends this copy as a header.
+
 If you change the policy, change it in all locations at the same time.
+The unit test `apps/desktop/test/security.test.ts` makes sure that the two copies agree.
 
 | Directive | Value | Reason |
 |---|---|---|

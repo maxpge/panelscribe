@@ -21,7 +21,8 @@ const binaryFiles = import.meta.glob<string>(
 );
 
 function relativePath(globKey: string): string {
-  if (!globKey.startsWith(FIXTURE_PREFIX)) throw new Error(`Unexpected fixture path: ${globKey}`);
+  if (!globKey.startsWith(FIXTURE_PREFIX))
+    throw new Error(`The path ${globKey} is not in the fixture folder.`);
   return globKey.slice(FIXTURE_PREFIX.length);
 }
 

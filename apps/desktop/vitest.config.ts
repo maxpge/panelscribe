@@ -2,7 +2,7 @@
 // The unit tests use jsdom. Build the core package first: npm run build -w packages/core.
 
 import { defineProject, mergeConfig } from 'vitest/config';
-import viteConfig from './vite.config';
+import viteConfig from './vite.config.ts';
 
 export default mergeConfig(
   viteConfig,

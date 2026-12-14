@@ -2,7 +2,6 @@
 // It serves an in-memory copy of fixtures/projects/minimal. It obeys the path rules of the Rust backend.
 
 import type { AdapterError, AppInfo, SidecarStatus } from '@panelscribe/core';
-import sidecars from '../../../../sidecars.json';
 import { MOCK_PROJECT_FILES, type MockFile } from './mock-project';
 import type { DesktopAdapter } from './types';
 
@@ -48,15 +47,16 @@ export function normalizeProjectPath(relativePath: string): string | null {
 /** The status of the pinned sidecars. The browser build has no sidecars. */
 export function mockSidecars(): SidecarStatus[] {
   return [
-    { name: 'pandoc', pinnedVersion: sidecars.pandoc.version, foundVersion: null },
-    { name: 'typst', pinnedVersion: sidecars.typst.version, foundVersion: null },
+    { name: 'pandoc', pinnedVersion: __PINNED_VERSIONS__.pandoc, foundVersion: null },
+    { name: 'typst', pinnedVersion: __PINNED_VERSIONS__.typst, foundVersion: null },
   ];
 }
 
 /** Make the mock adapter. */
 export function createMockAdapter(options: MockAdapterOptions = {}): DesktopAdapter {
   const files = options.files ?? MOCK_PROJECT_FILES;
-  const selectResult = options.selectResult === undefined ? MOCK_PROJECT_ROOT : options.selectResult;
+  const selectResult =
+    options.selectResult === undefined ? MOCK_PROJECT_ROOT : options.selectResult;
 
   /** Resolve a path in the mock project. Throw an AdapterError if the root or the path is outside. */
   const resolve = (projectRoot: string, relativePath: string): string => {

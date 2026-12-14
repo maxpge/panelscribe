@@ -14,7 +14,7 @@ export default defineProject({
   },
   test: {
     name: 'cli',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.ts', 'test/**/*.test.mjs'],
     environment: 'node',
   },
 });

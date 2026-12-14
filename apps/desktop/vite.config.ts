@@ -4,11 +4,16 @@
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { PRODUCTION_CSP } from './csp';
+import { PRODUCTION_CSP } from './csp.ts';
 
-const packageJson = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-) as { version: string };
+function readJson<T>(relativePath: string): T {
+  return JSON.parse(readFileSync(new URL(relativePath, import.meta.url), 'utf8')) as T;
+}
+
+const packageJson = readJson<{ version: string }>('./package.json');
+const sidecars = readJson<{ pandoc: { version: string }; typst: { version: string } }>(
+  '../../sidecars.json',
+);
 
 /** The port of the preview server. The e2e tests use it. */
 export const PREVIEW_PORT = 4173;
@@ -19,6 +24,10 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
+    __PINNED_VERSIONS__: JSON.stringify({
+      pandoc: sidecars.pandoc.version,
+      typst: sidecars.typst.version,
+    }),
   },
   // Tauri shows Rust errors in the terminal. Vite must not clear them.
   clearScreen: false,

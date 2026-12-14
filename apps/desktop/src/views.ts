@@ -18,7 +18,8 @@ export type SectionView =
   | 'export';
 
 /** The screen in the work area. */
-export type View = { kind: 'section'; id: SectionView } | { kind: 'result'; id: string } | { kind: 'about' };
+export type View =
+  { kind: 'section'; id: SectionView } | { kind: 'result'; id: string } | { kind: 'about' };
 
 /** A counter that the navigator shows next to an item. */
 export type NavCount = 'extended' | 'supplementary' | 'tables' | 'references';

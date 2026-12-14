@@ -37,11 +37,15 @@ export interface PlatformAdapter {
   readonly kind: 'tauri' | 'mock';
   /** Get data about the application and the sidecars. */
   getAppInfo(): Promise<AppInfo>;
-  /** Show a folder dialog. Return the absolute path, or null if the user cancels. */
+  /**
+   * Show a folder dialog. Return the absolute path, or null if the user cancels.
+   * If the dialog fails, the promise rejects with an AdapterError with the code "io.failed".
+   */
   selectProjectFolder(): Promise<string | null>;
   /**
    * Read one UTF-8 text file in a project.
    * The path is relative to the project root. The backend refuses paths outside the root.
+   * The Tauri backend reads only in a root that the user selected with selectProjectFolder in this session.
    */
   readProjectFile(projectRoot: string, relativePath: string): Promise<string>;
 }

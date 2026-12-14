@@ -46,6 +46,7 @@
   "project.story": "Story",
   "project.story_empty": "The story has no Results. Add Result IDs to the story in panelscribe.yaml.",
   "project.result_number": "Result {number}",
+  "project.figures": "Figures",
   "project.result_figures": "Figures: {figures}",
   "project.result_no_figures": "This Result has no figure.",
   "project.result_unreadable": "The application cannot show the Result {id}. See the problems of the file {file}.",

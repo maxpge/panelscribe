@@ -87,6 +87,7 @@ export function entriesFromText(name: string, content: string): TextEntry[] {
     line = line
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/<(https?:[^>]+)>/g, '$1')
+      .replace(/\*\*|__/g, '')
       .replace(/^\s*#{1,6}\s+/, '');
     if (/^\s*\|/.test(line)) {
       line = line

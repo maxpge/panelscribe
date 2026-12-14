@@ -1,0 +1,14 @@
+{
+  "$comment": "Licence decisions for packages whose metadata the licence check cannot use. scripts/check-licences.mjs reads this file. An entry applies only to the listed versions and only if the declared licence is the same. Each entry must give a reason and a source. This is not legal advice.",
+  "npm": [
+    {
+      "name": "citeproc",
+      "versions": ["2.5.0"],
+      "declared": "CPAL-1.0 OR AGPL-1.0",
+      "licence": "CPAL-1.0 OR AGPL-3.0-or-later",
+      "reason": "The npm metadata gives AGPL-1.0. The LICENSE file in the package gives a choice: CPAL version 1 or later, or AGPL version 3 or later. Panelscribe uses the package under AGPL-3.0-or-later. The plan adds the package in M6.",
+      "source": "LICENSE file in https://registry.npmjs.org/citeproc/-/citeproc-2.5.0.tgz, read on 2026-12-13."
+    }
+  ],
+  "cargo": []
+}

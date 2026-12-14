@@ -4,7 +4,8 @@ import type { TextKey } from '../text';
 
 /** Return true if the system is macOS or iOS. */
 export function isApplePlatform(): boolean {
-  const platform = typeof navigator === 'undefined' ? '' : navigator.platform || navigator.userAgent;
+  const platform =
+    typeof navigator === 'undefined' ? '' : navigator.platform || navigator.userAgent;
   return /Mac|iPhone|iPad/.test(platform);
 }
 
