@@ -175,7 +175,7 @@ jobs:
       # The backend crate has no Tauri dependency. This step runs its tests on macOS and Windows too,
       # for example the rename retry, the Windows path rules and the console window flag.
       - name: Rust tests of the backend crate
-        run: cargo test -p panelscribe-backend --locked
+        run: cargo test -p panelscribe-backend --locked --no-fail-fast
         env:
           PANELSCRIBE_REQUIRE_GIT: '1'
 

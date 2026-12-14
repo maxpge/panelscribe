@@ -777,7 +777,9 @@ The list has a maximum of 10 entries, newest first. `root` is the canonical path
 ```
 
 - `historyLocation` is `project`, `app_data` or `null`. `null` means that the user did not answer the cloud offer yet.
-- `oldStore` is the path of a history store that the backend must remove, or `null`. A location change writes it after it copied all snapshots to the new store. The backend removes that folder at the next open with write access. Then it sets the field to `null`.
+- `oldStore` is the path of a history store that the backend must remove, or `null`. A location change writes it after it copied all snapshots to the new store.
+  - The backend removes that folder at the next open with write access, and at a change to the location that is already active. Then it sets the field to `null`. If the removal fails, the field stays for the next attempt.
+  - The backend removes only the store of the location that is not active. It never removes `.panelscribe/history/` of a project in a cloud folder. For a different value, it sets the field to `null` and removes nothing.
 - `knownRoots` contains the canonical roots that opened this project ID, newest first, with a maximum of 10 entries. The backend uses the list to find copies of the project folder.
 - If the file is not valid, the backend moves it to `settings-damaged-<time>.json`. Then it uses the default values.
 

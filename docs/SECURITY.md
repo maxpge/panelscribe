@@ -162,6 +162,10 @@ The function refuses these paths with the error code `path.outside_project`:
 
 Both `/` and `\` are separators on all platforms. Thus a project gives the same result on all platforms.
 
+On Windows, a part with a character from `<>:"|?*` or a control character gives `path.invalid_name` before the resolution. The rules of Section 5.2 for reserved paths come first. No Windows file has such a name.
+Without this rule, Windows reads `a:b.md` as a drive-relative path and `a.md:x` as an NTFS stream of `a.md`.
+`normalize_relative` in `crates/backend/src/project_fs.rs` applies the same rules. Thus no command joins a drive-relative path such as `D:x` to the project root.
+
 Limit: another process can change a symbolic link after the check and before the file access.
 The attacker must have write access to the project folder at that time.
 
@@ -286,7 +290,17 @@ id_rsa* id_dsa* id_ecdsa* id_ed25519* *.pem *.key *.p12 *.pfx *.jks *.keystore *
 
 A restore never writes to the path of a linked file. It writes the old version to `.panelscribe/restored/<id>/` and reports the path. If the project is in a cloud folder, it writes the old version to `<appdata>/projects/<project_id>/restored/<id>/` instead. Thus the sync program does not send a private file to the other persons of the folder.
 
-### 8.6 Tests
+### 8.6 Second read of a snapshot
+
+A snapshot can read a file a second time after the quiet period (`docs/M1-DESIGN.md`, Section 5.1, step 7). A save with a rename can replace the file after the walk. Thus the second read cannot use the metadata of the walk.
+
+- Before the second read, the backend reads the metadata of the path again. It does not follow a link. The item must be a regular file.
+- The backend makes the path canonical and compares the result with the path. Thus no folder of the path is a link at that time.
+- The read compares the open file with this metadata.
+
+A link can replace a project file, a linked file or one of their folders after the walk. Such a link does not give a file outside the walk. The snapshot then reports `read_failed`. The test `a_link_in_the_quiet_period_is_not_followed` checks this rule.
+
+### 8.7 Tests
 
 The integration tests in `crates/backend/tests/` check these rules on Linux, macOS and Windows CI:
 

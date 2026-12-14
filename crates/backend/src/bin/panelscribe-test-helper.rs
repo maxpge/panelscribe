@@ -8,6 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use panelscribe_backend::appdata::AppData;
 use panelscribe_backend::clock::SystemClock;
@@ -40,6 +41,8 @@ fn report<T>(operation: &str, result: Result<T, AdapterError>) -> Option<T> {
     }
 }
 
+/// A manager with a short quiet period (Section 5.1, step 7). Thus the process tests stop the helper in
+/// all steps of a snapshot, not only in the wait.
 fn manager(app_data: &Path, watch: bool) -> SessionManager {
     SessionManager::with_options(
         AppData::new(app_data.to_path_buf()),
@@ -47,6 +50,7 @@ fn manager(app_data: &Path, watch: bool) -> SessionManager {
         CloudContext::current(),
         SessionOptions {
             watch,
+            quiet_period: Duration::from_millis(10),
             ..SessionOptions::default()
         },
     )

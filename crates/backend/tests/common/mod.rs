@@ -55,12 +55,14 @@ pub fn project_text(id: &str) -> String {
     format!("format_version: 1\nproject_id: {id}\ntitle: Test\n")
 }
 
-/// Options for tests: short waits and no watcher.
+/// Options for tests: short waits, a short quiet period and no watcher. A test of the check after the
+/// quiet period (Section 5.1, step 7) must set `quiet_period` to `QUIET_PERIOD`.
 pub fn options() -> SessionOptions {
     SessionOptions {
         gate_wait: Duration::from_secs(5),
         lock_wait: Duration::from_secs(5),
         watch: false,
+        quiet_period: Duration::from_millis(20),
         ..SessionOptions::default()
     }
 }
@@ -175,20 +177,39 @@ pub fn no_temporary_files(root: &Path) -> bool {
 
 /// Make a link `link` → `target` to a folder. Unix: a symbolic link. Windows: a junction, which needs
 /// no special right (`mklink /J`).
+///
+/// `mklink` reads each `/` as the start of an option, also in the middle of a path. A path such as
+/// `store_dir.join("objects/ff")` contains `/`. Thus the function gives `mklink` the paths with `\`
+/// only. `Command` puts quotation marks around a path with a space, and `mklink` accepts them.
 pub fn make_folder_link(target: &Path, link: &Path) {
     #[cfg(unix)]
     std::os::unix::fs::symlink(target, link).unwrap();
     #[cfg(windows)]
     {
-        let status = std::process::Command::new("cmd")
+        let output = std::process::Command::new("cmd")
             .args(["/C", "mklink", "/J"])
-            .arg(link)
-            .arg(target)
-            .stdout(std::process::Stdio::null())
-            .status()
+            .arg(backslash_path(link))
+            .arg(backslash_path(target))
+            .output()
             .unwrap();
-        assert!(status.success());
+        assert!(
+            output.status.success(),
+            "mklink /J {} {}: {}{}",
+            link.display(),
+            target.display(),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let kind = fs::symlink_metadata(link).unwrap().file_type();
+        assert!(kind.is_symlink(), "{} is not a junction", link.display());
     }
+}
+
+/// The text of a path with `\` as the only separator, for a program that reads `/` as an option.
+pub fn backslash_path(path: &Path) -> String {
+    path.to_str()
+        .expect("a test path is valid Unicode")
+        .replace('/', "\\")
 }
 
 /// One extra entry for [`craft_snapshot`].
