@@ -217,7 +217,14 @@ fn the_prune_refuses_a_store_with_a_link() {
     session.take_snapshot(SnapshotKind::Auto, None).unwrap();
     let store_dir = project.root.join(".panelscribe/history");
     let store = HistoryStore::open_or_create(&store_dir).unwrap();
-    common::make_folder_link(outside.path(), &store_dir.join("objects/ff"));
+    // The snapshot writes objects with hashes that change with the time. Use a fan-out folder
+    // that does not exist yet, so that the link does not collide with a real object folder.
+    let free_fan_out = (0..=255u8)
+        .rev()
+        .map(|byte| store_dir.join(format!("objects/{byte:02x}")))
+        .find(|folder| !folder.exists())
+        .expect("a store with one snapshot has free fan-out folders");
+    common::make_folder_link(outside.path(), &free_fan_out);
     let now = Timestamp::from_system_time(std::time::SystemTime::now())
         .plus(Duration::from_secs(86_400 * 30));
     assert!(store.prune(now, Duration::ZERO).is_err());
