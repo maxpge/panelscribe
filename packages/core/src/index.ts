@@ -25,6 +25,20 @@ export type { ProjectReader } from './validate/reader.js';
 export { validateProjectFolder } from './validate/project.js';
 export type { IndexedItem, ProjectIndex, ValidationReport } from './validate/project.js';
 export {
+  MAX_NAME_UTF16,
+  MAX_RELATIVE_PATH_UTF16,
+  checkWindowsName,
+  checkWindowsPath,
+  displayCharacter,
+  isSystemFileName,
+} from './validate/windows-names.js';
+export type {
+  WindowsNameCheck,
+  WindowsNameProblem,
+  WindowsPathCheck,
+  WindowsPathProblem,
+} from './validate/windows-names.js';
+export {
   CATALOG_FILES,
   CATALOG_KEY_PATTERN,
   createTranslator,
@@ -51,3 +65,11 @@ export { countWords, isProcedural, maskText, splitSentences } from './ste/senten
 export type { Sentence } from './ste/sentences.js';
 export * from './ste/word-lists.js';
 export * from './platform/adapter.js';
+export {
+  MIGRATIONS,
+  MigrationError,
+  migrationFiles,
+  planMigration,
+  runMigration,
+} from './migrate/index.js';
+export type { MigrationFileChange, MigrationFiles, MigrationStep } from './migrate/index.js';

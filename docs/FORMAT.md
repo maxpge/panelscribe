@@ -1,6 +1,6 @@
 # Panelscribe project format
 
-**Format version:** 1. **Status:** milestone M0.
+**Format version:** 1. **Status:** milestone M1.
 
 This document describes the files of a Panelscribe project. It is the reference for the application, the CLI and the tests. The JSON Schemas in [`packages/core/schemas/`](../packages/core/schemas/) give the same rules in a form that a computer can read. If this document and a schema do not agree, the schema is correct. Report the difference as a bug.
 
@@ -11,7 +11,7 @@ This document describes the files of a Panelscribe project. It is the reference 
 - All paths in a project file use forward slashes (`/`).
 - A path in a file is relative to the folder that contains that file. For example, `file: growth.png` in `figures/growth/figure.yaml` refers to `figures/growth/growth.png`.
 - Do not use absolute paths. An absolute path causes a warning, because the project cannot move to a different computer.
-- A path can go outside the project folder, for example to the output folder of your analysis script. The application does not check such a link in M0.
+- A path can go outside the project folder, for example to the output folder of your analysis script. The check does not report a problem for such a link. A snapshot keeps a copy of a linked file if the rules of Section 12.2 permit it.
 - Only `panelscribe.yaml` stores an order. A change of order does not rename a file.
 - Files do not store numbers or panel letters. The application calculates them.
 
@@ -319,6 +319,7 @@ With this profile, 2 Extended Data figures and 2 Supplementary figures become Fi
 | `panel.duplicate_id` | error | Each panel ID is unique in its figure. |
 | `panel.box_outside`, `panel.box_empty` | error | Each panel box is inside the figure and has a size. |
 | `path.absolute` | warning | Paths are relative. |
+| `name.windows` | warning | Windows accepts the name of each file and folder in the listed folders. The check refuses device names such as `CON` and `COM1`, the characters `<>:"/\|?*`, control characters and a dot or a space at the end. A name has a maximum of 255 UTF-16 units, and a relative path has a maximum of 200. The check ignores the files of the operating system and of sync programs (Section 12.4). |
 | `file.missing` | warning | A linked file inside the project exists. |
 | `lock.reserved_prefix` | warning | A citation key does not start with a reserved prefix. |
 | `citation_key.invalid` | error | Each citation key agrees with the Pandoc rule. |
@@ -438,3 +439,348 @@ String lengths in the schemas count UTF-16 code units. For IDs, this is the same
 ## 11. Test projects
 
 The folder [`fixtures/projects/`](../fixtures/projects/) contains a valid project (`minimal`) and one project for each error type (`invalid-*`). The file `fixtures/projects/expected.json` gives the expected problem for each project.
+
+## 12. The folder `.panelscribe/` (M1)
+
+The folder `.panelscribe/` at the project root contains application data. It is not part of the project format. Only the backend writes to it. The frontend commands refuse all paths in it (`docs/IPC.md`, Section 1.1).
+
+```
+.panelscribe/
+|- .gitignore                          # one line: *
+|- history/                            # the history store, if its location is "project"
+|- trash/<entryId>/entry.json          # one folder for each trash entry
+|- trash/<entryId>/content/<name>      # the file or the folder that the user deleted
+|- restored/<restoreId>/restore.json   # one folder for each restore with linked files
++- restored/<restoreId>/<n>-<name>     # the old version of a linked file
+```
+
+General rules:
+
+- The backend writes each JSON file atomically: a temporary file, fsync, rename, fsync of the folder. JSON files use 2 spaces of indentation and end with one line end.
+- Each JSON file has the field `formatVersion` with the value `1`. A file with a higher value causes a warning. The backend does not change such a file.
+- Entry IDs, snapshot IDs and restore IDs have the form `YYYYMMDD-HHMMSS-mmm-xxxxxxxx`. The first parts are the UTC date and time with milliseconds. The last part is 8 random hexadecimal digits in lowercase. The regular expression is `^[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{8}$`. Thus the text order of the IDs is the time order.
+- The file `.gitignore` contains the line `*`. Thus your Git repository ignores the folder. The backend does not change your own `.gitignore` file.
+- A snapshot does not contain the folder `.panelscribe/`.
+- A project folder can come from a different person. Thus the backend does not trust the content of `.panelscribe/`. It does not follow a symbolic link or a junction in it. Assume that `.panelscribe`, `history`, `trash` or `restored` is a link or a file. Then the backend renames it to `<name>-damaged-<time>` and makes a real folder (`docs/M1-DESIGN.md`, Section 5.7).
+
+### 12.1 History store
+
+The history store is a bare Git repository with SHA-1 object IDs. The location is `.panelscribe/history/` or `<appdata>/projects/<project_id>/history/` (Section 13). The backend makes and reads the store with the Rust crate `gix`. It never starts the `git` program, and it never reads your Git configuration.
+
+If the project is in a cloud folder, the location is `app_data` until the user selects a location. This is also true if `.panelscribe/history/` exists, because that store can come from a different person.
+
+Rules for the store layout:
+
+- The backend refuses a store with a file or a folder `commondir`, `gitdir`, `objects/info/alternates`, `objects/info/http-alternates` or `worktrees`, or with a link in `objects/` or `refs/`. Such a store could send writes to a different repository. The backend moves a refused store to `history-damaged-<time>` and makes a new store.
+- At each open, the backend writes the `config` file of the store with this fixed content. Other keys have no effect.
+
+```ini
+[core]
+	repositoryformatversion = 0
+	bare = true
+	filemode = false
+	logallrefupdates = false
+```
+
+References:
+
+| Reference | Points to |
+|---|---|
+| `refs/panelscribe/snapshots/<snapshotId>` | The commit of a snapshot that is not a milestone. |
+| `refs/panelscribe/milestones/<snapshotId>` | The commit of a milestone. |
+
+The store has no branches. `HEAD` refers to a branch that does not exist. The backend ignores other references and references with a different name form, for example a conflict copy of a sync program. It logs them and does not change them. The prune keeps the objects that they use.
+
+Each commit has no parent. Thus the backend can remove the objects of an old snapshot. The author and the committer are `Panelscribe <snapshot@panelscribe.invalid>`. The commit time is the snapshot time in whole seconds, with the time zone `+0000`.
+
+The commit message has one title line, one empty line and trailers:
+
+```
+Panelscribe snapshot: milestone
+
+Panelscribe-Format: 1
+Panelscribe-Kind: milestone
+Panelscribe-Name: Sent to PI
+Panelscribe-Time: 2026-12-14T09:30:00.123Z
+Panelscribe-Project: 3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b
+Panelscribe-Files: 21
+Panelscribe-Linked: 1
+```
+
+| Trailer | Value |
+|---|---|
+| `Panelscribe-Format` | `1` |
+| `Panelscribe-Kind` | `auto`, `milestone`, `before-export`, `before-import`, `before-migration`, `before-bulk-rewrite` or `before-restore` |
+| `Panelscribe-Name` | The milestone name, with no line break. Only milestones have this trailer. |
+| `Panelscribe-Time` | The snapshot time with milliseconds (UTC). |
+| `Panelscribe-Project` | The `project_id` at the time of the snapshot. |
+| `Panelscribe-Files` | The number of project files in the tree. |
+| `Panelscribe-Linked` | The number of linked files in the tree. |
+
+The list of snapshots uses only the references and the commit messages. It does not read the trees.
+
+The tree of a commit contains:
+
+- Each project file at its relative path. The file mode is `100644`, or `100755` if the file has the execute permission on macOS or Linux.
+- The manifest `.panelscribe/snapshot.json`.
+- The stored linked files as `.panelscribe/linked/<n>`, with `n` = 0, 1, 2 and so on.
+
+The tree does not contain empty folders. The entries of each tree are in Git order.
+
+Rules for the project files in a snapshot:
+
+| Rule | Files |
+|---|---|
+| Not in the snapshot | The folder `.panelscribe/` and the folder `exports/` at the project root. |
+| Not in the snapshot | Each file or folder with the name `.git`, at all levels (case ignored). |
+| Not in the snapshot | Temporary files of the application (`.panelscribe-tmp-*`). |
+| Not in the snapshot | Files of the operating system and of sync programs (Section 12.4). |
+| Not in the snapshot | Symbolic links, special files and names that are not valid Unicode. Files that a sync program keeps only in the cloud. Files that the backend cannot read. The manifest gives them in `skipped`. |
+| Only the hash | A file larger than 2 GiB. The manifest gives the path, the size and the SHA-256 hash in `hashOnlyFiles`. |
+| In the snapshot | All other files. |
+
+In M1, a snapshot does not use the rules of your `.gitignore` files.
+
+### 12.2 Snapshot manifest
+
+```json
+{
+  "formatVersion": 1,
+  "projectId": "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
+  "hashOnlyFiles": [
+    { "path": "data/scan.tif", "size": 2400000000, "sha256": "<64 hexadecimal digits>" }
+  ],
+  "skipped": [{ "path": "data/latest", "reason": "symbolic_link" }],
+  "linkedFiles": [
+    {
+      "declaredIn": "figures/growth/figure.yaml",
+      "field": "file",
+      "link": "../../../analysis/out/fig2.png",
+      "stored": true,
+      "entry": ".panelscribe/linked/0",
+      "size": 48213,
+      "sha256": "<64 hexadecimal digits>"
+    },
+    {
+      "declaredIn": "figures/growth/figure.yaml",
+      "field": "source_data",
+      "link": "../../../analysis/out/raw.h5",
+      "stored": false,
+      "reason": "too_large"
+    }
+  ]
+}
+```
+
+- The manifest does not contain the time, the kind or the name of the snapshot. The commit message contains them. Thus two snapshots of the same files have the same tree.
+- `skipped[].reason` is `symbolic_link`, `special_file`, `name_not_unicode`, `read_failed` or `not_downloaded`. `read_failed` is for a file that a different program held or changed during the read. `not_downloaded` is for a file that a sync program keeps only in the cloud. A read would start a download.
+- `linkedFiles[].field` is `file`, `source_data` or `source.script`.
+- `linkedFiles[].reason` is `missing`, `not_a_file`, `not_permitted`, `too_large`, `read_failed` or `outside_sync_root`.
+- The manifest does not contain absolute paths.
+
+A linked file is a target of one of these fields that is outside the project folder:
+
+| File | Fields |
+|---|---|
+| `figures/<id>/figure.yaml` | `file`, `source_data`, `source.script` |
+| `tables/<id>/table.yaml` | `file` |
+
+The backend resolves the link relative to the folder of the YAML file. Then it makes the path canonical. A target inside the project folder is a project file, not a linked file.
+For security, the backend does not store a linked file in these cases (reason `not_permitted`):
+
+- A part of the canonical path starts with a dot, for example `~/.ssh/id_ed25519`.
+- The field `file` of a figure has an extension that is not `png`, `jpg`, `jpeg`, `gif`, `svg`, `pdf`, `tif`, `tiff`, `eps`, `ai`, `webp` or `bmp`.
+- The field `file` of a table has an extension that is not `csv`, `tsv`, `md`, `txt`, `xlsx`, `xls` or `ods`.
+- The field `source.script` has an extension that is not `r`, `rmd`, `qmd`, `py`, `ipynb`, `jl`, `m`, `do`, `sas`, `sps` or `sh` (case ignored).
+- The field `source_data` has a name of a key file or a password file. `docs/M1-DESIGN.md`, Section 5.4 gives the list.
+
+A linked file larger than 2 GiB has the reason `too_large`.
+
+Assume that the history store is in the project folder and that the project is in a cloud folder. Then the backend does not store a linked file from outside the sync root of that folder (reason `outside_sync_root`). The sync program would send the file to each person who shares the folder.
+
+### 12.3 Trash
+
+Each trash entry is one folder `.panelscribe/trash/<entryId>/`:
+
+```json
+{
+  "formatVersion": 1,
+  "entryId": "20261214-093000-123-a1b2c3d4",
+  "originalPath": "figures/growth",
+  "kind": "folder",
+  "deletedAt": "2026-12-14T09:30:00.123Z",
+  "reason": "delete",
+  "fileCount": 3,
+  "size": 123456
+}
+```
+
+- `kind` is `file` or `folder`. `reason` is `delete` or `restore`.
+- The deleted file or folder is in `content/<name>`, with the last part of `originalPath` as the name.
+- The backend writes `entry.json` first. Then it renames the item into `content/`. The rename is the step that moves the item. Both paths are on the same volume, thus the rename is atomic.
+- An entry folder with `entry.json` and no item in `content/` is from an interrupted operation. The backend removes such a folder when it opens the project.
+- An entry folder with no `entry.json` causes a warning. The backend does not change it.
+- Before a restore from the trash, the backend checks `originalPath`. It uses the rules of `docs/IPC.md`, Section 1.1, for `.git` and `.panelscribe`, and the Windows name rules. An entry that breaks a rule is not an entry. An entry folder or a `content/<name>` that is a link is also not an entry.
+- The trash is in the project folder, also if the history store is in the application data folder.
+- In M1, the application does not empty the trash. You can remove the folder `.panelscribe/trash/` when no session has the project open.
+
+### 12.4 Files of the operating system and of sync programs
+
+A snapshot and the file watcher ignore these names (case ignored):
+
+| Source | Names |
+|---|---|
+| macOS | `.DS_Store`, `Icon\r`, `._*`, `.fseventsd`, `.Spotlight-V100`, `.TemporaryItems`, `.Trashes` |
+| Windows | `Thumbs.db`, `desktop.ini`, `$RECYCLE.BIN`, `System Volume Information` |
+| Office programs | `~$*`, `.~lock.*#` |
+| Dropbox | `.dropbox`, `.dropbox.attr`, `.dropbox.cache` |
+| Syncthing | `.stfolder`, `.stversions` |
+| Nextcloud and ownCloud | `.sync_*.db*`, `._sync_*.db*`, `.owncloudsync.log*` |
+| iCloud Drive | `.*.icloud` |
+| Google Drive | `.tmp.drivedownload`, `.tmp.driveupload` |
+| Linux desktops | `.Trash`, `.Trash-*` |
+
+In the table, `*` is zero or more characters and `\r` is the carriage return character.
+
+### 12.5 Restored linked files
+
+A restore never writes to a path outside the project folder. For each stored linked file, it writes the old version to `.panelscribe/restored/<restoreId>/<n>-<name>`. `n` is the position in the list. `name` is the last part of the link.
+
+```json
+{
+  "formatVersion": 1,
+  "restoreId": "20261214-093501-000-77aa88bb",
+  "snapshotId": "20261210-170000-000-0badf00d",
+  "createdAt": "2026-12-14T09:35:01.000Z",
+  "files": [
+    {
+      "declaredIn": "figures/growth/figure.yaml",
+      "field": "file",
+      "link": "../../../analysis/out/fig2.png",
+      "file": "0-fig2.png",
+      "size": 48213,
+      "sha256": "<64 hexadecimal digits>"
+    }
+  ]
+}
+```
+
+A snapshot does not contain the folder `restored/`. You can remove the folder `.panelscribe/restored/` when no session has the project open.
+
+## 13. The application data folder (M1)
+
+The application data folder is on the local disk of the computer. The backend gets its path from Tauri (`app_local_data_dir`):
+
+| Operating system | Path |
+|---|---|
+| Windows | `%LOCALAPPDATA%\app.panelscribe.desktop` |
+| macOS | `~/Library/Application Support/app.panelscribe.desktop` |
+| Linux | `$XDG_DATA_HOME/app.panelscribe.desktop` (the default is `~/.local/share/app.panelscribe.desktop`) |
+
+```
+<appdata>/
+|- recent-projects.json
++- projects/<project_id>/
+   |- settings.json
+   |- session.lock
+   |- recovery.log
+   |- bulk-change.json              # only during a change of many files
+   |- history/                      # the history store, if its location is "app_data"
+   |- history.panelscribe-move-*/   # the copy of an interrupted location change
+   +- history-damaged-<time>/       # a damaged history store that the backend moved
+```
+
+The rules of Section 12 for JSON files and IDs apply also here.
+
+### 13.1 `recent-projects.json`
+
+```json
+{
+  "formatVersion": 1,
+  "projects": [
+    {
+      "root": "/home/ada/papers/x-growth-paper",
+      "projectId": "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
+      "title": "X drives tumour growth in mice",
+      "lastOpenedAt": "2026-12-14T09:30:00.123Z"
+    }
+  ]
+}
+```
+
+The list has a maximum of 10 entries, newest first. `root` is the canonical path. If the file is not valid, the backend uses an empty list and replaces the file at the next change.
+
+### 13.2 `settings.json`
+
+```json
+{
+  "formatVersion": 1,
+  "projectId": "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
+  "historyLocation": "app_data",
+  "knownRoots": ["/home/ada/Dropbox/papers/x-growth-paper"],
+  "lastRetentionAt": "2026-12-14T09:00:00.000Z",
+  "lastPruneAt": "2026-12-14T09:00:00.000Z",
+  "oldStore": null
+}
+```
+
+- `historyLocation` is `project`, `app_data` or `null`. `null` means that the user did not answer the cloud offer yet.
+- `oldStore` is the path of a history store that the backend must remove, or `null`. A location change writes it after it copied all snapshots to the new store. The backend removes that folder at the next open with write access. Then it sets the field to `null`.
+- `knownRoots` contains the canonical roots that opened this project ID, newest first, with a maximum of 10 entries. The backend uses the list to find copies of the project folder.
+- If the file is not valid, the backend moves it to `settings-damaged-<time>.json`. Then it uses the default values.
+
+### 13.3 `session.lock`
+
+An empty file. An open session holds an exclusive lock on it (`File::try_lock`). The operating system removes the lock when the process stops, also after a crash. On Linux and macOS, the lock is a `flock` lock. On Windows, the lock is a `LockFileEx` lock.
+
+### 13.4 `recovery.log`
+
+The recovery log is a sequence of frames. All numbers are little-endian.
+
+| Offset | Size | Content |
+|---|---|---|
+| 0 | 4 | The magic bytes `PSRL` |
+| 4 | 1 | The frame version: `1` |
+| 5 | 3 | Reserved: 0 |
+| 8 | 4 | The length of the metadata, from 1 to 65,536 |
+| 12 | 4 | The length of the data, from 0 to 67,108,864 (64 MiB) |
+| 16 | 4 | CRC-32 (IEEE) of the bytes 4 to 15, the metadata and the data |
+| 20 | metadata length | The metadata: UTF-8 JSON |
+| after the metadata | data length | The data: UTF-8 text |
+
+The first frame is a header. Then each frame is a record:
+
+| `type` | Metadata fields | Data |
+|---|---|---|
+| `header` | `formatVersion`, `projectId`, `createdAt` | empty |
+| `edit` | `id`, `root`, `path`, `time`, `baseHash`, `textHash` | the full text of the file |
+| `saved` | `root`, `path`, `time`, `hash` | empty |
+| `discarded` | `root`, `path`, `time` | empty |
+
+```json
+{"type":"edit","id":"5c2a9e01f3b74d6a","root":"/home/ada/papers/x-growth-paper","path":"sections/introduction.md","time":"2026-12-14T09:29:58.004Z","baseHash":"<64 hexadecimal digits>","textHash":"<64 hexadecimal digits>"}
+```
+
+- `id` is 16 random hexadecimal digits in lowercase. `baseHash` is `null` if the file did not exist.
+- The backend appends a frame with one write. After each frame, it flushes the data to the disk (`sync_data`). A `saved` frame also needs the flush. Without it, a power loss can remove the `saved` frame of a newer text. Then the next open offers the older text of the last `edit` frame.
+- The reader stops at the first frame that is not complete or has a bad CRC. It ignores the remaining bytes.
+- An edit is pending if these two conditions are true:
+  - No later `saved` or `discarded` frame has the same root and path.
+  - The text hash is not the hash of the file on the disk.
+- When it opens the project, the backend writes a new log atomically. The new log contains the header and only the pending edits. When no edit is pending after a save or a discard, the backend writes a log with only the header. Also if the log is larger than 16 MiB, the backend writes a new log. The backend closes its append handle before it replaces the log, and opens the new log after the rename.
+- A session uses only the records with its own root. It also uses a record with a root that does not exist on the disk. Possibly the user moved the project folder.
+
+### 13.5 `bulk-change.json`
+
+```json
+{
+  "formatVersion": 1,
+  "kind": "migration",
+  "root": "/home/ada/papers/x-growth-paper",
+  "startedAt": "2026-12-14T09:20:00.000Z",
+  "snapshotId": "20261214-092000-000-12ab34cd"
+}
+```
+
+`kind` is `migration`, `bulk-rewrite`, `import` or `restore`. The backend writes the file before a change of many files and removes it after the change. If the file exists when a project opens, the change did not end. Then the application tells the user and gives the snapshot from before the change.
+The retention keeps the snapshot of `snapshotId` while the file exists.

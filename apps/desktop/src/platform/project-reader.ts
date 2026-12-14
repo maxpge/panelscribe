@@ -23,8 +23,8 @@ export async function readTextOrNull(
 }
 
 /**
- * Make a reader for validateProjectFolder().
- * Return null if the adapter cannot list folders. The IPC contract of M0 has no command for this.
+ * Make a reader for validateProjectFolder() with no cache.
+ * Return null if the adapter cannot list folders. Both M1 adapters can list folders (list_project_dir).
  */
 export function createAdapterReader(
   adapter: DesktopAdapter,

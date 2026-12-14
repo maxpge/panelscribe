@@ -1,0 +1,1444 @@
+//! The history store: a bare Git repository with SHA-1 object IDs (FORMAT.md, Section 12.1).
+//!
+//! The backend makes and reads the store with `gix`. It never starts the `git` program and never reads
+//! the Git configuration of the user. `gix` does not flush to the disk. Thus this module flushes each
+//! new object and each new reference itself (`docs/M1-DESIGN.md`, Section 5.2).
+//!
+//! The store keeps only the path. Each operation opens the repository again. The open reads only the
+//! fixed `config` file and `HEAD`, and the caller holds the history gate.
+
+pub mod collect;
+pub mod layout;
+pub mod linked;
+pub mod manifest;
+pub mod prune;
+pub mod restore;
+pub mod retention;
+pub mod transfer;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use gix::ObjectId;
+
+use crate::atomic::{atomic_write, sync_folder};
+use crate::clock::{Timestamp, new_time_id};
+use crate::errors::AdapterError;
+use crate::hash::{ContentHash, StreamHasher};
+use crate::project_fs::is_cloud_placeholder;
+use crate::types::{
+    LargeFile, LinkedFileNotStored, SkipReason, SkippedFile, SnapshotInfo, SnapshotKind,
+    SnapshotResult,
+};
+
+use collect::{BlobCache, ExactReader, ReadProblem, StatKey, walk_project};
+use linked::{LinkCheck, LinkPolicy, find_link_declarations};
+use manifest::{
+    CommitMeta, HashOnlyFile, LINKED_PREFIX, LinkedFileRecord, MANIFEST_FORMAT_VERSION,
+    MANIFEST_PATH, SnapshotManifest, commit_message, parse_commit_message, parse_reference_name,
+    reference_name,
+};
+
+pub use layout::{LayoutProblem, check_store_layout};
+pub use prune::PruneReport;
+
+/// A file of 64 MiB or less goes through memory. A larger file goes through a stream.
+pub const MAX_MEMORY_BLOB: u64 = 64 * 1024 * 1024;
+
+/// The default limit for files with only a hash: 2 GiB.
+pub const HASH_ONLY_ABOVE: u64 = 2 * 1024 * 1024 * 1024;
+
+/// The default limit for the warning about large files: 50 MiB.
+pub const WARN_ABOVE: u64 = 50 * 1024 * 1024;
+
+/// The number of threads that flush objects.
+const FLUSH_THREADS: usize = 8;
+
+/// An error of the history store.
+#[derive(Debug)]
+pub enum HistoryError {
+    /// The layout check refused the store.
+    Layout(LayoutProblem),
+    /// The store cannot open or read an object, or a snapshot is not valid.
+    Damaged(String),
+    /// A snapshot refers to an object that the store does not contain.
+    ObjectMissing(String),
+    /// The snapshot ID is unknown.
+    NotFound(String),
+    /// A different input or output error.
+    Io(io::Error),
+}
+
+impl std::fmt::Display for HistoryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            HistoryError::Layout(problem) => write!(f, "the store layout is not valid: {problem}"),
+            HistoryError::Damaged(text) => write!(f, "the store is damaged: {text}"),
+            HistoryError::ObjectMissing(id) => write!(f, "an object of snapshot {id} is missing"),
+            HistoryError::NotFound(id) => write!(f, "snapshot {id} is unknown"),
+            HistoryError::Io(error) => write!(f, "input or output error: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for HistoryError {}
+
+impl From<io::Error> for HistoryError {
+    fn from(error: io::Error) -> Self {
+        HistoryError::Io(error)
+    }
+}
+
+impl HistoryError {
+    /// The error for the frontend. `store` is the path of the store for `error.history_damaged`.
+    /// An input or output error names `history` only, because the store can be in the application
+    /// data folder.
+    pub fn to_adapter(&self, store: &str) -> AdapterError {
+        match self {
+            HistoryError::Layout(_) | HistoryError::Damaged(_) => {
+                AdapterError::history_damaged(store)
+            }
+            HistoryError::ObjectMissing(id) => AdapterError::history_object_missing(id),
+            HistoryError::NotFound(id) => AdapterError::snapshot_not_found(id),
+            HistoryError::Io(error) => AdapterError::from_io(error, "history"),
+        }
+    }
+}
+
+fn damaged(error: impl std::fmt::Display) -> HistoryError {
+    HistoryError::Damaged(error.to_string())
+}
+
+/// One snapshot of the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SnapshotRecord {
+    /// The data for the frontend.
+    pub info: SnapshotInfo,
+    /// The snapshot time.
+    pub created: Timestamp,
+    /// The commit.
+    pub commit: ObjectId,
+    /// The root tree.
+    pub tree: ObjectId,
+    /// The reference name.
+    pub reference: String,
+}
+
+/// One file of a snapshot tree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TreeFile {
+    /// The blob.
+    pub blob: ObjectId,
+    /// True for the mode `100755`.
+    pub executable: bool,
+}
+
+/// The checked content of a snapshot.
+#[derive(Clone, Debug)]
+pub struct SnapshotContent {
+    /// The snapshot.
+    pub record: SnapshotRecord,
+    /// The project files, by relative path.
+    pub files: BTreeMap<String, TreeFile>,
+    /// The manifest.
+    pub manifest: SnapshotManifest,
+    /// The stored linked files, by tree path (`.panelscribe/linked/<n>`).
+    pub linked: BTreeMap<String, ObjectId>,
+}
+
+/// The size of a store.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StoreSize {
+    /// The bytes of all files in `objects/`.
+    pub bytes: u64,
+    /// The number of loose objects and objects in pack files.
+    pub object_count: u64,
+}
+
+/// The input of a snapshot.
+#[derive(Debug)]
+pub struct SnapshotInput<'a> {
+    /// The canonical project root.
+    pub root: &'a Path,
+    /// The kind.
+    pub kind: SnapshotKind,
+    /// The milestone name, already checked.
+    pub name: Option<&'a str>,
+    /// The project ID.
+    pub project_id: &'a str,
+    /// The snapshot time.
+    pub now: Timestamp,
+    /// Files larger than this limit go into the manifest with only a hash (2 GiB). Linked files larger
+    /// than this limit have the reason `too_large`. Tests use a small value.
+    pub hash_only_above: u64,
+    /// Files larger than this limit go into `largeFiles` (50 MiB).
+    pub warn_above: u64,
+    /// True only for `auto`: no new snapshot if the tree is the tree of the newest snapshot.
+    pub dedupe: bool,
+    /// The rules for linked files. `max_size` is replaced with `hash_only_above`.
+    pub links: LinkPolicy,
+    /// The blob cache of the session.
+    pub cache: Option<&'a BlobCache>,
+}
+
+/// The history store.
+#[derive(Debug, Clone)]
+pub struct HistoryStore {
+    path: PathBuf,
+}
+
+/// Make the folders and files of a new, empty store in `dir`. No hooks, no sample files.
+fn write_new_layout(dir: &Path) -> io::Result<()> {
+    for folder in [
+        "objects",
+        "objects/info",
+        "objects/pack",
+        "refs",
+        "refs/heads",
+        "refs/tags",
+    ] {
+        fs::create_dir_all(dir.join(folder))?;
+    }
+    atomic_write(&dir.join("HEAD"), layout::STORE_HEAD.as_bytes())?;
+    atomic_write(&dir.join("config"), layout::STORE_CONFIG.as_bytes())?;
+    for folder in [
+        "objects/info",
+        "objects/pack",
+        "objects",
+        "refs/heads",
+        "refs/tags",
+        "refs",
+    ] {
+        sync_folder(&dir.join(folder))?;
+    }
+    sync_folder(dir)
+}
+
+/// A random name for a temporary folder beside `dir`.
+pub(crate) fn move_folder_name(dir: &Path) -> PathBuf {
+    let random = uuid::Uuid::new_v4().simple().to_string();
+    dir.with_file_name(format!("history.panelscribe-move-{}", &random[..8]))
+}
+
+impl HistoryStore {
+    /// Check the layout, write the fixed `config` file, and open the store. A store that does not
+    /// exist is made in a temporary folder and then renamed into place.
+    pub fn open_or_create(dir: &Path) -> Result<HistoryStore, HistoryError> {
+        check_store_layout(dir).map_err(HistoryError::Layout)?;
+        match fs::symlink_metadata(dir) {
+            Err(error) if crate::paths::is_missing(&error) => {
+                let parent = dir
+                    .parent()
+                    .ok_or_else(|| damaged("the store has no parent folder"))?;
+                fs::create_dir_all(parent)?;
+                let temporary = move_folder_name(dir);
+                write_new_layout(&temporary)?;
+                crate::atomic::rename_with_retry(&temporary, dir)?;
+                sync_folder(parent)?;
+            }
+            Err(error) => return Err(HistoryError::Io(error)),
+            Ok(_) => {
+                for folder in ["objects", "refs"] {
+                    let path = dir.join(folder);
+                    if fs::symlink_metadata(&path).is_err() {
+                        fs::create_dir_all(&path)?;
+                    }
+                }
+                if fs::symlink_metadata(dir.join("HEAD")).is_err() {
+                    atomic_write(&dir.join("HEAD"), layout::STORE_HEAD.as_bytes())?;
+                }
+                let current = fs::read(dir.join("config")).ok();
+                if current.as_deref() != Some(layout::STORE_CONFIG.as_bytes()) {
+                    atomic_write(&dir.join("config"), layout::STORE_CONFIG.as_bytes())?;
+                }
+            }
+        }
+        let store = HistoryStore {
+            path: dir.to_path_buf(),
+        };
+        store.repo()?;
+        Ok(store)
+    }
+
+    /// Open a store and change nothing. For a session with the reason `format_too_new`: a newer version
+    /// of the application can have written the store. The store must have the fixed `config` file.
+    pub fn open_existing_read_only(dir: &Path) -> Result<HistoryStore, HistoryError> {
+        check_store_layout(dir).map_err(HistoryError::Layout)?;
+        let config = fs::read(dir.join("config"))?;
+        if config != layout::STORE_CONFIG.as_bytes() {
+            return Err(damaged("the config file is not the fixed config file"));
+        }
+        let store = HistoryStore {
+            path: dir.to_path_buf(),
+        };
+        store.repo()?;
+        Ok(store)
+    }
+
+    /// The path of the store.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Open the repository. The open reads no environment variable and no global configuration.
+    pub fn repo(&self) -> Result<gix::Repository, HistoryError> {
+        gix::open_opts(
+            &self.path,
+            gix::open::Options::isolated().open_path_as_is(true),
+        )
+        .map_err(damaged)
+    }
+
+    /// Take a snapshot (Section 5.1). The caller holds the history gate.
+    pub fn write_snapshot(&self, input: SnapshotInput<'_>) -> Result<SnapshotResult, HistoryError> {
+        let repo = self.repo()?;
+        let start = SystemTime::now();
+        let mut writer = ObjectWriter::new(&repo, &self.path);
+        let walk = walk_project(input.root, "", None)?;
+        let mut skipped = walk.skipped.clone();
+        let mut large_files = Vec::new();
+        let mut hash_only_files = Vec::new();
+        let mut files: Vec<(String, TreeFile)> = Vec::new();
+
+        for item in walk.files() {
+            let path = input.root.join(&item.relative);
+            if is_cloud_placeholder(&item.metadata) {
+                skipped.push(SkippedFile {
+                    path: item.relative.clone(),
+                    reason: SkipReason::NotDownloaded,
+                });
+                continue;
+            }
+            let executable = is_executable(&item.metadata);
+            let size = item.metadata.len();
+            if size > input.hash_only_above {
+                match hash_only(&path, &item.metadata) {
+                    Some((sha256, size)) => {
+                        hash_only_files.push(HashOnlyFile {
+                            path: item.relative.clone(),
+                            size,
+                            sha256,
+                        });
+                        large_files.push(LargeFile {
+                            path: item.relative.clone(),
+                            size,
+                            stored: false,
+                        });
+                    }
+                    None => skipped.push(SkippedFile {
+                        path: item.relative.clone(),
+                        reason: SkipReason::ReadFailed,
+                    }),
+                }
+                continue;
+            }
+            match writer.store_file(&path, Some(&item.metadata), input.cache, start, false) {
+                Ok(stored) => {
+                    if stored.size > input.warn_above {
+                        large_files.push(LargeFile {
+                            path: item.relative.clone(),
+                            size: stored.size,
+                            stored: true,
+                        });
+                    }
+                    files.push((
+                        item.relative.clone(),
+                        TreeFile {
+                            blob: stored.blob,
+                            executable,
+                        },
+                    ));
+                }
+                Err(StoreFileError::Read) => skipped.push(SkippedFile {
+                    path: item.relative.clone(),
+                    reason: SkipReason::ReadFailed,
+                }),
+                Err(StoreFileError::Store(error)) => return Err(error),
+            }
+        }
+        skipped.sort_by(|a, b| a.path.cmp(&b.path));
+
+        // Linked files (Section 5.4).
+        let mut policy = input.links.clone();
+        policy.max_size = input.hash_only_above;
+        let mut linked_records = Vec::new();
+        let mut linked_not_stored = Vec::new();
+        let mut linked_entries: Vec<(String, ObjectId)> = Vec::new();
+        for declaration in find_link_declarations(input.root) {
+            let result = match linked::check_link(&declaration, &policy) {
+                LinkCheck::Ignore => continue,
+                LinkCheck::NotStored(reason) => Err(reason),
+                LinkCheck::Store(target, metadata) => {
+                    match writer.store_file(&target, Some(&metadata), input.cache, start, true) {
+                        Ok(stored) => Ok(stored),
+                        Err(StoreFileError::Read) => Err(crate::types::LinkedReason::ReadFailed),
+                        Err(StoreFileError::Store(error)) => return Err(error),
+                    }
+                }
+            };
+            match result {
+                Ok(stored) => {
+                    let entry = format!("{LINKED_PREFIX}{}", linked_entries.len());
+                    linked_entries.push((entry.clone(), stored.blob));
+                    linked_records.push(LinkedFileRecord {
+                        declared_in: declaration.declared_in,
+                        field: declaration.field,
+                        link: declaration.link,
+                        stored: true,
+                        entry: Some(entry),
+                        size: Some(stored.size),
+                        sha256: stored.sha256,
+                        reason: None,
+                    });
+                }
+                Err(reason) => {
+                    linked_not_stored.push(LinkedFileNotStored {
+                        declared_in: declaration.declared_in.clone(),
+                        field: declaration.field,
+                        link: declaration.link.clone(),
+                        reason,
+                    });
+                    linked_records.push(LinkedFileRecord {
+                        declared_in: declaration.declared_in,
+                        field: declaration.field,
+                        link: declaration.link,
+                        stored: false,
+                        entry: None,
+                        size: None,
+                        sha256: None,
+                        reason: Some(reason),
+                    });
+                }
+            }
+        }
+
+        let manifest = SnapshotManifest {
+            format_version: MANIFEST_FORMAT_VERSION,
+            project_id: input.project_id.to_owned(),
+            hash_only_files,
+            skipped: skipped.clone(),
+            linked_files: linked_records,
+        };
+        let manifest_blob = writer.write_blob(&manifest.to_bytes())?;
+
+        // Trees.
+        let mut root = TreeNode::default();
+        for (path, file) in &files {
+            root.insert(path, *file);
+        }
+        root.insert(
+            MANIFEST_PATH,
+            TreeFile {
+                blob: manifest_blob,
+                executable: false,
+            },
+        );
+        for (entry, blob) in &linked_entries {
+            root.insert(
+                entry,
+                TreeFile {
+                    blob: *blob,
+                    executable: false,
+                },
+            );
+        }
+        let tree = root.write(&mut writer)?;
+
+        if input.dedupe
+            && let Some(newest) = self.list_with(&repo)?.into_iter().next()
+            && newest.tree == tree
+        {
+            return Ok(SnapshotResult {
+                snapshot: newest.info,
+                created: false,
+                large_files: Vec::new(),
+                linked_files_not_stored: Vec::new(),
+                skipped_files: Vec::new(),
+            });
+        }
+
+        let snapshot_id = new_time_id(input.now);
+        let meta = CommitMeta {
+            kind: input.kind,
+            name: input.name.map(str::to_owned),
+            time: input.now,
+            project_id: input.project_id.to_owned(),
+            files: files.len() as u64,
+            linked: linked_entries.len() as u64,
+        };
+        let seconds = input.now.as_millis().div_euclid(1000);
+        let signature = gix::actor::Signature {
+            name: "Panelscribe".into(),
+            email: "snapshot@panelscribe.invalid".into(),
+            time: gix::date::Time::new(seconds, 0),
+        };
+        let commit = gix::objs::Commit {
+            tree,
+            parents: Default::default(),
+            author: signature.clone(),
+            committer: signature,
+            encoding: None,
+            message: commit_message(&meta).into(),
+            extra_headers: Vec::new(),
+        };
+        let commit_id = writer.write_object(&commit)?;
+        writer.flush()?;
+
+        let reference = reference_name(&snapshot_id, input.kind);
+        write_reference(&repo, &self.path, &reference, commit_id)?;
+
+        let info = SnapshotInfo {
+            snapshot_id,
+            kind: input.kind,
+            name: meta.name.clone(),
+            created_at: input.now.to_iso(),
+            file_count: meta.files,
+            linked_file_count: meta.linked,
+        };
+        Ok(SnapshotResult {
+            snapshot: info,
+            created: true,
+            large_files,
+            linked_files_not_stored: linked_not_stored,
+            skipped_files: skipped,
+        })
+    }
+
+    /// The snapshots, newest first. A reference with a different name form, a reference that cannot
+    /// be read and a damaged snapshot are left out and logged.
+    pub fn list(&self) -> Result<Vec<SnapshotRecord>, HistoryError> {
+        let repo = self.repo()?;
+        self.list_with(&repo)
+    }
+
+    fn list_with(&self, repo: &gix::Repository) -> Result<Vec<SnapshotRecord>, HistoryError> {
+        let mut records = Vec::new();
+        for (name, id) in snapshot_references(&self.path) {
+            let Some((snapshot_id, milestone)) = parse_reference_name(&name) else {
+                log::warn!("history: ignoring the reference {name}");
+                continue;
+            };
+            match read_record(repo, &name, &snapshot_id, milestone, id) {
+                Ok(record) => records.push(record),
+                Err(error) => log::warn!("history: leaving out {name}: {error}"),
+            }
+        }
+        records.sort_by(|a, b| {
+            b.created
+                .cmp(&a.created)
+                .then_with(|| b.info.snapshot_id.cmp(&a.info.snapshot_id))
+        });
+        Ok(records)
+    }
+
+    /// Load and check a snapshot for a restore (Section 5.3, step 2).
+    pub fn load(&self, snapshot_id: &str) -> Result<SnapshotContent, HistoryError> {
+        if !crate::clock::is_time_id(snapshot_id) {
+            return Err(HistoryError::NotFound(snapshot_id.to_owned()));
+        }
+        let repo = self.repo()?;
+        let record = self
+            .list_with(&repo)?
+            .into_iter()
+            .find(|record| record.info.snapshot_id == snapshot_id)
+            .ok_or_else(|| HistoryError::NotFound(snapshot_id.to_owned()))?;
+        let missing = || HistoryError::ObjectMissing(snapshot_id.to_owned());
+        let mut files = BTreeMap::new();
+        let mut panelscribe: BTreeMap<String, ObjectId> = BTreeMap::new();
+        let mut stack: Vec<(String, ObjectId)> = vec![(String::new(), record.tree)];
+        let mut count = 0usize;
+        while let Some((prefix, tree_id)) = stack.pop() {
+            let object = repo
+                .try_find_object(tree_id)
+                .map_err(damaged)?
+                .ok_or_else(missing)?;
+            if object.kind != gix::objs::Kind::Tree {
+                return Err(damaged("a tree entry is not a tree"));
+            }
+            let tree = gix::objs::TreeRef::from_bytes(&object.data, gix::hash::Kind::Sha1)
+                .map_err(damaged)?;
+            for entry in &tree.entries {
+                count += 1;
+                if count > 10_000_000 {
+                    return Err(damaged("the snapshot has too many entries"));
+                }
+                let name = std::str::from_utf8(entry.filename)
+                    .map_err(|_| damaged("a name is not UTF-8"))?;
+                if name.is_empty()
+                    || name == "."
+                    || name == ".."
+                    || name.contains(['/', '\\', '\0'])
+                {
+                    return Err(damaged(format!("the name {name:?} is not valid")));
+                }
+                let path = if prefix.is_empty() {
+                    name.to_owned()
+                } else {
+                    format!("{prefix}/{name}")
+                };
+                let mode = entry.mode.value();
+                let is_tree = mode == 0o040000;
+                let is_file = mode == 0o100644 || mode == 0o100755;
+                if !is_tree && !is_file {
+                    return Err(damaged(format!(
+                        "the mode {mode:o} of {path:?} is not permitted"
+                    )));
+                }
+                let in_panelscribe = path == ".panelscribe" || path.starts_with(".panelscribe/");
+                if !in_panelscribe {
+                    crate::project_fs::check_not_reserved_allow_hidden(&path)
+                        .map_err(|_| damaged(format!("the path {path:?} is reserved")))?;
+                }
+                let id = entry.oid.to_owned();
+                if is_tree {
+                    stack.push((path, id));
+                } else {
+                    if !repo.has_object(id) {
+                        return Err(missing());
+                    }
+                    if in_panelscribe {
+                        panelscribe.insert(path, id);
+                    } else {
+                        files.insert(
+                            path,
+                            TreeFile {
+                                blob: id,
+                                executable: mode == 0o100755,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        let manifest_blob = panelscribe
+            .get(MANIFEST_PATH)
+            .ok_or_else(|| damaged("the snapshot has no manifest"))?;
+        let manifest_bytes =
+            read_blob_limited(&repo, *manifest_blob, manifest::MAX_MANIFEST_BYTES)?
+                .ok_or_else(|| damaged("the manifest is too large"))?;
+        let manifest = SnapshotManifest::from_bytes(&manifest_bytes)
+            .ok_or_else(|| damaged("the manifest is not valid"))?;
+        let linked = panelscribe
+            .into_iter()
+            .filter(|(path, _)| {
+                path.strip_prefix(LINKED_PREFIX)
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            })
+            .collect();
+        Ok(SnapshotContent {
+            record,
+            files,
+            manifest,
+            linked,
+        })
+    }
+
+    /// Read a blob into memory.
+    pub fn read_blob(&self, blob: ObjectId) -> Result<Vec<u8>, HistoryError> {
+        let repo = self.repo()?;
+        let object = repo
+            .try_find_object(blob)
+            .map_err(damaged)?
+            .ok_or_else(|| HistoryError::ObjectMissing(blob.to_string()))?;
+        if object.kind != gix::objs::Kind::Blob {
+            return Err(damaged("the object is not a blob"));
+        }
+        Ok(object.detach().data)
+    }
+
+    /// Write a blob to `target`. Gives the number of bytes.
+    pub fn copy_blob_to(
+        &self,
+        blob: ObjectId,
+        target: &mut dyn Write,
+    ) -> Result<u64, HistoryError> {
+        let data = self.read_blob(blob)?;
+        target.write_all(&data)?;
+        Ok(data.len() as u64)
+    }
+
+    /// Remove the references of these snapshots. The prune removes the objects later.
+    pub fn remove_snapshots(&self, ids: &[String]) -> Result<(), HistoryError> {
+        let repo = self.repo()?;
+        let wanted: BTreeSet<&str> = ids.iter().map(String::as_str).collect();
+        for (name, _) in snapshot_references(&self.path) {
+            let Some((snapshot_id, _)) = parse_reference_name(&name) else {
+                continue;
+            };
+            if !wanted.contains(snapshot_id.as_str()) {
+                continue;
+            }
+            let reference = repo.find_reference(name.as_str()).map_err(damaged)?;
+            reference.delete().map_err(damaged)?;
+        }
+        for folder in ["refs/panelscribe/snapshots", "refs/panelscribe/milestones"] {
+            let path = self.path.join(folder);
+            if path.is_dir() {
+                sync_folder(&path)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Run the prune (Section 6.3). `grace` is 10 min for a local store and 14 days for a store in a
+    /// cloud folder.
+    pub fn prune(&self, now: Timestamp, grace: Duration) -> Result<PruneReport, HistoryError> {
+        let repo = self.repo()?;
+        prune::prune_store(&repo, &self.path, now, grace)
+    }
+
+    /// The size of the store.
+    pub fn size(&self) -> Result<StoreSize, HistoryError> {
+        let mut size = StoreSize::default();
+        let mut folders = vec![self.path.join("objects")];
+        while let Some(folder) = folders.pop() {
+            let Ok(items) = fs::read_dir(&folder) else {
+                continue;
+            };
+            for item in items.flatten() {
+                let Ok(kind) = item.file_type() else {
+                    continue;
+                };
+                let path = item.path();
+                if kind.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                if !kind.is_file() {
+                    continue;
+                }
+                if let Ok(metadata) = item.metadata() {
+                    size.bytes += metadata.len();
+                }
+                let name = item.file_name().to_string_lossy().into_owned();
+                let parent = folder
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                if parent.len() == 2 && name.len() == 38 {
+                    size.object_count += 1;
+                } else if name.ends_with(".idx") {
+                    size.object_count += pack_index_count(&path).unwrap_or(0);
+                }
+            }
+        }
+        Ok(size)
+    }
+}
+
+/// The number of objects in a pack index of version 2.
+fn pack_index_count(path: &Path) -> Option<u64> {
+    use std::io::Read;
+    let mut file = File::open(path).ok()?;
+    let mut header = [0u8; 8 + 256 * 4];
+    file.read_exact(&mut header).ok()?;
+    if header[..4] != [0xff, b't', b'O', b'c'] {
+        return None;
+    }
+    let last = &header[8 + 255 * 4..8 + 256 * 4];
+    Some(u64::from(u32::from_be_bytes([
+        last[0], last[1], last[2], last[3],
+    ])))
+}
+
+/// Read a blob if it has `limit` bytes or less.
+fn read_blob_limited(
+    repo: &gix::Repository,
+    blob: ObjectId,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, HistoryError> {
+    let header = repo
+        .try_find_header(blob)
+        .map_err(damaged)?
+        .ok_or_else(|| damaged("a blob is missing"))?;
+    if header.size() > limit as u64 {
+        return Ok(None);
+    }
+    let object = repo
+        .try_find_object(blob)
+        .map_err(damaged)?
+        .ok_or_else(|| damaged("a blob is missing"))?;
+    Ok(Some(object.detach().data))
+}
+
+/// Read the commit of a reference into a record.
+fn read_record(
+    repo: &gix::Repository,
+    reference: &str,
+    snapshot_id: &str,
+    milestone: bool,
+    commit_id: ObjectId,
+) -> Result<SnapshotRecord, HistoryError> {
+    let object = repo
+        .try_find_object(commit_id)
+        .map_err(damaged)?
+        .ok_or_else(|| HistoryError::ObjectMissing(snapshot_id.to_owned()))?;
+    if object.kind != gix::objs::Kind::Commit {
+        return Err(damaged("the reference does not point to a commit"));
+    }
+    let commit =
+        gix::objs::CommitRef::from_bytes(&object.data, gix::hash::Kind::Sha1).map_err(damaged)?;
+    if commit.message.len() > manifest::MAX_MESSAGE_BYTES {
+        return Err(damaged("the commit message is too long"));
+    }
+    let message =
+        std::str::from_utf8(commit.message).map_err(|_| damaged("the message is not UTF-8"))?;
+    let meta = parse_commit_message(message).ok_or_else(|| damaged("the message is not valid"))?;
+    if milestone != (meta.kind == SnapshotKind::Milestone) {
+        return Err(damaged("the kind does not agree with the reference"));
+    }
+    Ok(SnapshotRecord {
+        info: SnapshotInfo {
+            snapshot_id: snapshot_id.to_owned(),
+            kind: meta.kind,
+            name: meta.name,
+            created_at: meta.time.to_iso(),
+            file_count: meta.files,
+            linked_file_count: meta.linked,
+        },
+        created: meta.time,
+        commit: commit_id,
+        tree: commit.tree(),
+        reference: reference.to_owned(),
+    })
+}
+
+/// The references below `refs/panelscribe/snapshots/` and `refs/panelscribe/milestones/`, from the
+/// loose files and from `packed-refs`. A loose reference wins. The function reads the files itself,
+/// thus a file with a name that Git does not accept (for example a conflict copy of a sync program)
+/// does not stop the list.
+pub(crate) fn snapshot_references(dir: &Path) -> Vec<(String, ObjectId)> {
+    let mut found: BTreeMap<String, ObjectId> = BTreeMap::new();
+    if let Ok(Some(bytes)) =
+        crate::project_fs::read_limited(&dir.join("packed-refs"), 256 * 1024 * 1024)
+        && let Ok(text) = String::from_utf8(bytes)
+    {
+        for line in text.lines() {
+            let mut parts = line.splitn(2, ' ');
+            let (Some(hex), Some(name)) = (parts.next(), parts.next()) else {
+                continue;
+            };
+            if name.starts_with("refs/panelscribe/")
+                && let Some(id) = prune_parse_id(hex)
+            {
+                found.insert(name.to_owned(), id);
+            }
+        }
+    }
+    for folder in ["snapshots", "milestones"] {
+        let path = dir.join("refs/panelscribe").join(folder);
+        let Ok(items) = fs::read_dir(&path) else {
+            continue;
+        };
+        for item in items.flatten() {
+            if !item.file_type().is_ok_and(|kind| kind.is_file()) {
+                continue;
+            }
+            let Ok(name) = item.file_name().into_string() else {
+                continue;
+            };
+            if name.ends_with(".lock") {
+                continue;
+            }
+            let full = format!("refs/panelscribe/{folder}/{name}");
+            let text = crate::project_fs::read_limited(&item.path(), 4096)
+                .ok()
+                .flatten()
+                .and_then(|bytes| String::from_utf8(bytes).ok());
+            match text.as_deref().and_then(prune_parse_id) {
+                Some(id) => {
+                    found.insert(full, id);
+                }
+                None => log::warn!("history: cannot read the reference {full}"),
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
+fn prune_parse_id(text: &str) -> Option<ObjectId> {
+    let text = text.trim();
+    if text.len() != 40 || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    ObjectId::from_hex(text.as_bytes()).ok()
+}
+
+/// Write a new reference with `MustNotExist`, then flush the reference file, its folder and the
+/// parent of each new folder (Section 5.2, step 4).
+fn write_reference(
+    repo: &gix::Repository,
+    dir: &Path,
+    name: &str,
+    target: ObjectId,
+) -> Result<(), HistoryError> {
+    let file = dir.join(name);
+    let mut new_folders = Vec::new();
+    let mut folder = file.parent().map(Path::to_path_buf);
+    while let Some(current) = folder {
+        if current == dir || current.exists() {
+            break;
+        }
+        new_folders.push(current.clone());
+        folder = current.parent().map(Path::to_path_buf);
+    }
+    repo.reference(
+        name,
+        target,
+        gix::refs::transaction::PreviousValue::MustNotExist,
+        "",
+    )
+    .map_err(damaged)?;
+    sync_file(&file)?;
+    if let Some(parent) = file.parent() {
+        sync_folder(parent)?;
+    }
+    for folder in new_folders {
+        if let Some(parent) = folder.parent() {
+            sync_folder(parent)?;
+        }
+    }
+    Ok(())
+}
+
+/// Flush a file to the disk.
+///
+/// On Unix, the file opens read-only: `fsync` and `F_FULLFSYNC` operate on a read-only file, and an
+/// object has the mode `0o444`. On Windows, `FlushFileBuffers` needs a handle with write access. An
+/// object is not read-only on Windows. If a different program holds the file, the retry delays of
+/// `atomic.rs` apply.
+pub(crate) fn sync_file(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        File::open(path)?.sync_all()
+    }
+    #[cfg(not(unix))]
+    {
+        crate::atomic::with_retry(|| fs::OpenOptions::new().write(true).open(path)?.sync_all())
+    }
+}
+
+/// The execute permission of the owner on macOS and Linux.
+fn is_executable(metadata: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o100 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        false
+    }
+}
+
+/// Stream the SHA-256 hash of a file larger than `hash_only_above`. Two attempts.
+fn hash_only(path: &Path, walked: &fs::Metadata) -> Option<(ContentHash, u64)> {
+    for _ in 0..2 {
+        let Ok(Some((mut file, before))) = collect::open_checked(path, Some(walked)) else {
+            return None;
+        };
+        let mut hasher = StreamHasher::default();
+        let mut sink = io::sink();
+        let copied = {
+            let mut reader = ExactReader::new(&mut file, before.len(), &mut hasher);
+            io::copy(&mut reader, &mut sink)
+        };
+        if copied.is_ok() && collect::unchanged(&file, &before) {
+            return Some(hasher.finish());
+        }
+    }
+    None
+}
+
+/// The result of a stored file.
+struct StoredFile {
+    blob: ObjectId,
+    size: u64,
+    sha256: Option<ContentHash>,
+}
+
+enum StoreFileError {
+    /// The read failed or the file changed two times.
+    Read,
+    /// The store failed.
+    Store(HistoryError),
+}
+
+/// The writer of the objects of one snapshot. It keeps the path of each new object for the flush.
+struct ObjectWriter<'r> {
+    repo: &'r gix::Repository,
+    objects: PathBuf,
+    new_files: Vec<PathBuf>,
+    folders: BTreeSet<PathBuf>,
+}
+
+impl<'r> ObjectWriter<'r> {
+    fn new(repo: &'r gix::Repository, dir: &Path) -> Self {
+        ObjectWriter {
+            repo,
+            objects: dir.join("objects"),
+            new_files: Vec::new(),
+            folders: BTreeSet::new(),
+        }
+    }
+
+    fn object_path(&self, id: ObjectId) -> PathBuf {
+        let hex = id.to_string();
+        self.objects.join(&hex[..2]).join(&hex[2..])
+    }
+
+    fn keep(&mut self, id: ObjectId) {
+        let path = self.object_path(id);
+        if let Some(parent) = path.parent() {
+            self.folders.insert(parent.to_path_buf());
+        }
+        self.new_files.push(path);
+    }
+
+    fn write_blob(&mut self, bytes: &[u8]) -> Result<ObjectId, HistoryError> {
+        let id = crate::hash::git_blob_id(bytes)?;
+        if !self.repo.has_object(id) {
+            self.repo.write_blob(bytes).map_err(damaged)?;
+            self.keep(id);
+        }
+        Ok(id)
+    }
+
+    fn write_object(&mut self, object: &impl gix::objs::WriteTo) -> Result<ObjectId, HistoryError> {
+        let mut buffer = Vec::new();
+        object.write_to(&mut buffer)?;
+        let id = gix::objs::compute_hash(gix::hash::Kind::Sha1, object.kind(), &buffer)
+            .map_err(damaged)?;
+        if !self.repo.has_object(id) {
+            self.repo.write_object(object).map_err(damaged)?;
+            self.keep(id);
+        }
+        Ok(id)
+    }
+
+    /// Store one file with the read rules of Section 5.1, step 5.
+    fn store_file(
+        &mut self,
+        path: &Path,
+        walked: Option<&fs::Metadata>,
+        cache: Option<&BlobCache>,
+        start: SystemTime,
+        want_sha256: bool,
+    ) -> Result<StoredFile, StoreFileError> {
+        let trusted_time = walked
+            .is_some_and(|metadata| !collect::is_recent(metadata, start, collect::RECENT_WINDOW));
+        if let (Some(cache), Some(metadata), false) = (cache, walked, want_sha256)
+            && trusted_time
+            && let Some(id) = cache.get(path, &StatKey::of(metadata))
+            && self.repo.has_object(id)
+        {
+            return Ok(StoredFile {
+                blob: id,
+                size: metadata.len(),
+                sha256: None,
+            });
+        }
+        let size = walked.map(fs::Metadata::len).unwrap_or(0);
+        let stored = if size <= MAX_MEMORY_BLOB {
+            match collect::read_stable(path, walked, MAX_MEMORY_BLOB) {
+                Ok(Some((bytes, after))) => {
+                    let blob = self.write_blob(&bytes).map_err(StoreFileError::Store)?;
+                    Some((
+                        blob,
+                        bytes.len() as u64,
+                        want_sha256.then(|| ContentHash::of_bytes(&bytes)),
+                        after,
+                    ))
+                }
+                Ok(None) => None,
+                Err(ReadProblem::Changed) | Err(ReadProblem::Failed(_)) => {
+                    return Err(StoreFileError::Read);
+                }
+            }
+        } else {
+            None
+        };
+        let (blob, size, sha256, after) = match stored {
+            Some(stored) => stored,
+            None => self.store_stream(path, walked)?,
+        };
+        if let Some(cache) = cache
+            && !collect::is_recent(&after, start, collect::RECENT_WINDOW)
+        {
+            cache.put(path.to_path_buf(), StatKey::of(&after), blob);
+        }
+        Ok(StoredFile { blob, size, sha256 })
+    }
+
+    /// Store a file larger than 64 MiB with `write_stream`. Two attempts.
+    fn store_stream(
+        &mut self,
+        path: &Path,
+        walked: Option<&fs::Metadata>,
+    ) -> Result<(ObjectId, u64, Option<ContentHash>, fs::Metadata), StoreFileError> {
+        for _ in 0..2 {
+            let Ok(Some((mut file, before))) = collect::open_checked(path, walked) else {
+                return Err(StoreFileError::Read);
+            };
+            let size = before.len();
+            let mut hasher = StreamHasher::default();
+            let written = {
+                let mut reader = ExactReader::new(&mut file, size, &mut hasher);
+                gix::objs::Write::write_stream(
+                    &self.repo.objects,
+                    gix::objs::Kind::Blob,
+                    size,
+                    &mut reader,
+                )
+            };
+            let Ok(id) = written else {
+                continue;
+            };
+            // The stream write does not know the ID before the write. Keep the path for the flush.
+            if self.object_path(id).exists() {
+                self.keep(id);
+            }
+            if !collect::unchanged(&file, &before) {
+                continue;
+            }
+            if collect::is_recent(&before, SystemTime::now(), collect::RECENT_WINDOW)
+                && crate::hash::git_blob_id_of_file(path).ok() != Some(id)
+            {
+                continue;
+            }
+            let (sha256, _) = hasher.finish();
+            return Ok((id, size, Some(sha256), before));
+        }
+        Err(StoreFileError::Read)
+    }
+
+    /// Flush the new objects, their fan-out folders and the `objects` folder (Section 5.2).
+    fn flush(&mut self) -> Result<(), HistoryError> {
+        let files = std::mem::take(&mut self.new_files);
+        let chunk = files.len().div_ceil(FLUSH_THREADS).max(1);
+        let results: Vec<io::Result<()>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = files
+                .chunks(chunk)
+                .map(|part| {
+                    scope.spawn(move || -> io::Result<()> {
+                        for path in part {
+                            sync_file(path)?;
+                        }
+                        Ok(())
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|_| Err(io::Error::other("flush thread")))
+                })
+                .collect()
+        });
+        for result in results {
+            result?;
+        }
+        for folder in std::mem::take(&mut self.folders) {
+            sync_folder(&folder)?;
+        }
+        sync_folder(&self.objects)?;
+        Ok(())
+    }
+}
+
+/// A folder of the tree that the snapshot builds.
+#[derive(Default)]
+struct TreeNode {
+    files: BTreeMap<String, TreeFile>,
+    folders: BTreeMap<String, TreeNode>,
+}
+
+impl TreeNode {
+    fn insert(&mut self, path: &str, file: TreeFile) {
+        match path.split_once('/') {
+            Some((first, rest)) => self
+                .folders
+                .entry(first.to_owned())
+                .or_default()
+                .insert(rest, file),
+            None => {
+                self.files.insert(path.to_owned(), file);
+            }
+        }
+    }
+
+    fn write(&self, writer: &mut ObjectWriter<'_>) -> Result<ObjectId, HistoryError> {
+        let mut tree = gix::objs::Tree::empty();
+        for (name, file) in &self.files {
+            let kind = if file.executable {
+                gix::objs::tree::EntryKind::BlobExecutable
+            } else {
+                gix::objs::tree::EntryKind::Blob
+            };
+            tree.entries.push(gix::objs::tree::Entry {
+                mode: kind.into(),
+                filename: name.as_str().into(),
+                oid: file.blob,
+            });
+        }
+        for (name, folder) in &self.folders {
+            let id = folder.write(writer)?;
+            tree.entries.push(gix::objs::tree::Entry {
+                mode: gix::objs::tree::EntryKind::Tree.into(),
+                filename: name.as_str().into(),
+                oid: id,
+            });
+        }
+        tree.entries.sort();
+        writer.write_object(&tree)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input<'a>(root: &'a Path, kind: SnapshotKind, now: Timestamp) -> SnapshotInput<'a> {
+        SnapshotInput {
+            root,
+            kind,
+            name: if kind == SnapshotKind::Milestone {
+                Some("Sent to PI")
+            } else {
+                None
+            },
+            project_id: "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b",
+            now,
+            hash_only_above: HASH_ONLY_ABOVE,
+            warn_above: WARN_ABOVE,
+            dedupe: kind == SnapshotKind::Auto,
+            links: LinkPolicy {
+                root: root.to_path_buf(),
+                ..LinkPolicy::default()
+            },
+            cache: None,
+        }
+    }
+
+    fn project() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap().join("project");
+        fs::create_dir_all(root.join("sections")).unwrap();
+        fs::write(root.join("panelscribe.yaml"), "format_version: 1\n").unwrap();
+        fs::write(root.join("sections/intro.md"), "# Intro\n").unwrap();
+        (dir, root)
+    }
+
+    const T: i64 = 1_797_240_600_123;
+
+    #[test]
+    fn a_new_store_has_the_fixed_layout_and_no_hooks() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history");
+        let store = HistoryStore::open_or_create(&path).unwrap();
+        assert_eq!(
+            fs::read_to_string(path.join("config")).unwrap(),
+            layout::STORE_CONFIG
+        );
+        assert_eq!(
+            fs::read_to_string(path.join("HEAD")).unwrap(),
+            layout::STORE_HEAD
+        );
+        assert!(!path.join("hooks").exists());
+        assert!(store.list().unwrap().is_empty());
+        // A changed config file is written again at the next open.
+        fs::write(
+            path.join("config"),
+            "[core]\n\tbare = false\n[include]\n\tpath = /x\n",
+        )
+        .unwrap();
+        assert!(HistoryStore::open_existing_read_only(&path).is_err());
+        HistoryStore::open_or_create(&path).unwrap();
+        assert_eq!(
+            fs::read_to_string(path.join("config")).unwrap(),
+            layout::STORE_CONFIG
+        );
+        HistoryStore::open_existing_read_only(&path).unwrap();
+        let names: Vec<String> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|item| item.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["history"]);
+    }
+
+    #[test]
+    fn a_snapshot_reads_back_and_dedupe_gives_the_newest() {
+        let (dir, root) = project();
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let first = store
+            .write_snapshot(input(&root, SnapshotKind::Auto, Timestamp::from_millis(T)))
+            .unwrap();
+        assert!(first.created);
+        assert_eq!(first.snapshot.file_count, 2);
+        let second = store
+            .write_snapshot(input(
+                &root,
+                SnapshotKind::Auto,
+                Timestamp::from_millis(T + 1000),
+            ))
+            .unwrap();
+        assert!(!second.created);
+        assert_eq!(second.snapshot, first.snapshot);
+        let milestone = store
+            .write_snapshot(input(
+                &root,
+                SnapshotKind::Milestone,
+                Timestamp::from_millis(T + 2000),
+            ))
+            .unwrap();
+        assert!(milestone.created);
+        assert_eq!(milestone.snapshot.name.as_deref(), Some("Sent to PI"));
+
+        let list = store.list().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].info, milestone.snapshot);
+        assert_eq!(list[1].info, first.snapshot);
+
+        let content = store.load(&first.snapshot.snapshot_id).unwrap();
+        let paths: Vec<&str> = content.files.keys().map(String::as_str).collect();
+        assert_eq!(paths, ["panelscribe.yaml", "sections/intro.md"]);
+        let blob = content.files["sections/intro.md"].blob;
+        assert_eq!(store.read_blob(blob).unwrap(), b"# Intro\n");
+        assert_eq!(
+            content.manifest.project_id,
+            "3f8e2c1a-9b4d-4e6f-8a2b-7c5d1e0f9a3b"
+        );
+
+        assert!(matches!(
+            store.load("20261214-093000-123-00000000"),
+            Err(HistoryError::NotFound(_))
+        ));
+        assert!(matches!(store.load("../x"), Err(HistoryError::NotFound(_))));
+
+        store
+            .remove_snapshots(std::slice::from_ref(&first.snapshot.snapshot_id))
+            .unwrap();
+        assert_eq!(store.list().unwrap().len(), 1);
+        let size = store.size().unwrap();
+        assert!(size.bytes > 0);
+        assert!(size.object_count >= 5);
+    }
+
+    #[test]
+    fn a_conflict_copy_of_a_reference_is_ignored() {
+        let (dir, root) = project();
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let first = store
+            .write_snapshot(input(&root, SnapshotKind::Auto, Timestamp::from_millis(T)))
+            .unwrap();
+        let folder = store.path().join("refs/panelscribe/snapshots");
+        let id = &first.snapshot.snapshot_id;
+        fs::copy(
+            folder.join(id),
+            folder.join(format!("{id} (Ada's conflicted copy 2026-12-14)")),
+        )
+        .unwrap();
+        fs::write(
+            folder.join("20261214-093000-123-bad00000"),
+            "not a reference",
+        )
+        .unwrap();
+        assert_eq!(store.list().unwrap().len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_execute_bit_and_links_are_handled() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, root) = project();
+        fs::write(root.join("run.sh"), "#!/bin/sh\n").unwrap();
+        fs::set_permissions(root.join("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+        std::os::unix::fs::symlink("sections", root.join("latest")).unwrap();
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let result = store
+            .write_snapshot(input(
+                &root,
+                SnapshotKind::Milestone,
+                Timestamp::from_millis(T),
+            ))
+            .unwrap();
+        assert_eq!(
+            result.skipped_files,
+            vec![SkippedFile {
+                path: "latest".to_owned(),
+                reason: SkipReason::SymbolicLink
+            }]
+        );
+        let content = store.load(&result.snapshot.snapshot_id).unwrap();
+        assert!(content.files["run.sh"].executable);
+        assert!(!content.files["panelscribe.yaml"].executable);
+    }
+
+    #[test]
+    fn hash_only_and_large_files_are_reported() {
+        let (dir, root) = project();
+        fs::write(root.join("big.bin"), vec![7u8; 300]).unwrap();
+        fs::write(root.join("medium.bin"), vec![8u8; 150]).unwrap();
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let mut snapshot_input = input(&root, SnapshotKind::Milestone, Timestamp::from_millis(T));
+        snapshot_input.hash_only_above = 200;
+        snapshot_input.warn_above = 100;
+        let result = store.write_snapshot(snapshot_input).unwrap();
+        assert_eq!(
+            result.large_files,
+            vec![
+                LargeFile {
+                    path: "big.bin".to_owned(),
+                    size: 300,
+                    stored: false
+                },
+                LargeFile {
+                    path: "medium.bin".to_owned(),
+                    size: 150,
+                    stored: true
+                },
+            ]
+        );
+        let content = store.load(&result.snapshot.snapshot_id).unwrap();
+        assert!(!content.files.contains_key("big.bin"));
+        assert_eq!(content.manifest.hash_only_files.len(), 1);
+        assert_eq!(
+            content.manifest.hash_only_files[0].sha256,
+            ContentHash::of_bytes(&[7u8; 300])
+        );
+    }
+
+    #[test]
+    fn the_cache_gives_the_blob_of_an_unchanged_file() {
+        let (dir, root) = project();
+        let old = SystemTime::now() - Duration::from_secs(60);
+        for name in ["panelscribe.yaml", "sections/intro.md"] {
+            File::options()
+                .write(true)
+                .open(root.join(name))
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        }
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let cache = BlobCache::default();
+        let mut first = input(&root, SnapshotKind::Milestone, Timestamp::from_millis(T));
+        first.cache = Some(&cache);
+        store.write_snapshot(first).unwrap();
+        assert_eq!(cache.len(), 2);
+        let mut second = input(
+            &root,
+            SnapshotKind::Milestone,
+            Timestamp::from_millis(T + 1),
+        );
+        second.cache = Some(&cache);
+        let result = store.write_snapshot(second).unwrap();
+        assert!(result.created);
+    }
+}

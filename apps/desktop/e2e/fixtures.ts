@@ -24,10 +24,24 @@ export const EXAMPLE = {
   story: ['X is up in tumours', 'Tumour growth needs X'],
 } as const;
 
+/** The controls of the mock adapter in the page (src/platform/mock-adapter.ts, MockControls). */
+export interface PageMockControls {
+  scenario: string | null;
+  externalWrite(path: string, text: string): void;
+  externalDelete(path: string): void;
+  addConflictCopy(path: string, originalPath: string, provider: string): void;
+  writeLinkedFile(absolutePath: string, text: string): void;
+  readLinkedFile(absolutePath: string): string | null;
+  readFile(path: string): string | null;
+  readRestoredFile(relativePath: string): string | null;
+}
+
 declare global {
   interface Window {
     /** The CSP violations that the init script records. */
     __cspViolations?: string[];
+    /** The controls of the mock adapter. Only the browser build has them. */
+    __panelscribeMock?: PageMockControls;
   }
 }
 
@@ -92,4 +106,34 @@ export async function runCommand(page: Page, label: string): Promise<void> {
   await page.keyboard.type(label);
   await page.keyboard.press('Enter');
   await expect(palette).toBeHidden();
+}
+
+/** Open the application with a scenario of the mock adapter and open the example project. */
+export async function openScenario(page: Page, scenario: string): Promise<void> {
+  await page.goto(`/?mockScenario=${scenario}`);
+  await expect(page.getByRole('banner')).toBeVisible();
+  await page.getByRole('button', { name: text('start.open'), exact: true }).click();
+}
+
+/** Simulate a different program that writes a project file. */
+export async function externalWrite(page: Page, path: string, content: string): Promise<void> {
+  await page.evaluate(([file, value]) => window.__panelscribeMock?.externalWrite(file, value), [
+    path,
+    content,
+  ] as const);
+}
+
+/** Read a project file from the mock adapter. */
+export async function readMockFile(page: Page, path: string): Promise<string> {
+  const content = await page.evaluate((file) => window.__panelscribeMock?.readFile(file), path);
+  if (typeof content !== 'string') throw new Error(`The mock project has no file ${path}.`);
+  return content;
+}
+
+/** Open the Inspector and select a tab. */
+export async function showInspectorTab(page: Page, tab: string): Promise<void> {
+  const toggle = page.getByRole('button', { name: text('topbar.inspector'), exact: true });
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await page.getByRole('tab', { name: tab }).click();
+  await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
 }

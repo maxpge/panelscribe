@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keep-recovered-edits"
+description = "Enables the keep_recovered_edits command without any pre-configured scope."
+commands.allow = ["keep_recovered_edits"]
+
+[[permission]]
+identifier = "deny-keep-recovered-edits"
+description = "Denies the keep_recovered_edits command without any pre-configured scope."
+commands.deny = ["keep_recovered_edits"]

@@ -7,6 +7,8 @@ export interface TopBarProps {
   projectName: string | null;
   /** The journal profile ID of the open project, or null. */
   profile: string | null;
+  /** True if the open project is read-only. */
+  readOnly: boolean;
   inspectorOpen: boolean;
   /** The element ID of the inspector. */
   inspectorId: string;
@@ -19,6 +21,7 @@ export interface TopBarProps {
 export function TopBar({
   projectName,
   profile,
+  readOnly,
   inspectorOpen,
   inspectorId,
   shortcut,
@@ -34,6 +37,11 @@ export function TopBar({
         </span>
       </div>
       <div className="topbar-items">
+        {readOnly && (
+          <span className="tag tag-strong" data-testid="read-only-tag">
+            {t('session.read_only')}
+          </span>
+        )}
         {profile !== null && (
           <span className="tag" title={t('topbar.profile_title')}>
             {t('topbar.profile', { profile })}

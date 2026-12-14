@@ -10,8 +10,30 @@ mod ipc_tests;
 #[cfg(target_os = "linux")]
 mod linux_rendering;
 mod project_roots;
+mod session_commands;
 
-use tauri::{Manager, Runtime};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+
+use panelscribe_backend::appdata::AppData;
+use panelscribe_backend::clock::SystemClock;
+use panelscribe_backend::cloud::CloudContext;
+use panelscribe_backend::session::SessionManager;
+use tauri::{Manager, RunEvent, Runtime};
+
+/// The time between two calls of `tick` (`docs/M1-DESIGN.md`, Section 11.4).
+const TICK_INTERVAL: Duration = Duration::from_secs(60);
+
+/// The location of the application data folder.
+#[derive(Clone, Debug)]
+pub enum AppDataLocation {
+    /// `app_local_data_dir` of Tauri. The application uses it.
+    System,
+    /// A fixed folder. The IPC tests use a temporary folder.
+    #[cfg_attr(not(test), allow(dead_code))]
+    Fixed(PathBuf),
+}
 
 fn main() {
     // Set the variables before Tauri starts and before other threads exist.
@@ -24,22 +46,110 @@ fn main() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build());
-    add_commands(builder)
-        .run(tauri::generate_context!())
+    let app = add_commands(builder, AppDataLocation::System, true)
+        .build(tauri::generate_context!())
         .expect("the Tauri application did not start");
+    app.run(|app, event| {
+        if let RunEvent::Exit = event {
+            // A final snapshot for each changed project, then the locks go.
+            app.state::<session_commands::Manager>().close_all();
+        }
+    });
 }
 
 /// Add the dialog plugin, the state and the IPC commands. The IPC tests use the same function.
-fn add_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
-    builder
+///
+/// `tick` starts the thread that calls `tick_all` each 60 s. The IPC tests do not start it.
+/// Tauri runs `setup` when the event loop starts. The IPC tests do not run the event loop, so a fixed
+/// folder gives the state immediately.
+fn add_commands<R: Runtime>(
+    builder: tauri::Builder<R>,
+    location: AppDataLocation,
+    tick: bool,
+) -> tauri::Builder<R> {
+    let roots = project_roots::ProjectRoots::default();
+    let builder = builder
         // Only Rust uses the dialog plugin. The frontend has no dialog permission.
         .plugin(tauri_plugin_dialog::init())
-        .manage(project_roots::ProjectRoots::default())
+        .manage(roots.clone())
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             commands::select_project_folder,
             commands::read_project_file,
-        ])
+            session_commands::list_project_dir,
+            session_commands::open_project,
+            session_commands::close_project,
+            session_commands::list_recent_projects,
+            session_commands::forget_recent_project,
+            session_commands::assign_new_project_id,
+            session_commands::read_project_text,
+            session_commands::write_project_file,
+            session_commands::record_edit,
+            session_commands::create_project_folder,
+            session_commands::delete_to_trash,
+            session_commands::list_trash,
+            session_commands::restore_from_trash,
+            session_commands::take_snapshot,
+            session_commands::save_milestone,
+            session_commands::list_snapshots,
+            session_commands::restore_snapshot,
+            session_commands::get_history_size,
+            session_commands::set_history_location,
+            session_commands::get_recovery_state,
+            session_commands::keep_recovered_edits,
+            session_commands::discard_recovered_edits,
+            session_commands::dismiss_interrupted_change,
+            session_commands::begin_bulk_change,
+            session_commands::end_bulk_change,
+            session_commands::subscribe_project_events,
+            session_commands::unsubscribe_project_events,
+        ]);
+    match location {
+        AppDataLocation::Fixed(folder) => builder.manage(new_manager(folder, &roots, tick)),
+        AppDataLocation::System => builder.setup(move |app| {
+            let folder = app.path().app_local_data_dir()?;
+            app.manage(new_manager(folder, &roots, tick));
+            Ok(())
+        }),
+    }
+}
+
+/// Make the session manager. The roots of the recent projects become permitted roots (IPC.md,
+/// Section 1.2).
+fn new_manager(
+    folder: PathBuf,
+    roots: &project_roots::ProjectRoots,
+    tick: bool,
+) -> session_commands::Manager {
+    let manager: session_commands::Manager = Arc::new(SessionManager::new(
+        AppData::new(folder),
+        Arc::new(SystemClock),
+        CloudContext::current(),
+    ));
+    for project in manager.recent_projects() {
+        roots.allow(Path::new(&project.root));
+    }
+    if tick && let Err(error) = start_tick(Arc::downgrade(&manager)) {
+        // Without the thread, the application works but makes no automatic snapshots.
+        eprintln!("panelscribe: the tick thread did not start: {error}");
+    }
+    manager
+}
+
+/// Start the thread that calls `tick_all` each 60 s. The thread stops when the manager goes away.
+fn start_tick(manager: Weak<SessionManager>) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name("panelscribe-tick".to_owned())
+        .spawn(move || {
+            loop {
+                std::thread::sleep(TICK_INTERVAL);
+                match manager.upgrade() {
+                    Some(manager) => manager.tick_all(),
+                    None => break,
+                }
+            }
+        })
+        .map(|_| ())
 }
 
 /// Show the main window and give it the focus.

@@ -16,6 +16,7 @@ import {
 } from '@panelscribe/core';
 import { createAdapterReader, readTextOrNull } from '../platform/project-reader';
 import type { DesktopAdapter } from '../platform/types';
+import { createCachedReader, type ProjectCache } from './project-cache';
 
 /** An open project. */
 export interface OpenProject {
@@ -24,6 +25,7 @@ export interface OpenProject {
   /**
    * "full": validateProjectFolder() checked all files.
    * "partial": the adapter cannot list folders. The application checked only panelscribe.yaml and the Result files of the story.
+   * Both M1 adapters can list folders. The partial check is for an adapter with no listProjectDir().
    */
   check: 'full' | 'partial';
   report: ValidationReport;
@@ -132,9 +134,19 @@ async function partialCheck(adapter: DesktopAdapter, root: string): Promise<Vali
   return makeReport(issues, index);
 }
 
-/** Read and check the project in the folder root. */
-export async function loadProject(adapter: DesktopAdapter, root: string): Promise<OpenProject> {
-  const reader = createAdapterReader(adapter, root);
+/**
+ * Read and check the project in the folder root.
+ * With a cache, the function reads only the files and folders that are not in the cache.
+ */
+export async function loadProject(
+  adapter: DesktopAdapter,
+  root: string,
+  cache?: ProjectCache,
+): Promise<OpenProject> {
+  const reader =
+    cache === undefined
+      ? createAdapterReader(adapter, root)
+      : createCachedReader(adapter, root, cache);
   if (reader === null) {
     return { root, check: 'partial', report: await partialCheck(adapter, root) };
   }

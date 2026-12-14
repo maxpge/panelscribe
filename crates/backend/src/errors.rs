@@ -9,51 +9,85 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-/// A stable error code. The JSON form is the dotted code from `docs/IPC.md`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ErrorCode {
-    /// The path goes outside the project root.
-    #[serde(rename = "path.outside_project")]
-    PathOutsideProject,
-    /// The file does not exist.
-    #[serde(rename = "path.not_found")]
-    PathNotFound,
-    /// The file is not valid UTF-8 text.
-    #[serde(rename = "path.not_utf8")]
-    PathNotUtf8,
-    /// A different input or output error.
-    #[serde(rename = "io.failed")]
-    IoFailed,
+/// Declare the error codes with their dotted JSON form and their default message key.
+macro_rules! error_codes {
+    ($( $(#[$doc:meta])* $variant:ident => $code:literal, $key:literal; )*) => {
+        /// A stable error code. The JSON form is the dotted code from `docs/IPC.md`.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        pub enum ErrorCode {
+            $( $(#[$doc])* #[serde(rename = $code)] $variant, )*
+        }
+
+        impl ErrorCode {
+            /// All error codes of `docs/IPC.md`, Section 9.1.
+            pub const ALL: &'static [ErrorCode] = &[ $( ErrorCode::$variant, )* ];
+
+            /// The dotted code, for example `path.not_found`.
+            pub fn as_str(self) -> &'static str {
+                match self { $( ErrorCode::$variant => $code, )* }
+            }
+
+            /// The default key of the message in the ui-text catalog (`docs/IPC.md`, Section 9.2).
+            pub fn message_key(self) -> &'static str {
+                match self { $( ErrorCode::$variant => $key, )* }
+            }
+        }
+    };
 }
 
-impl ErrorCode {
-    /// All error codes of milestone M0.
-    pub const ALL: [ErrorCode; 4] = [
-        ErrorCode::PathOutsideProject,
-        ErrorCode::PathNotFound,
-        ErrorCode::PathNotUtf8,
-        ErrorCode::IoFailed,
-    ];
-
-    /// The dotted code, for example `path.not_found`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ErrorCode::PathOutsideProject => "path.outside_project",
-            ErrorCode::PathNotFound => "path.not_found",
-            ErrorCode::PathNotUtf8 => "path.not_utf8",
-            ErrorCode::IoFailed => "io.failed",
-        }
-    }
-
-    /// The key of the message in the ui-text catalog (`en/common.json`).
-    pub fn message_key(self) -> &'static str {
-        match self {
-            ErrorCode::PathOutsideProject => "error.path_outside_project",
-            ErrorCode::PathNotFound => "error.path_not_found",
-            ErrorCode::PathNotUtf8 => "error.path_not_utf8",
-            ErrorCode::IoFailed => "error.io_failed",
-        }
-    }
+error_codes! {
+    /// The path goes outside the project root.
+    PathOutsideProject => "path.outside_project", "error.path_outside_project";
+    /// The file does not exist.
+    PathNotFound => "path.not_found", "error.path_not_found";
+    /// The file is not valid UTF-8 text.
+    PathNotUtf8 => "path.not_utf8", "error.path_not_utf8";
+    /// The path is in `.panelscribe/`, contains a `.git` part or contains a hidden part.
+    PathReserved => "path.reserved", "error.path_reserved";
+    /// The target path is not free.
+    PathExists => "path.exists", "error.path_exists";
+    /// A part of the path does not agree with the Windows name rules.
+    PathInvalidName => "path.invalid_name", "error.name_invalid_character";
+    /// A new folder name is not a valid ID.
+    IdInvalid => "id.invalid", "id.problem.invalid_character";
+    /// The condition of a write is false.
+    FileConflict => "file.conflict", "error.file_conflict";
+    /// A different input or output error.
+    IoFailed => "io.failed", "error.io_failed";
+    /// A different program holds the file, also after all retries.
+    IoLocked => "io.locked", "error.file_locked";
+    /// The disk has no free space.
+    IoDiskFull => "io.disk_full", "error.disk_full";
+    /// The session ID is unknown or closed.
+    SessionNotFound => "session.not_found", "error.session_not_found";
+    /// The folder has no `panelscribe.yaml`.
+    ProjectFileMissing => "project.file_missing", "validate.project_file_missing";
+    /// The session is read-only.
+    ProjectReadOnly => "project.read_only", "error.project_read_only_file_invalid";
+    /// The backend cannot change the `project_id` line, or no other folder has the same ID.
+    ProjectIdNotEditable => "project.id_not_editable", "error.project_id_not_editable";
+    /// The snapshot ID is unknown.
+    HistoryNotFound => "history.not_found", "error.snapshot_not_found";
+    /// The history store cannot open or read an object.
+    HistoryDamaged => "history.damaged", "error.history_damaged";
+    /// A different operation used the history store for more than 30 s.
+    HistoryBusy => "history.busy", "error.history_busy";
+    /// A snapshot refers to an object that the store does not contain.
+    HistoryObjectMissing => "history.object_missing", "error.history_object_missing";
+    /// The milestone name is not valid.
+    HistoryNameInvalid => "history.name_invalid", "error.milestone_name_empty";
+    /// The trash entry ID is unknown.
+    TrashNotFound => "trash.not_found", "error.trash_entry_not_found";
+    /// The edit ID is unknown.
+    RecoveryNotFound => "recovery.not_found", "error.recovered_edit_not_found";
+    /// A change of many files is active.
+    BulkActive => "bulk.active", "error.bulk_change_active";
+    /// No change of many files is active.
+    BulkNotActive => "bulk.not_active", "error.bulk_change_not_active";
+    /// The watcher cannot start or stopped.
+    WatcherFailed => "watcher.failed", "error.watcher_failed";
+    /// Only the adapter stubs of the frontend use this code.
+    AppNotImplemented => "app.not_implemented", "error.not_implemented";
 }
 
 impl fmt::Display for ErrorCode {
@@ -75,14 +109,59 @@ pub mod message_keys {
     pub const NOT_A_FILE: &str = "error.not_a_file";
     /// `io.failed`: the file is larger than the read limit.
     pub const FILE_TOO_LARGE: &str = "error.file_too_large";
+    /// `io.failed`: the folder has too many names.
+    pub const FOLDER_TOO_LARGE: &str = "error.folder_too_large";
+    /// `path.reserved`: a part of the path starts with a dot.
+    pub const PATH_HIDDEN: &str = "error.path_hidden";
+    /// `path.invalid_name`: a Windows device name.
+    pub const NAME_WINDOWS_RESERVED: &str = "error.name_windows_reserved";
+    /// `path.invalid_name`: a character that Windows does not accept.
+    pub const NAME_INVALID_CHARACTER: &str = "error.name_invalid_character";
+    /// `path.invalid_name`: the name ends with a dot or a space.
+    pub const NAME_TRAILING_DOT_OR_SPACE: &str = "error.name_trailing_dot_or_space";
+    /// `path.invalid_name`: the name is too long.
+    pub const NAME_TOO_LONG: &str = "error.name_too_long";
+    /// `path.invalid_name`: the relative path is too long.
+    pub const PATH_TOO_LONG: &str = "error.path_too_long";
+    /// `project.read_only`: the format version is newer.
+    pub const READ_ONLY_FORMAT_TOO_NEW: &str = "error.project_read_only_format_too_new";
+    /// `project.read_only`: the format version is older.
+    pub const READ_ONLY_NEEDS_MIGRATION: &str = "error.project_read_only_needs_migration";
+    /// `project.read_only`: `panelscribe.yaml` is not valid.
+    pub const READ_ONLY_FILE_INVALID: &str = "error.project_read_only_file_invalid";
+    /// `project.read_only`: a different process has the project open.
+    pub const READ_ONLY_LOCKED: &str = "error.project_read_only_locked";
+    /// `project.id_not_editable`: no other folder has the same project ID.
+    pub const PROJECT_ID_NOT_SHARED: &str = "error.project_id_not_shared";
+    /// `history.name_invalid`: the name is empty.
+    pub const MILESTONE_NAME_EMPTY: &str = "error.milestone_name_empty";
+    /// `history.name_invalid`: the name is too long.
+    pub const MILESTONE_NAME_TOO_LONG: &str = "error.milestone_name_too_long";
+    /// `history.name_invalid`: the name has a line break or a control character.
+    pub const MILESTONE_NAME_INVALID_CHARACTER: &str = "error.milestone_name_invalid_character";
 
     /// All specific message keys.
-    pub const ALL: [&str; 5] = [
+    pub const ALL: [&str; 20] = [
         DIALOG_FAILED,
         PATH_NOT_UNICODE,
         ROOT_NOT_SELECTED,
         NOT_A_FILE,
         FILE_TOO_LARGE,
+        FOLDER_TOO_LARGE,
+        PATH_HIDDEN,
+        NAME_WINDOWS_RESERVED,
+        NAME_INVALID_CHARACTER,
+        NAME_TRAILING_DOT_OR_SPACE,
+        NAME_TOO_LONG,
+        PATH_TOO_LONG,
+        READ_ONLY_FORMAT_TOO_NEW,
+        READ_ONLY_NEEDS_MIGRATION,
+        READ_ONLY_FILE_INVALID,
+        READ_ONLY_LOCKED,
+        PROJECT_ID_NOT_SHARED,
+        MILESTONE_NAME_EMPTY,
+        MILESTONE_NAME_TOO_LONG,
+        MILESTONE_NAME_INVALID_CHARACTER,
     ];
 }
 
@@ -220,6 +299,155 @@ impl AdapterError {
     }
 }
 
+/// Constructors for the errors of milestone M1 (`docs/IPC.md`, Section 9.2).
+impl AdapterError {
+    /// The folder has more than `limit` names. The code is `io.failed`.
+    pub fn folder_too_large(path: &str, limit: i64) -> Self {
+        AdapterError::with_message_key(ErrorCode::IoFailed, message_keys::FOLDER_TOO_LARGE)
+            .with_param("path", path)
+            .with_param("limit", limit)
+    }
+
+    /// The path is in `.panelscribe/` or contains a `.git` part.
+    pub fn path_reserved(path: &str) -> Self {
+        AdapterError::for_path(ErrorCode::PathReserved, path)
+    }
+
+    /// A part of the path starts with a dot. The code is `path.reserved`.
+    pub fn path_hidden(path: &str) -> Self {
+        AdapterError::with_message_key(ErrorCode::PathReserved, message_keys::PATH_HIDDEN)
+            .with_param("path", path)
+    }
+
+    /// The target path is not free.
+    pub fn path_exists(path: &str) -> Self {
+        AdapterError::for_path(ErrorCode::PathExists, path)
+    }
+
+    /// The condition of a write is false.
+    pub fn file_conflict(path: &str) -> Self {
+        AdapterError::for_path(ErrorCode::FileConflict, path)
+    }
+
+    /// A new folder name is not a valid ID. `reason` is a reason of `docs/FORMAT.md`, Section 3.
+    pub fn id_invalid(id: &str, reason: &str) -> Self {
+        AdapterError::with_message_key(ErrorCode::IdInvalid, &format!("id.problem.{reason}"))
+            .with_param("id", id)
+    }
+
+    /// The session ID is unknown or closed.
+    pub fn session_not_found() -> Self {
+        AdapterError::new(ErrorCode::SessionNotFound)
+    }
+
+    /// The folder has no `panelscribe.yaml`.
+    pub fn project_file_missing() -> Self {
+        AdapterError::new(ErrorCode::ProjectFileMissing)
+    }
+
+    /// The snapshot ID is unknown.
+    pub fn snapshot_not_found(snapshot_id: &str) -> Self {
+        AdapterError::new(ErrorCode::HistoryNotFound).with_param("snapshotId", snapshot_id)
+    }
+
+    /// The history store has damage. `path` is the absolute path of the store.
+    pub fn history_damaged(path: &str) -> Self {
+        AdapterError::for_path(ErrorCode::HistoryDamaged, path)
+    }
+
+    /// A different operation uses the history store.
+    pub fn history_busy() -> Self {
+        AdapterError::new(ErrorCode::HistoryBusy)
+    }
+
+    /// A snapshot refers to an object that the store does not contain.
+    pub fn history_object_missing(snapshot_id: &str) -> Self {
+        AdapterError::new(ErrorCode::HistoryObjectMissing).with_param("snapshotId", snapshot_id)
+    }
+
+    /// The trash entry ID is unknown.
+    pub fn trash_not_found(entry_id: &str) -> Self {
+        AdapterError::new(ErrorCode::TrashNotFound).with_param("entryId", entry_id)
+    }
+
+    /// The edit ID is unknown.
+    pub fn recovered_edit_not_found(edit_id: &str) -> Self {
+        AdapterError::new(ErrorCode::RecoveryNotFound).with_param("editId", edit_id)
+    }
+
+    /// A change of many files is active.
+    pub fn bulk_active() -> Self {
+        AdapterError::new(ErrorCode::BulkActive)
+    }
+
+    /// No change of many files is active.
+    pub fn bulk_not_active() -> Self {
+        AdapterError::new(ErrorCode::BulkNotActive)
+    }
+
+    /// The watcher cannot start or stopped.
+    pub fn watcher_failed() -> Self {
+        AdapterError::new(ErrorCode::WatcherFailed)
+    }
+
+    /// The backend cannot change the `project_id` line.
+    pub fn project_id_not_editable() -> Self {
+        AdapterError::new(ErrorCode::ProjectIdNotEditable)
+    }
+
+    /// No other project folder has the same `project_id`. The code is `project.id_not_editable`.
+    pub fn project_id_not_shared() -> Self {
+        AdapterError::with_message_key(
+            ErrorCode::ProjectIdNotEditable,
+            message_keys::PROJECT_ID_NOT_SHARED,
+        )
+    }
+
+    /// The milestone name is empty. The code is `history.name_invalid`.
+    pub fn milestone_name_empty() -> Self {
+        AdapterError::with_message_key(
+            ErrorCode::HistoryNameInvalid,
+            message_keys::MILESTONE_NAME_EMPTY,
+        )
+    }
+
+    /// The milestone name has more than `limit` characters.
+    pub fn milestone_name_too_long(limit: i64) -> Self {
+        AdapterError::with_message_key(
+            ErrorCode::HistoryNameInvalid,
+            message_keys::MILESTONE_NAME_TOO_LONG,
+        )
+        .with_param("limit", limit)
+    }
+
+    /// The milestone name has a line break or a control character.
+    pub fn milestone_name_invalid_character() -> Self {
+        AdapterError::with_message_key(
+            ErrorCode::HistoryNameInvalid,
+            message_keys::MILESTONE_NAME_INVALID_CHARACTER,
+        )
+    }
+
+    /// Map an input or output error to the error of `docs/M1-DESIGN.md`, Section 4.4.
+    /// `path` is the relative path for the message. Never give a path of the application data folder.
+    pub fn from_io(error: &std::io::Error, path: &str) -> Self {
+        use std::io::ErrorKind;
+        match error.kind() {
+            ErrorKind::NotFound | ErrorKind::NotADirectory => AdapterError::not_found(path),
+            ErrorKind::StorageFull => AdapterError::for_path(ErrorCode::IoDiskFull, path),
+            ErrorKind::InvalidData => AdapterError::not_utf8(path),
+            _ if is_windows_lock_error(error) => AdapterError::for_path(ErrorCode::IoLocked, path),
+            _ => AdapterError::io_failed(path),
+        }
+    }
+}
+
+/// True for the Windows errors 32 (`ERROR_SHARING_VIOLATION`) and 33 (`ERROR_LOCK_VIOLATION`).
+/// The function compares the raw codes only on Windows. Other systems use these numbers for other errors.
+fn is_windows_lock_error(error: &std::io::Error) -> bool {
+    cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33))
+}
+
 impl fmt::Display for AdapterError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ({})", self.code, self.message_key)?;
@@ -275,7 +503,8 @@ mod tests {
 
     #[test]
     fn each_code_has_the_dotted_json_form() {
-        for code in ErrorCode::ALL {
+        assert_eq!(ErrorCode::ALL.len(), 26);
+        for &code in ErrorCode::ALL {
             let text = serde_json::to_string(&code).unwrap();
             assert_eq!(text, format!("\"{}\"", code.as_str()));
         }
@@ -379,9 +608,37 @@ mod tests {
     fn each_placeholder_of_a_specific_message_has_a_parameter() {
         let catalog_dir =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/core/src/ui-text/en");
-        let text = std::fs::read_to_string(catalog_dir.join("common.json")).unwrap();
-        let map: BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
+        let mut map: BTreeMap<String, String> = BTreeMap::new();
+        for file in ["common.json", "app.json"] {
+            let text = std::fs::read_to_string(catalog_dir.join(file)).unwrap();
+            let part: BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
+            map.extend(part);
+        }
         for error in [
+            AdapterError::folder_too_large("a", 20_000),
+            AdapterError::path_reserved("a"),
+            AdapterError::path_hidden("a"),
+            AdapterError::path_exists("a"),
+            AdapterError::file_conflict("a"),
+            AdapterError::id_invalid("A", "uppercase"),
+            AdapterError::session_not_found(),
+            AdapterError::project_file_missing(),
+            AdapterError::snapshot_not_found("x"),
+            AdapterError::history_damaged("/a"),
+            AdapterError::history_busy(),
+            AdapterError::history_object_missing("x"),
+            AdapterError::trash_not_found("x"),
+            AdapterError::recovered_edit_not_found("x"),
+            AdapterError::bulk_active(),
+            AdapterError::bulk_not_active(),
+            AdapterError::watcher_failed(),
+            AdapterError::project_id_not_editable(),
+            AdapterError::project_id_not_shared(),
+            AdapterError::milestone_name_empty(),
+            AdapterError::milestone_name_too_long(100),
+            AdapterError::milestone_name_invalid_character(),
+            AdapterError::for_path(ErrorCode::IoLocked, "a"),
+            AdapterError::for_path(ErrorCode::IoDiskFull, "a"),
             AdapterError::dialog_failed(),
             AdapterError::path_not_unicode(Path::new("/a")),
             AdapterError::root_not_selected("/a"),
@@ -400,6 +657,31 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn io_errors_map_to_the_codes_of_the_design() {
+        use std::io;
+        let cases = [
+            (io::Error::from(io::ErrorKind::NotFound), "path.not_found"),
+            (io::Error::from(io::ErrorKind::StorageFull), "io.disk_full"),
+            (io::Error::from(io::ErrorKind::InvalidData), "path.not_utf8"),
+            (io::Error::from(io::ErrorKind::CrossesDevices), "io.failed"),
+            (
+                io::Error::from(io::ErrorKind::PermissionDenied),
+                "io.failed",
+            ),
+        ];
+        for (error, code) in cases {
+            assert_eq!(AdapterError::from_io(&error, "a.md").code.as_str(), code);
+        }
+        let locked = AdapterError::from_io(&io::Error::from_raw_os_error(32), "a.md");
+        let expected = if cfg!(windows) {
+            "io.locked"
+        } else {
+            "io.failed"
+        };
+        assert_eq!(locked.code.as_str(), expected);
     }
 
     #[test]

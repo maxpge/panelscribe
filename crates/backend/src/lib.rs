@@ -2,14 +2,34 @@
 //!
 //! This crate has no Tauri dependency. Thus `cargo test` runs it alone.
 //! The Tauri shell (`apps/desktop/src-tauri`) calls these functions from its commands.
+//! `docs/M1-DESIGN.md` gives the design of the project store (milestone M1).
 
 pub mod app_info;
+pub mod appdata;
 pub mod atomic;
+pub mod bulk;
+pub mod clock;
+pub mod cloud;
+pub mod conflicts;
 pub mod errors;
+pub mod events;
+pub mod exclude;
+pub mod hash;
+pub mod history;
 pub mod ids;
+pub mod names;
 pub mod paths;
+pub mod project_fs;
+pub mod project_head;
 pub mod read_text;
+pub mod recovery;
+pub mod session;
 pub mod sidecar;
+#[doc(hidden)]
+pub mod test_support;
+pub mod trash;
+pub mod types;
+pub mod watcher;
 
 pub use app_info::{AppInfo, Platform, SidecarStatus};
 pub use errors::{AdapterError, ErrorCode};

@@ -21,7 +21,7 @@
     "format:check": "prettier --check .",
     "test:e2e": "npm run test:e2e -w apps/desktop",
     "check:text": "node packages/cli/dist/main.js check-text",
-    "check:text:docs": "node packages/cli/dist/main.js check-text README.md docs/BUILD.md docs/FORMAT.md docs/IPC.md docs/SECURITY.md docs/glossary.md docs/installer-sizes.md docs/text-standard.md apps/desktop/README.md fixtures/projects/README.md packages/core/src/ui-text/README.md",
+    "check:text:docs": "node packages/cli/dist/main.js check-text README.md docs/BUILD.md docs/FORMAT.md docs/IPC.md docs/M1-DESIGN.md docs/SECURITY.md docs/demo/M0.md docs/demo/M1.md docs/glossary.md docs/installer-sizes.md docs/text-standard.md apps/desktop/README.md fixtures/projects/README.md packages/core/src/ui-text/README.md",
     "check:licences": "node scripts/check-licences.mjs",
     "notices": "node scripts/check-licences.mjs --write-notices",
     "fetch-sidecars": "node scripts/fetch-sidecars.mjs"

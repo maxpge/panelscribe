@@ -1,8 +1,11 @@
-//! The project folders that the user selected in the folder dialog.
+//! The permitted project roots (`docs/IPC.md`, Section 1.2).
 //!
-//! `read_project_file` gets the project root from the frontend. The backend does not trust this value.
-//! It reads files only in a root that the user selected with `select_project_folder` in this session.
-//! Thus a script in the WebView cannot read files from a different folder.
+//! `read_project_file`, `list_project_dir` and `open_project` get the project root from the frontend.
+//! The backend does not trust this value. It accepts only a root that the user selected with
+//! `select_project_folder` in this session, or a root from the list of recent projects. The shell adds
+//! the recent roots at the start, in `list_recent_projects` and in `open_project`.
+//! `forget_recent_project` removes the root. Thus a script in the WebView cannot read files from a
+//! different folder.
 
 use std::collections::HashSet;
 use std::fs;
@@ -23,6 +26,14 @@ impl ProjectRoots {
     pub fn allow(&self, root: &Path) {
         let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
         self.lock().insert(canonical);
+    }
+
+    /// Remove a root, for example after `forget_recent_project`.
+    pub fn forget(&self, root: &Path) {
+        let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+        let mut roots = self.lock();
+        roots.remove(&canonical);
+        roots.remove(root);
     }
 
     /// Return true if the user selected this root before.
@@ -123,6 +134,15 @@ mod tests {
             .read_text(other.to_str().unwrap(), "abstract.md")
             .unwrap();
         assert_eq!(text, "Text.\n");
+    }
+
+    #[test]
+    fn a_forgotten_root_is_refused() {
+        let dir = project();
+        let roots = ProjectRoots::default();
+        roots.allow(dir.path());
+        roots.forget(dir.path());
+        assert!(!roots.is_allowed(dir.path()));
     }
 
     #[test]

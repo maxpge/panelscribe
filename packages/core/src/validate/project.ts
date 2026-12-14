@@ -35,6 +35,13 @@ import {
 } from '../parse/files.js';
 import { makeIssue, type ValidationIssue } from './issues.js';
 import type { ProjectReader } from './reader.js';
+import {
+  MAX_NAME_UTF16,
+  MAX_RELATIVE_PATH_UTF16,
+  checkWindowsName,
+  displayCharacter,
+  isSystemFileName,
+} from './windows-names.js';
 
 /** One file of the project and its parsed data. "data" is null if the file has errors. */
 export interface IndexedItem<T> {
@@ -108,6 +115,13 @@ class Checker {
     const visible = names ? names.filter((name) => !name.startsWith('.')).sort() : null;
     this.listings.set(dir, visible);
     return visible;
+  }
+
+  /** Give each folder that the check listed, and the visible names in it. */
+  listedFolders(): [string, string[]][] {
+    const folders: [string, string[]][] = [];
+    for (const [dir, names] of this.listings) if (names !== null) folders.push([dir, names]);
+    return folders;
   }
 
   async exists(path: string): Promise<boolean> {
@@ -302,6 +316,9 @@ export async function validateProjectFolder(reader: ProjectReader): Promise<Vali
   // 7. Checks between files.
   checkLinks(checker, index);
 
+  // 8. Names that Windows does not accept, in each folder that the check listed.
+  checkWindowsNames(checker);
+
   return makeReport(checker.issues, index);
 }
 
@@ -441,6 +458,43 @@ function checkLinks(checker: Checker, index: ProjectIndex): void {
           parent: data.parent,
         }),
       );
+    }
+  }
+}
+
+/** The message keys of the Windows name problems. docs/IPC.md, Section 9.2, gives the same keys. */
+const WINDOWS_NAME_KEYS = {
+  windows_reserved: 'error.name_windows_reserved',
+  invalid_character: 'error.name_invalid_character',
+  trailing_dot_or_space: 'error.name_trailing_dot_or_space',
+  name_too_long: 'error.name_too_long',
+} as const;
+
+/**
+ * Give a warning "name.windows" for each listed file or folder with a name that Windows does not accept.
+ * The check examines only the folders that the other checks listed. It does not read the full folder tree.
+ */
+function checkWindowsNames(checker: Checker): void {
+  for (const [dir, names] of checker.listedFolders()) {
+    for (const name of names) {
+      if (isSystemFileName(name)) continue;
+      const path = dir === '' ? name : `${dir}/${name}`;
+      const check = checkWindowsName(name);
+      if (check !== null) {
+        const params: Record<string, string | number> = { path, name };
+        if (check.character !== undefined) params.character = displayCharacter(check.character);
+        if (check.problem === 'name_too_long') params.limit = MAX_NAME_UTF16;
+        checker.add(
+          makeIssue('name.windows', 'warning', path, WINDOWS_NAME_KEYS[check.problem], params),
+        );
+      } else if (path.length > MAX_RELATIVE_PATH_UTF16) {
+        checker.add(
+          makeIssue('name.windows', 'warning', path, 'error.path_too_long', {
+            path,
+            limit: MAX_RELATIVE_PATH_UTF16,
+          }),
+        );
+      }
     }
   }
 }

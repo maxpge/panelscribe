@@ -1,7 +1,7 @@
 # Security rules of the desktop application
 
 This document gives the security rules of the Tauri shell and the Rust backend.
-It applies from milestone M0.
+It applies from milestone M0. Milestone M1 adds the project store: sessions, writes, the trash, the history store and the recovery log.
 
 ## 1. Threat
 
@@ -12,7 +12,7 @@ The application obeys these rules:
 
 1. Text and images from a project never run as script.
 2. The frontend (the WebView) cannot read or write files directly.
-3. Only the Rust backend reads files, and only inside a project folder that the user selected.
+3. Only the Rust backend reads and writes files, and only inside a permitted project folder (Section 4).
 4. Only the Rust backend starts programs. It starts only the pinned sidecars, with fixed argument lists.
 
 If a harmful script runs in the WebView, rules 2 to 4 limit the damage.
@@ -80,10 +80,39 @@ It applies only to the window `main` and only to the local application content.
 |---|---|---|
 | `allow-get-app-info` | `get_app_info` | Show the application version and the status of the sidecars. |
 | `allow-select-project-folder` | `select_project_folder` | Open a project. Rust shows the folder dialog. |
-| `allow-read-project-file` | `read_project_file` | Read one UTF-8 text file in a project folder that the user selected. |
+| `allow-read-project-file` | `read_project_file` | Read one UTF-8 text file in a permitted project folder. |
+| `allow-list-project-dir` | `list_project_dir` | List the names in a folder of a permitted project folder. The backend refuses the list of a hidden folder. |
+| `allow-open-project` | `open_project` | Open a session for a permitted project folder. |
+| `allow-close-project` | `close_project` | Close a session. |
+| `allow-list-recent-projects` | `list_recent_projects` | Show the recent projects on the start screen. |
+| `allow-forget-recent-project` | `forget_recent_project` | Remove an entry from the recent projects. The folder does not change. |
+| `allow-assign-new-project-id` | `assign_new_project_id` | Give a new ID to a copy of a project folder. |
+| `allow-read-project-text` | `read_project_text` | Read a text file of the session and its hash. |
+| `allow-write-project-file` | `write_project_file` | Save a text file of the session with a condition. |
+| `allow-record-edit` | `record_edit` | Keep text that the user did not save in the recovery log. |
+| `allow-create-project-folder` | `create_project_folder` | Make a folder with a valid ID in the project. |
+| `allow-delete-to-trash` | `delete_to_trash` | Move a file or a folder to the project trash. |
+| `allow-list-trash` | `list_trash` | Show the project trash. |
+| `allow-restore-from-trash` | `restore_from_trash` | Move an item from the trash back to its path. |
+| `allow-take-snapshot` | `take_snapshot` | Take a snapshot of the kind `auto` or `before-export`. |
+| `allow-save-milestone` | `save_milestone` | Take a snapshot with a name. |
+| `allow-list-snapshots` | `list_snapshots` | Show the history. |
+| `allow-restore-snapshot` | `restore_snapshot` | Restore the files of a snapshot. |
+| `allow-get-history-size` | `get_history_size` | Show the size of the history store. |
+| `allow-set-history-location` | `set_history_location` | Move the history store between the project folder and the application data folder. |
+| `allow-get-recovery-state` | `get_recovery_state` | Show the recovered edits after a crash. |
+| `allow-keep-recovered-edits` | `keep_recovered_edits` | Write recovered edits to their files. |
+| `allow-discard-recovered-edits` | `discard_recovered_edits` | Remove recovered edits. The files do not change. |
+| `allow-dismiss-interrupted-change` | `dismiss_interrupted_change` | Remove the marker of an interrupted change. |
+| `allow-begin-bulk-change` | `begin_bulk_change` | Start a migration, an import or a change of many files after a snapshot. |
+| `allow-end-bulk-change` | `end_bulk_change` | End such a change. |
+| `allow-subscribe-project-events` | `subscribe_project_events` | Receive the changes of other programs through a channel. |
+| `allow-unsubscribe-project-events` | `unsubscribe_project_events` | End a subscription. |
 
 The frontend has no other permission. It has no `core:` permission, so it cannot change windows, listen to events or read paths.
 Add a permission only if a feature needs it. Give the reason in this table.
+
+Project events go through a `tauri::ipc::Channel` that the frontend gives to `subscribe_project_events`. Tauri 2.13.1 does not apply the capability check to `plugin:__TAURI_CHANNEL__|fetch`. Thus a channel needs no permission, and `plugin:event|listen` stays refused.
 
 `apps/desktop/src-tauri/build.rs` makes an app manifest. Thus each IPC command needs a permission.
 A new command is not available to the frontend until a capability contains its `allow-` permission.
@@ -104,14 +133,20 @@ The dialog plugin needs the `tauri-plugin-fs` crate as a Rust library. The appli
 
 The IPC tests in `apps/desktop/src-tauri/src/ipc_tests.rs` use the real capability file.
 They make sure that the frontend cannot call dialog, fs, shell, window-state, window or event commands.
+They also make sure that each command of `build.rs` is in `docs/IPC.md` and has exactly one `allow-` permission in the capability file.
 
 ## 4. Project roots
 
-`read_project_file` gets the project root from the frontend. The backend does not trust this value.
+`read_project_file`, `list_project_dir` and `open_project` get the project root from the frontend. The backend does not trust this value.
 
 1. `select_project_folder` adds the folder that the user selected to a list in memory.
-2. `read_project_file` reads files only in a root from this list. For a different root, the error code is `path.outside_project`.
-3. The list is empty when the application starts. After a restart, the user selects the folder again. M1 adds a stored list of known projects.
+2. At the start, the shell adds the root of each recent project to this list. `list_recent_projects` and `open_project` also add their roots.
+3. These three commands accept only a root from this list. For a different root, the error code is `path.outside_project` with the key `error.root_not_selected`.
+4. `forget_recent_project` removes the root from the recent projects and from the list.
+
+The other session commands take a `sessionId`. The session has the canonical root, so the frontend cannot change the root of a session.
+
+The recent projects are in `recent-projects.json` in the application data folder of the user. A project folder cannot change this file.
 
 ## 5. Path rules
 
@@ -132,6 +167,27 @@ The attacker must have write access to the project folder at that time.
 
 IDs of figures, panels and other items obey the ID rule in `crates/backend/src/ids.rs`.
 The rule refuses the names that Windows reserves (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`).
+
+### 5.2 Reserved paths (M1)
+
+Each command that takes a relative path from the frontend uses `resolve_frontend_path` in `crates/backend/src/project_fs.rs`. It refuses these paths with the code `path.reserved`:
+
+1. A part `.git` at each level, and a part with the form `git~<digits>` (the Windows short name). The key is `error.path_reserved`.
+2. A first part `.panelscribe`, or a first part with the form `panels~<digits>`. The key is `error.path_reserved`.
+3. Each other part that starts with a dot, for example `.vscode/tasks.json` or `.envrc`. The key is `error.path_hidden`. Other programs run some hidden files when the user opens the folder.
+
+The comparison ignores case. Before the comparison, the backend removes the dots and the spaces at the end of each part, because Windows ignores them.
+Then the backend applies the same rules to the canonical path. Thus a link in the project, for example `notes` to `.git`, does not go around the rules.
+
+The rules apply to `read_project_file`, `list_project_dir`, `read_project_text`, `write_project_file`, `record_edit`, `create_project_folder` and `delete_to_trash`.
+A list of the project root shows the names `.git` and `.panelscribe`, but the backend refuses a list of their content.
+
+### 5.3 New names and ID arguments
+
+- A new file or folder name must agree with the Windows name rules of `crates/backend/src/names.rs` on all systems. Thus a project that a Linux user writes also opens on Windows.
+- Each new folder of `create_project_folder` must be a valid ID.
+- A snapshot ID and a trash entry ID must agree with the ID pattern of `docs/FORMAT.md`, Section 12. An edit ID has 16 lowercase hexadecimal digits.
+- An ID argument with a different form gives the "not found" error of the command. The backend never joins such a text to a path.
 
 ### 5.1 Error messages
 
@@ -168,3 +224,73 @@ It also makes sure that the installation does not replace the `pandoc` or `typst
 
 A reader sees the old file or the new file. A reader never sees a half-written file.
 If the target is a symbolic link, the write replaces the link. It does not write to the target of the link.
+
+`write_project_file` checks its condition (`absent`, `hash` or `any`) immediately before the write. Then it adds a `saved` record to the recovery log. At each open with write access, the backend removes the `.panelscribe-tmp-*` files of interrupted writes. In a cloud folder, it removes only files older than 24 h, because they can belong to a different computer.
+
+The recovery log and the settings are in the application data folder of the user, not in the project folder.
+
+## 8. History store
+
+The history store is a bare Git object store in `.panelscribe/history/` or in the application data folder. The backend uses the `gix` crate with no network, no hooks and no system Git configuration. It opens the store with the isolated options of `gix`, so the `GIT_*` variables of the environment have no effect. It never opens, reads or changes the `.git` folder of the user.
+
+A project folder can come from a different person, for example through Dropbox. Thus the backend does not trust its `.panelscribe/` folder.
+
+### 8.1 Links in `.panelscribe/`
+
+At each open with write access, the backend reads the metadata of `.panelscribe`, `.panelscribe/history`, `.panelscribe/trash` and `.panelscribe/restored`. It does not follow a link.
+
+- If one of them is a symbolic link, a junction or a file, the backend renames it to `<name>-damaged-<time>`. The rename moves only the link, not its target. Then the backend makes a real folder.
+- Each later access in `.panelscribe/` refuses a link. For example, a trash entry folder that is a link is not an entry.
+
+### 8.2 Store layout
+
+`check_store_layout` runs before each open of a store and before each prune. It refuses the store in these cases:
+
+- The store folder, `objects`, `refs` or a folder below them is a symbolic link or a junction.
+- One of these items exists: `commondir`, `gitdir`, `worktrees`, `objects/info/alternates`, `objects/info/http-alternates`.
+- A file below `objects/` or `refs/` is a symbolic link.
+- `HEAD`, `config` or `packed-refs` is a link or a folder. This rule is an addition to `docs/M1-DESIGN.md`, Section 5.7.
+
+If the check refuses a store, the backend moves it to `history-damaged-<time>` and makes a new store. The session information gives the path in `damagedStoreMovedTo`.
+
+After the check, the backend writes the `config` file of the store with a fixed content. Thus `include.path`, `core.worktree`, `core.hooksPath`, `extensions.*` and all other keys of a different person have no effect.
+
+### 8.3 Data from the store
+
+- The list of snapshots uses only references with the form `refs/panelscribe/snapshots/<id>` or `refs/panelscribe/milestones/<id>`. The backend ignores and logs each other reference.
+- The backend reads text from the store only up to a limit. The limit is 64 KiB for a commit message, 100 characters for a milestone name and 16 MiB for `snapshot.json`.
+- Before a restore changes a file, the backend checks the full tree of the snapshot. A name `.`, `..`, `.git` or a name with `/` or `\` makes the snapshot damaged. A link entry (mode `120000`) or a submodule entry (mode `160000`) also makes it damaged.
+- The restore writes only regular files and folders. It moves a link on the disk to the trash and writes a real folder. It never writes through a link.
+- On Windows, the restore does not write a name that breaks the Windows name rules. It reports the name with `name_not_permitted`.
+
+### 8.4 Trash entries
+
+`restore_from_trash` reads `originalPath` from `entry.json`. It applies the rules of Section 5.2 for `.git` and `.panelscribe`, and the check of the canonical path, to that path. It applies the Windows name rules to each new folder.
+A path that breaks a rule gives `trash.not_found`. Thus a crafted entry cannot write to `.git/hooks/` or outside the project. The rule for hidden names does not apply, because a restore can move a hidden file to the trash.
+
+### 8.5 Linked files
+
+A figure or a table can link to a file outside the project folder. A snapshot stores such a file, but a bad link could copy a secret file of the user into the store. Thus the backend refuses a target in these cases:
+
+- A part of the canonical path starts with a dot.
+- The extension is not on the list of `docs/FORMAT.md`, Section 12.2, for the field `file` or for the field `source.script`.
+- For `source_data`, the name agrees with a pattern of the list below. The comparison ignores case.
+- The canonical path is in the application data folder.
+- The store is in the project folder of a project in a cloud folder, and the target is outside the sync root. The sync program would copy the file to each person who shares the folder.
+
+Patterns of key files and password files:
+
+```
+id_rsa* id_dsa* id_ecdsa* id_ed25519* *.pem *.key *.p12 *.pfx *.jks *.keystore *.kdbx *.gpg *.asc credentials* *.netrc *.pgpass *.env *secret* *password* *token*
+```
+
+A restore never writes to the path of a linked file. It writes the old version to `.panelscribe/restored/<id>/` and reports the path.
+
+### 8.6 Tests
+
+The integration tests in `crates/backend/tests/` check these rules on Linux, macOS and Windows CI:
+
+- `user_git_untouched.rs` runs all operations with `GIT_DIR` and the other Git variables set to the user repository, with a crafted store, and with links to `.git`. The `.git` folder must not change, and no hook may run.
+- `frontend_paths.rs`, `trash.rs` and `restore.rs` check the reserved paths, the crafted trash entries and the crafted trees.
+- `linked_files.rs` checks the rules of Section 8.5.
+- `store_fsck.rs` runs `git fsck --strict` on a store.

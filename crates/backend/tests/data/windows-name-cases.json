@@ -1,0 +1,40 @@
+{
+  "names": [
+    { "name": "growth.md", "problem": null },
+    { "name": "con", "problem": "windows_reserved" },
+    { "name": "CON", "problem": "windows_reserved" },
+    { "name": "con.txt", "problem": "windows_reserved" },
+    { "name": "Nul.tar.gz", "problem": "windows_reserved" },
+    { "name": "com0", "problem": "windows_reserved" },
+    { "name": "COM9.md", "problem": "windows_reserved" },
+    { "name": "lpt¹", "problem": "windows_reserved" },
+    { "name": "CONIN$", "problem": "windows_reserved" },
+    { "name": "conout$.log", "problem": "windows_reserved" },
+    { "name": "console.md", "problem": null },
+    { "name": "con-figure", "problem": null },
+    { "name": "auxiliary.md", "problem": null },
+    { "name": "com10", "problem": null },
+    { "name": "lpt", "problem": null },
+    { "name": "a<b.md", "problem": "invalid_character", "character": "<" },
+    { "name": "a>b.md", "problem": "invalid_character", "character": ">" },
+    { "name": "a:b.md", "problem": "invalid_character", "character": ":" },
+    { "name": "a\"b.md", "problem": "invalid_character", "character": "\"" },
+    { "name": "a|b.md", "problem": "invalid_character", "character": "|" },
+    { "name": "a?b.md", "problem": "invalid_character", "character": "?" },
+    { "name": "a*b.md", "problem": "invalid_character", "character": "*" },
+    { "name": "a\u0001b.md", "problem": "invalid_character", "character": "\u0001" },
+    { "name": "a\u001fb.md", "problem": "invalid_character", "character": "\u001f" },
+    { "name": "notes.", "problem": "trailing_dot_or_space" },
+    { "name": "notes ", "problem": "trailing_dot_or_space" },
+    { "name": " notes", "problem": null },
+    { "name": "Ünïcödé.md", "problem": null },
+    { "repeat": "a", "count": 255, "problem": null },
+    { "repeat": "a", "count": 256, "problem": "name_too_long" },
+    { "repeat": "é", "count": 255, "problem": null },
+    { "repeat": "😀", "count": 128, "problem": "name_too_long" }
+  ],
+  "paths": [
+    { "repeatPart": "abcdefghi", "parts": 20, "problem": null },
+    { "repeatPart": "abcdefghi", "parts": 21, "problem": "path_too_long" }
+  ]
+}

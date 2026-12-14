@@ -1,0 +1,108 @@
+[
+  {
+    "name": "growth (Ada's conflicted copy 2026-12-14).md",
+    "provider": "dropbox",
+    "pattern": "dropbox_conflicted_copy",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth (conflicted copy 2026-12-14).md",
+    "provider": null,
+    "pattern": "dropbox_conflicted_copy",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth (Case Conflict).md",
+    "provider": "dropbox",
+    "pattern": "dropbox_case_conflict",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth (Case Conflict 2).md",
+    "provider": "dropbox",
+    "pattern": "dropbox_case_conflict",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth (Unicode Encoding Conflict).md",
+    "provider": "dropbox",
+    "pattern": "dropbox_unicode_conflict",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth (conflicted copy 2018-04-10 093612).md",
+    "provider": "nextcloud",
+    "pattern": "nextcloud_conflicted_copy",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth_conflict-20160101-153110.md",
+    "provider": null,
+    "pattern": "owncloud_conflict",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth.sync-conflict-20261214-093000-ABCDEFG.md",
+    "provider": "syncthing",
+    "pattern": "syncthing_conflict",
+    "original": "growth.md"
+  },
+  {
+    "name": "figure.sync-conflict-20261214-093000-ABCDEFG.yaml",
+    "provider": null,
+    "pattern": "syncthing_conflict",
+    "original": "figure.yaml"
+  },
+  {
+    "name": "growth-DESKTOP-AB12CD3.md",
+    "provider": "onedrive",
+    "originalExists": true,
+    "pattern": "onedrive_computer_name",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth-DESKTOP-AB12CD3.md",
+    "provider": "onedrive",
+    "originalExists": false,
+    "pattern": null
+  },
+  {
+    "name": "growth-DESKTOP-AB12CD3.md",
+    "provider": "dropbox",
+    "originalExists": true,
+    "pattern": null
+  },
+  {
+    "name": "growth-LAB1.md",
+    "provider": "onedrive",
+    "computerName": "LAB1",
+    "originalExists": true,
+    "pattern": "onedrive_computer_name",
+    "original": "growth.md"
+  },
+  {
+    "name": "[Conflict] growth.md",
+    "provider": "google_drive",
+    "pattern": "google_drive_conflict",
+    "original": "growth.md"
+  },
+  {
+    "name": "growth (1).md",
+    "provider": "google_drive",
+    "originalExists": true,
+    "pattern": "google_drive_numbered",
+    "original": "growth.md"
+  },
+  { "name": "growth (1).md", "provider": null, "originalExists": true, "pattern": null },
+  {
+    "name": "growth 2.md",
+    "provider": "icloud_drive",
+    "originalExists": true,
+    "pattern": "icloud_numbered",
+    "original": "growth.md"
+  },
+  { "name": "growth 1.md", "provider": "icloud_drive", "originalExists": true, "pattern": null },
+  { "name": "growth 2.md", "provider": "dropbox", "originalExists": true, "pattern": null },
+  { "name": "x-up.md", "provider": "dropbox", "pattern": null },
+  { "name": "conflict.md", "provider": null, "pattern": null }
+]

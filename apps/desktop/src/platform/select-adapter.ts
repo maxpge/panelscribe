@@ -12,10 +12,16 @@ export function hasTauriInternals(scope: object = globalThis): boolean {
 
 /**
  * Give the Tauri adapter in the Tauri WebView. Give the mock adapter in all other cases.
- * The mock adapter is a separate chunk. Thus the Tauri application does not load the example project.
+ * The mock adapter is a separate chunk. Thus the Tauri application does not load the example project,
+ * and window.__panelscribeMock does not exist in the Tauri application.
+ * In the browser, "?mockScenario=<name>" in the URL selects a start state of the mock adapter.
  */
 export async function selectAdapter(scope: object = globalThis): Promise<DesktopAdapter> {
   if (hasTauriInternals(scope)) return createTauriAdapter();
-  const { createMockAdapter } = await import('./mock-adapter');
-  return createMockAdapter();
+  const { createMockAdapter, installMockControls, scenarioFromSearch } =
+    await import('./mock-adapter');
+  const search = typeof location === 'undefined' ? '' : location.search;
+  const adapter = createMockAdapter({ scenario: scenarioFromSearch(search) });
+  if (typeof window !== 'undefined') installMockControls(adapter, window);
+  return adapter;
 }

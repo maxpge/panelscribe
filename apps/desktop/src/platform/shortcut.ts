@@ -1,4 +1,5 @@
-// The keyboard shortcut of the command palette: Cmd+K on Apple systems, Ctrl+K on other systems.
+// The keyboard shortcuts: the command palette (Cmd+K on Apple systems, Ctrl+K on other systems)
+// and Save milestone (Cmd+Shift+S on Apple systems, Ctrl+Shift+S on other systems).
 
 import type { TextKey } from '../text';
 
@@ -21,5 +22,20 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
     !event.shiftKey
+  );
+}
+
+/** The text key of the shortcut for Save milestone. */
+export function milestoneShortcutKey(): TextKey {
+  return isApplePlatform() ? 'shortcut.milestone_mac' : 'shortcut.milestone_other';
+}
+
+/** Return true if the key event is the shortcut of Save milestone. Both Ctrl+Shift+S and Cmd+Shift+S operate on all systems. */
+export function isMilestoneShortcut(event: KeyboardEvent): boolean {
+  return (
+    event.key.toLowerCase() === 's' &&
+    (event.ctrlKey || event.metaKey) &&
+    event.shiftKey &&
+    !event.altKey
   );
 }

@@ -57,9 +57,63 @@ pub fn is_valid_id(id: &str) -> bool {
     !is_windows_reserved_name(id)
 }
 
+/// The reason why an ID is not valid, or `None` for a valid ID. The order of the checks is the order of
+/// `explainInvalidId` in `packages/core/src/ids.ts`. The reason is the end of the key `id.problem.<reason>`.
+pub fn explain_invalid_id(id: &str) -> Option<&'static str> {
+    let length = id.encode_utf16().count();
+    if id.is_empty() {
+        return Some("empty");
+    }
+    if length > MAX_ID_LENGTH {
+        return Some("too_long");
+    }
+    if id.contains('.') {
+        return Some("contains_dot");
+    }
+    if id.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        return Some("uppercase");
+    }
+    if id
+        .chars()
+        .any(|c| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+    {
+        return Some("invalid_character");
+    }
+    if !id.as_bytes()[0].is_ascii_lowercase() {
+        return Some("must_start_with_letter");
+    }
+    if id.ends_with('-') || id.contains("--") {
+        return Some("hyphen_position");
+    }
+    if is_windows_reserved_name(id) {
+        return Some("reserved_name");
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_reason_agrees_with_the_rule() {
+        let cases = [
+            ("", Some("empty")),
+            ("a.b", Some("contains_dot")),
+            ("Growth", Some("uppercase")),
+            ("a_b", Some("invalid_character")),
+            ("1a", Some("must_start_with_letter")),
+            ("a--b", Some("hyphen_position")),
+            ("a-", Some("hyphen_position")),
+            ("con", Some("reserved_name")),
+            ("growth", None),
+        ];
+        for (id, reason) in cases {
+            assert_eq!(explain_invalid_id(id), reason, "{id}");
+            assert_eq!(is_valid_id(id), reason.is_none(), "{id}");
+        }
+        assert_eq!(explain_invalid_id(&"a".repeat(65)), Some("too_long"));
+    }
 
     #[test]
     fn simple_ids_are_valid() {

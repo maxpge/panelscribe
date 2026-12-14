@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-begin-bulk-change"
+description = "Enables the begin_bulk_change command without any pre-configured scope."
+commands.allow = ["begin_bulk_change"]
+
+[[permission]]
+identifier = "deny-begin-bulk-change"
+description = "Denies the begin_bulk_change command without any pre-configured scope."
+commands.deny = ["begin_bulk_change"]

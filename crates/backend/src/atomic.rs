@@ -131,6 +131,26 @@ fn copy_permissions(_path: &Path, _file: &File) -> io::Result<()> {
     Ok(())
 }
 
+/// Do an operation on a file. On Windows, try again with the delays of the rename if another program
+/// (for example an antivirus program or a sync program) holds the file. On other systems, do it one time.
+pub fn with_retry<T>(mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    #[cfg(windows)]
+    {
+        for &delay in &RENAME_RETRY_DELAYS {
+            match operation() {
+                Err(error) if is_held_by_other_program(&error) => std::thread::sleep(delay),
+                other => return other,
+            }
+        }
+    }
+    operation()
+}
+
+/// Rename a file or a folder. On Windows, try again with a delay if another program holds it.
+pub fn rename_with_retry(from: &Path, to: &Path) -> io::Result<()> {
+    rename_into_place(from, to)
+}
+
 #[cfg(windows)]
 fn rename_into_place(from: &Path, to: &Path) -> io::Result<()> {
     retry_while_held(
@@ -176,9 +196,12 @@ fn retry_while_held(
     operation()
 }
 
-/// Flush the folder entry to the disk, so that the rename stays after a power failure.
+/// Flush the folder entry to the disk, so that a rename or a new name stays after a power failure.
+///
+/// On Windows, the function does nothing. Windows cannot open a folder as a file without special flags.
+/// NTFS writes the change of a folder entry through its log.
 #[cfg(unix)]
-fn sync_folder(folder: &Path) -> io::Result<()> {
+pub fn sync_folder(folder: &Path) -> io::Result<()> {
     match File::open(folder)?.sync_all() {
         Ok(()) => Ok(()),
         // Some file systems cannot flush a folder. The data is on the disk with the new name, so continue.
@@ -196,7 +219,7 @@ fn sync_folder(folder: &Path) -> io::Result<()> {
 
 /// Windows cannot open a folder as a file without special flags. The rename is enough on NTFS.
 #[cfg(not(unix))]
-fn sync_folder(_folder: &Path) -> io::Result<()> {
+pub fn sync_folder(_folder: &Path) -> io::Result<()> {
     Ok(())
 }
 

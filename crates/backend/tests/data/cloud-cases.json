@@ -1,0 +1,204 @@
+[
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/Dropbox/.dropbox"],
+    "root": "/home/ada/Dropbox/papers/x",
+    "provider": "dropbox",
+    "syncRoot": "/home/ada/Dropbox"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/data/sync/.stfolder/"],
+    "root": "/data/sync/papers/x",
+    "provider": "syncthing",
+    "syncRoot": "/data/sync"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/cloud/._sync_a1b2c3.db"],
+    "root": "/home/ada/cloud/x",
+    "provider": "nextcloud",
+    "syncRoot": "/home/ada/cloud"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/cloud/.owncloudsync.log"],
+    "root": "/home/ada/cloud/x",
+    "provider": "nextcloud",
+    "syncRoot": "/home/ada/cloud"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": [],
+    "root": "/home/ada/papers/x",
+    "provider": null,
+    "syncRoot": null
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/.dropbox/info.json"],
+    "files": { "/home/ada/.dropbox/info.json": "{\"personal\":{\"path\":\"/srv/db\"}}" },
+    "root": "/srv/db/x",
+    "provider": "dropbox",
+    "syncRoot": "/srv/db"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": [],
+    "root": "/run/user/1000/gvfs/google-drive:host=example.com,user=ada/x",
+    "provider": "google_drive",
+    "syncRoot": "/run/user/1000/gvfs/google-drive:host=example.com,user=ada"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/OneDrive/"],
+    "root": "/home/ada/OneDrive/x",
+    "provider": "onedrive",
+    "syncRoot": "/home/ada/OneDrive"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Library/CloudStorage/Dropbox/x",
+    "provider": "dropbox",
+    "syncRoot": "/Users/ada/Library/CloudStorage/Dropbox"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Library/CloudStorage/OneDrive-Personal/x",
+    "provider": "onedrive",
+    "syncRoot": "/Users/ada/Library/CloudStorage/OneDrive-Personal"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Library/CloudStorage/GoogleDrive-ada@example.com/My Drive/x",
+    "provider": "google_drive",
+    "syncRoot": "/Users/ada/Library/CloudStorage/GoogleDrive-ada@example.com"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Library/CloudStorage/Box-Box/x",
+    "provider": "box",
+    "syncRoot": "/Users/ada/Library/CloudStorage/Box-Box"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Library/CloudStorage/pCloudDrive/x",
+    "provider": "other",
+    "syncRoot": "/Users/ada/Library/CloudStorage/pCloudDrive"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Library/Mobile Documents/com~apple~CloudDocs/x",
+    "provider": "icloud_drive",
+    "syncRoot": "/Users/ada/Library/Mobile Documents/com~apple~CloudDocs"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": ["/Users/ada/Library/Mobile Documents/com~apple~CloudDocs/Documents"],
+    "root": "/Users/ada/Documents/x",
+    "provider": "icloud_drive",
+    "syncRoot": "/Users/ada/Documents"
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": [],
+    "root": "/Users/ada/Documents/x",
+    "provider": null,
+    "syncRoot": null
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": { "OneDrive": "C:\\Users\\Ada\\OneDrive" },
+    "exists": [],
+    "root": "C:\\Users\\Ada\\OneDrive\\x",
+    "provider": "onedrive",
+    "syncRoot": "C:\\Users\\Ada\\OneDrive"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": { "OneDriveCommercial": "C:\\Users\\Ada\\OneDrive - Example Org" },
+    "exists": [],
+    "root": "C:\\Users\\Ada\\OneDrive - Example Org\\x",
+    "provider": "onedrive",
+    "syncRoot": "C:\\Users\\Ada\\OneDrive - Example Org"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": {},
+    "exists": [],
+    "root": "G:\\My Drive\\x",
+    "provider": "google_drive",
+    "syncRoot": "G:\\My Drive"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": {},
+    "exists": [],
+    "root": "C:\\Users\\Ada\\iCloudDrive\\x",
+    "provider": "icloud_drive",
+    "syncRoot": "C:\\Users\\Ada\\iCloudDrive"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": { "APPDATA": "C:\\Users\\Ada\\AppData\\Roaming" },
+    "exists": ["C:\\Users\\Ada\\AppData\\Roaming\\Dropbox\\info.json"],
+    "files": {
+      "C:\\Users\\Ada\\AppData\\Roaming\\Dropbox\\info.json": "{\"business\":{\"path\":\"D:\\\\Dropbox (Example)\"}}"
+    },
+    "root": "D:\\Dropbox (Example)\\x",
+    "provider": "dropbox",
+    "syncRoot": "D:\\Dropbox (Example)"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": {},
+    "exists": [],
+    "root": "C:\\Users\\Ada\\Documents\\x",
+    "provider": null,
+    "syncRoot": null
+  }
+]

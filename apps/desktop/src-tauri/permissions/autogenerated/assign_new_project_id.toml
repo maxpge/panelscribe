@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assign-new-project-id"
+description = "Enables the assign_new_project_id command without any pre-configured scope."
+commands.allow = ["assign_new_project_id"]
+
+[[permission]]
+identifier = "deny-assign-new-project-id"
+description = "Denies the assign_new_project_id command without any pre-configured scope."
+commands.deny = ["assign_new_project_id"]

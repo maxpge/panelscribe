@@ -1,18 +1,23 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App, folderName } from '../src/App';
 import { AdapterProvider } from '../src/platform/adapter-context';
-import { createMockAdapter } from '../src/platform/mock-adapter';
+import { createMockAdapter, type MockAdapterOptions } from '../src/platform/mock-adapter';
 import { t } from '../src/text';
 
 afterEach(cleanup);
 
-function renderApp() {
+function renderApp(options: MockAdapterOptions = {}) {
   return render(
-    <AdapterProvider adapter={createMockAdapter()}>
+    <AdapterProvider adapter={createMockAdapter(options)}>
       <App />
     </AdapterProvider>,
   );
+}
+
+async function openExample(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: t('start.open') }));
+  await screen.findByRole('heading', { level: 1, name: 'X drives tumour growth in mice' });
 }
 
 describe('App', () => {
@@ -70,6 +75,78 @@ describe('App', () => {
     const platform = await screen.findByTestId('about-platform');
     expect(platform.dataset.platform).toBe('browser');
     expect(platform.textContent).toBe(t('about.platform_browser'));
+  });
+});
+
+describe('App in M1', () => {
+  it('shows the recent projects on the start screen', async () => {
+    renderApp();
+    const list = await screen.findByRole('list', { name: t('recent.title') });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(within(list).getAllByRole('button', { name: t('recent.open') })[0]!);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'X drives tumour growth in mice' }),
+    ).toBeTruthy();
+  });
+
+  it('shows the M1 commands in the palette only with an open project', async () => {
+    renderApp();
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(
+      screen.queryByRole('option', { name: new RegExp(t('palette.save_milestone')) }),
+    ).toBeNull();
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    await openExample();
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(
+      screen.getByRole('option', { name: new RegExp(t('palette.save_milestone')) }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: t('palette.show_trash') }));
+    expect(
+      screen.getByRole('tab', { name: t('inspector.trash') }).getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
+  it('saves a milestone with Ctrl+Shift+S and shows it in the status bar', async () => {
+    const { container } = renderApp();
+    await openExample();
+    fireEvent.keyDown(window, { key: 'S', ctrlKey: true, shiftKey: true });
+    const dialog = screen.getByRole('dialog', { name: t('history.milestone_dialog_title') });
+    expect(container.querySelector('.shell')?.hasAttribute('inert')).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Sent to PI' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: t('history.milestone_save') }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('last-milestone').textContent).toContain('Sent to PI');
+    expect(container.querySelector('.shell')?.hasAttribute('inert')).toBe(false);
+  });
+
+  it('shows the recovery dialog after the open of a project with recovered edits', async () => {
+    renderApp({ scenario: 'recovery' });
+    fireEvent.click(screen.getByRole('button', { name: t('start.open') }));
+    const dialog = await screen.findByRole('dialog', { name: t('recovery.title') });
+    expect(within(dialog).getAllByTestId('recovered-edit')).toHaveLength(2);
+  });
+
+  it('shows a conflict copy as a problem', async () => {
+    renderApp({ scenario: 'conflict-copy' });
+    await openExample();
+    expect(screen.getByTestId('problem-count').textContent).toBe(
+      t('statusbar.problems', { count: 1 }),
+    );
+    const problems = screen.getByRole('list', { name: t('problems.list_label') });
+    expect(within(problems).getByRole('listitem').textContent).toContain(
+      "sections/introduction (Ada's conflicted copy 2026-12-14).md",
+    );
+  });
+
+  it('shows the read-only bar and the tag for a project with a newer format', async () => {
+    renderApp({ scenario: 'too-new' });
+    fireEvent.click(screen.getByRole('button', { name: t('start.open') }));
+    const bar = await screen.findByTestId('read-only-bar');
+    expect(bar.textContent).toContain(
+      t('error.project_read_only_format_too_new', { found: 2, supported: 1 }),
+    );
+    expect(screen.getByTestId('read-only-tag').textContent).toBe(t('session.read_only'));
   });
 });
 

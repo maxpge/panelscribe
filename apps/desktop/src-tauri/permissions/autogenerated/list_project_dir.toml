@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-project-dir"
+description = "Enables the list_project_dir command without any pre-configured scope."
+commands.allow = ["list_project_dir"]
+
+[[permission]]
+identifier = "deny-list-project-dir"
+description = "Denies the list_project_dir command without any pre-configured scope."
+commands.deny = ["list_project_dir"]
