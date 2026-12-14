@@ -1,0 +1,52 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "b",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "c",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "1",
+              "marks": []
+            }
+          ],
+          [],
+          []
+        ]
+      ]
+    }
+  ]
+}

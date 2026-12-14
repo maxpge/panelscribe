@@ -1,0 +1,25 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "We measured the tumour volume every 3 days.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Tumour weight was measured at day 21.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

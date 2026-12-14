@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth was faster in vivo.",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "SuppressAuthor",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " showed it.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

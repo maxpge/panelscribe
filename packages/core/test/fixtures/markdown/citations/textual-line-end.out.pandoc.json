@@ -1,0 +1,33 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": "p. 3",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " showed it.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "&amp; and &#169; and &#x41; and R&D and & b."
+        }
+      ]
+    }
+  ]
+}

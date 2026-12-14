@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "author": {
+      "t": "MetaList",
+      "c": [
+        {
+          "t": "MetaInlines",
+          "c": [
+            {
+              "k": "text",
+              "text": "A. Author",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    "title": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "Tumour growth needs X",
+          "marks": []
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

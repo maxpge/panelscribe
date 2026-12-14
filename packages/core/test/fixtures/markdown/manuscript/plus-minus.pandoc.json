@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Mean ± SD was 3.2 ± 0.4 (n = 12).",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

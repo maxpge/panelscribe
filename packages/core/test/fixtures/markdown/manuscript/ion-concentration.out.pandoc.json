@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The ratio [K⁺]/[Na⁺] was higher in tumour cells.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

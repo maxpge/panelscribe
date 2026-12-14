@@ -1,0 +1,23 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<!-- TODO: check the units in Figure 2. -->"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The path C:\\data\\x and a\\b.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

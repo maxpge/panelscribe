@@ -1,0 +1,28 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "rule"
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "id: x",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

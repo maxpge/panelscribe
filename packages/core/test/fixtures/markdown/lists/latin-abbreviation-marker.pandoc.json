@@ -1,0 +1,25 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 5,
+      "style": "LowerAlpha",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "coli grew in all plates.",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

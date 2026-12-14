@@ -1,0 +1,46 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "X drives tumour growth.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Tumour volume over 21 days (n = 8 mice per group).",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Tumour weight at day 21.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Survival of the mice. Scale bar, 50 µm.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

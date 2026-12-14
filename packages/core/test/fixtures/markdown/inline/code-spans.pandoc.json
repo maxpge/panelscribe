@@ -1,0 +1,57 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Use ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "x <- 1",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a`b",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "`x`",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " here.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

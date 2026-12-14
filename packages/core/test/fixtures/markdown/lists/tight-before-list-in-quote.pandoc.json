@@ -1,0 +1,62 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "orderedList",
+          "start": 3,
+          "style": "Decimal",
+          "delimiter": "OneParen",
+          "items": [
+            [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "a",
+                    "marks": []
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "b",
+                    "marks": []
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "k": "orderedList",
+          "start": 8,
+          "style": "Decimal",
+          "delimiter": "Period",
+          "items": [
+            [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "c",
+                    "marks": []
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "Decimal",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Anaesthetize the mouse.",
+                "marks": []
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Measure the tumour with a calliper.",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Record the two diameters.",
+                "marks": []
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Calculate the volume.",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "müller2020",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "李2020",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

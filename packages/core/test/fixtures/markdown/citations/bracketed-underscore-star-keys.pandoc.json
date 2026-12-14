@@ -1,0 +1,67 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "_private",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            },
+            {
+              "id": "*star",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "a",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": "p. 3",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "_b",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

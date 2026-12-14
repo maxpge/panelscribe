@@ -1,0 +1,66 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "H",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Subscript",
+          "value": [
+            {
+              "k": "text",
+              "text": "2",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "O and 10",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Superscript",
+          "value": [
+            {
+              "k": "text",
+              "text": "6",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " cells and CO",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Subscript",
+          "value": [
+            {
+              "k": "text",
+              "text": "2",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

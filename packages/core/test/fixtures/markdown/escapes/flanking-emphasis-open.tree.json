@@ -1,0 +1,27 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "The gene x"
+        },
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "text",
+              "value": "(a)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " here."
+        }
+      ]
+    }
+  ]
+}

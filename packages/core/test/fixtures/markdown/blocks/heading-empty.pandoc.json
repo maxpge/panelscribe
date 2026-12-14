@@ -1,0 +1,25 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": []
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": []
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

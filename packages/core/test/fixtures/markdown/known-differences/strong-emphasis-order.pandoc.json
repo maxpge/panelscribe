@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "key",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " result.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

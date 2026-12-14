@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text red and a",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<br>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

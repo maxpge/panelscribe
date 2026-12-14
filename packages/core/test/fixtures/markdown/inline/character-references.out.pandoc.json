@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "© 2024 & © and <b>.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

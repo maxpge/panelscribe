@@ -1,0 +1,26 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "We used this model:",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "V(t) = V_0 e^{kt}",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

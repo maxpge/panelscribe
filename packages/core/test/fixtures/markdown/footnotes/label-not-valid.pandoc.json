@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Superscript",
+          "value": [
+            {
+              "k": "text",
+              "text": "a",
+              "marks": []
+            }
+          ],
+          "marks": [
+            {
+              "type": "link",
+              "url": "Note.",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": [
+            {
+              "type": "link",
+              "url": "Note.",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

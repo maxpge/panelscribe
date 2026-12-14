@@ -1,0 +1,71 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\cite{smith2020}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\ref {fig:a}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\textbf{bold}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "[x] and ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\é"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "here.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "lee2021",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and [",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "wang2022",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "][x].",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

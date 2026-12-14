@@ -1,0 +1,43 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "data",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/data",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " gives the values.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

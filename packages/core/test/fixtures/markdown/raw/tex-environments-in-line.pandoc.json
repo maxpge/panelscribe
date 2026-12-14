@@ -1,0 +1,257 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{figure}x\\end{figure}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{table}x\\end{table}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{tabular}{l}x\\end{tabular}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{itemize}x\\end{itemize}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{cases}x\\end{cases}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{matrix}x\\end{matrix}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{split}x\\end{split}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{aligned}x\\end{aligned}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{unknown}x\\end{unknown}"
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

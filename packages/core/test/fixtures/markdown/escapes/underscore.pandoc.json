@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "snake_case and _x and y_ and __ and 1_2.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

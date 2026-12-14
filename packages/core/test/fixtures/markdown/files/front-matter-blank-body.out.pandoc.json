@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "id": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "x",
+          "marks": []
+        }
+      ]
+    }
+  },
+  "blocks": []
+}

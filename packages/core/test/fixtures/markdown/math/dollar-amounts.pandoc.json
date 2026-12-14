@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Each mouse cost $5 and each cage cost $6.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

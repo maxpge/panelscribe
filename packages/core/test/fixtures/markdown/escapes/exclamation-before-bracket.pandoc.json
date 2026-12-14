@@ -1,0 +1,48 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Look!",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "here",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and yes!",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and !x.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "X is up in many tumours ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [
+                {
+                  "k": "text",
+                  "text": "see",
+                  "marks": []
+                }
+              ],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": ", pp. 3–5",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "lee2021",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

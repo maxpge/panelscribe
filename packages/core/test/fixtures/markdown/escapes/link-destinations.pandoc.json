@@ -1,0 +1,101 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "link",
+              "url": "my%20file.csv",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": [
+            {
+              "type": "link",
+              "url": "a(b",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "c",
+          "marks": [
+            {
+              "type": "link",
+              "url": "",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "d",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://x.org",
+              "title": "The \"x\" site"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "https://x.org",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://x.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a@x.org",
+          "marks": [
+            {
+              "type": "link",
+              "url": "mailto:a@x.org",
+              "title": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "link",
+          "url": "https://example.org",
+          "title": null,
+          "children": [
+            {
+              "type": "text",
+              "value": "data"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "(see) and "
+        },
+        {
+          "type": "citationGroup",
+          "mode": "bracketed",
+          "items": [
+            {
+              "key": "smith2020",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "(1) and (2)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "DefinitionList",
+      "value": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Tumour volume",
+              "marks": []
+            }
+          ],
+          [
+            [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "The volume of the tumour in cubic millimetres.",
+                    "marks": []
+                  }
+                ]
+              }
+            ]
+          ]
+        ]
+      ]
+    }
+  ]
+}

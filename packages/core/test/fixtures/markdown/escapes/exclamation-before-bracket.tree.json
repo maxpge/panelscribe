@@ -1,0 +1,46 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "Look!"
+        },
+        {
+          "type": "link",
+          "url": "https://example.org",
+          "title": null,
+          "children": [
+            {
+              "type": "text",
+              "value": "here"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " and yes!"
+        },
+        {
+          "type": "citationGroup",
+          "mode": "bracketed",
+          "items": [
+            {
+              "key": "smith2020",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " and !x."
+        }
+      ]
+    }
+  ]
+}

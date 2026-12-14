@@ -1,0 +1,25 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "LineBlock",
+      "value": [
+        [
+          {
+            "k": "text",
+            "text": "The first line",
+            "marks": []
+          }
+        ],
+        [
+          {
+            "k": "text",
+            "text": "   the second line with spaces",
+            "marks": []
+          }
+        ]
+      ]
+    }
+  ]
+}

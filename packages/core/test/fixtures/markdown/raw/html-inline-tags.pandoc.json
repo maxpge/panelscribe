@@ -1,0 +1,169 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a b c ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<style>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "d",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</style>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " e ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<iframe>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "f",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</iframe>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " g ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<video>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "h",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</video>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " i ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<svg>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "j",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</svg>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " k ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<math>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "l",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</math>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " m ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</script>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " n",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

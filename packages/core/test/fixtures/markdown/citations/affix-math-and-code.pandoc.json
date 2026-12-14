@@ -1,0 +1,65 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": ", eq. ",
+                  "marks": []
+                },
+                {
+                  "k": "math",
+                  "display": false,
+                  "tex": "a;b",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "lee2021",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": ", ",
+                  "marks": []
+                },
+                {
+                  "k": "text",
+                  "text": "x]y",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

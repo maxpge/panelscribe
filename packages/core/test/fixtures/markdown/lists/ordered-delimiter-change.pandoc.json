@@ -1,0 +1,45 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "Decimal",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "a",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "orderedList",
+      "start": 2,
+      "style": "Decimal",
+      "delimiter": "OneParen",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "b",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

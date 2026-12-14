@@ -1,0 +1,35 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "First paragraph.",
+              "marks": []
+            }
+          ]
+        },
+        {
+          "k": "quote",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Nested quote.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

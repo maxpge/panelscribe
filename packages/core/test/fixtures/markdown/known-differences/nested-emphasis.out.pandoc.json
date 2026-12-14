@@ -1,0 +1,19 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a b c",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

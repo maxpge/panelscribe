@@ -1,0 +1,38 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "a$",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            },
+            {
+              "id": "c",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " for x$ values.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

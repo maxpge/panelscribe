@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "x ````a```b",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

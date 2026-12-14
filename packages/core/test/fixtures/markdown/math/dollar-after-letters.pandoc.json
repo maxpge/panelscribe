@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The price was US$5 for each sample.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

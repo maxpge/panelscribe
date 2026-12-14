@@ -1,0 +1,39 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": "p. 3",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "lee2021",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " found the same result.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

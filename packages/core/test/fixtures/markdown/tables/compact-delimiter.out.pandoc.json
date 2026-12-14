@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "right"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Group",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "n",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Control",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "8",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

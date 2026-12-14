@@ -1,0 +1,23 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "Terms."
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "Tumour volume."
+        }
+      ]
+    }
+  ]
+}

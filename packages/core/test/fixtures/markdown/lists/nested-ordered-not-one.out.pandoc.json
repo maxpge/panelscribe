@@ -1,0 +1,35 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "Decimal",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "First step.",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "2. Second step.",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

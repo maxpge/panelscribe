@@ -1,0 +1,53 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "LineBlock",
+      "value": [
+        [
+          {
+            "k": "cite",
+            "items": [
+              {
+                "id": "a$b",
+                "mode": "NormalCitation",
+                "prefix": [],
+                "suffix": []
+              }
+            ],
+            "marks": []
+          },
+          {
+            "k": "text",
+            "text": " | b |",
+            "marks": []
+          }
+        ],
+        [
+          {
+            "k": "text",
+            "text": "--- | --- |",
+            "marks": []
+          }
+        ],
+        [
+          {
+            "k": "text",
+            "text": "x$",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "k": "text",
+            "text": " | y |",
+            "marks": []
+          }
+        ]
+      ]
+    }
+  ]
+}

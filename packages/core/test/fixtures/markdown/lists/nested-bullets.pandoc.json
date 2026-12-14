@@ -1,0 +1,68 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Tumours",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "bulletList",
+            "items": [
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Primary",
+                      "marks": []
+                    }
+                  ]
+                },
+                {
+                  "k": "bulletList",
+                  "items": [
+                    [
+                      {
+                        "k": "para",
+                        "content": [
+                          {
+                            "k": "text",
+                            "text": "Lung",
+                            "marks": []
+                          }
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Controls",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Run ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "x <- 1",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " first.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

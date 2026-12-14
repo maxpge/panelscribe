@@ -1,0 +1,27 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "break"
+        },
+        {
+          "type": "text",
+          "value": "  a  "
+        },
+        {
+          "type": "break"
+        },
+        {
+          "type": "text",
+          "value": "  b"
+        },
+        {
+          "type": "break"
+        }
+      ]
+    }
+  ]
+}

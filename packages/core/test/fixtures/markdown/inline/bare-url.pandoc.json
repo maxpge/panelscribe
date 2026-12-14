@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See https://example.org/a_b for the data.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

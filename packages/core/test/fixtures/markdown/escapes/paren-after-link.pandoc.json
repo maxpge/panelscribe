@@ -1,0 +1,43 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "data",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "(see) and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "(1) and (2).",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

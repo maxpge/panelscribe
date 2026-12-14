@@ -1,0 +1,133 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default",
+        "default",
+        "default",
+        "default"
+      ],
+      "widths": [
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ],
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Bold",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Italic",
+              "marks": [
+                {
+                  "type": "italic"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "code",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Reference",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Math",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "link",
+              "marks": [
+                {
+                  "type": "link",
+                  "url": "https://example.org",
+                  "title": null
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "cite",
+              "items": [
+                {
+                  "id": "smith2020",
+                  "mode": "NormalCitation",
+                  "prefix": [],
+                  "suffix": []
+                }
+              ],
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "cite",
+              "items": [
+                {
+                  "id": "fig:growth",
+                  "mode": "AuthorInText",
+                  "prefix": [],
+                  "suffix": []
+                }
+              ],
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "math",
+              "display": false,
+              "tex": "x^2",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "5 * 2",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

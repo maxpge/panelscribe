@@ -1,0 +1,10 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "code",
+      "lang": "python",
+      "value": "print(\"growth\")"
+    }
+  ]
+}

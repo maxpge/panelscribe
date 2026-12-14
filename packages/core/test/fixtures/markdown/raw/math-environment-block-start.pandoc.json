@@ -1,0 +1,19 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}"
+          ],
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

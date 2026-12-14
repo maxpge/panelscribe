@@ -369,39 +369,81 @@ A label gives an ID to an item in the text. The ID after the prefix agrees with 
 
 ## 7. Supported Pandoc Markdown (M2)
 
-The Markdown mapper (milestones M2a and M2b) supports this subset of Pandoc Markdown:
+The Markdown mapper reads Markdown as Pandoc 3.14 reads it. [`M2-DESIGN.md`](M2-DESIGN.md) gives the full rules and the Pandoc reasons.
 
-- CommonMark blocks: paragraphs, ATX headings, fenced code blocks, bullet lists, ordered lists and block quotes.
-- CommonMark inlines: emphasis, strong emphasis, inline code, links and hard line breaks.
-- Citations and references: `[@key]`, `[@a; @b]`, `@key`, with prefix and suffix text.
+M2a supports this subset of Pandoc Markdown:
+
+- CommonMark blocks: paragraphs, ATX headings, thematic breaks, block quotes, bullet lists, ordered lists (`1.` and `1)`), fenced code blocks and indented code blocks.
+- CommonMark inlines: emphasis, strong emphasis, inline code, inline links, autolinks and hard line breaks.
+- Citations and references: `[@key]`, `[@a; @b]`, `@key`, `@key [p. 3]` and `-@key`, with prefix and suffix text.
+- Inline math `$...$` and display math `$$...$$`.
+- Footnotes: `[^1]` and `[^1]: text`.
+- Pipe tables.
+
+M2b adds this syntax. In M2a, each item is a raw node:
+
 - Fenced divs: `::: {#id .class key="value"}` ... `:::`.
 - Bracketed spans: `[text]{.class}`.
 - Heading attributes: `## Heading {#sec:id}`.
 - Math attributes: `$$ ... $$ {#eq:id}`.
-- Footnotes: `[^1]` and `[^1]: text`.
-- Pipe tables.
-- Inline math `$...$` and display math `$$...$$`.
+- Comment anchors.
 
-All other syntax becomes a raw node. Examples: raw HTML, images in the text, superscript and subscript (`^x^`, `~x~`), definition lists, grid tables, LaTeX commands. The application keeps a raw node byte for byte. It shows a raw node as plain text, never as live HTML. It never removes text that it cannot show.
+Some Pandoc rules are different from CommonMark:
+
+- A heading, a block quote, a list or a thematic break does not interrupt a paragraph. Put a blank line before it.
+- Bullets `-`, `+` and `*` in sequence make one list.
+- In a list item, a nested ordered list starts at 1. A different number makes text.
+- `a\ b` gives a non-breaking space. `\` and a letter start a TeX command.
+- `$5 and $6` is text. Math must not start with a space, and the closing `$` must not have a digit after it.
+- In math, `%` starts a TeX comment only if a line end follows. Thus `$5%$` is text.
+- A code fence with no closing fence is text. The lines after it are normal blocks.
+- In a list item, a line with a list marker ends the paragraph.
+- An example list marker at the start of a paragraph starts a list: `@label.`, `@label)` or `(@)`. Thus `@smith2020. We found` is a list, not a citation. The application writes `@{smith2020}. We found` for the citation.
+- `II. Results` starts a list. One uppercase letter with `.` (`A. Smith`) starts a list only with two spaces after it.
+- An HTML block tag such as `<div>` ends a paragraph, also in the middle of a line. A TeX environment such as `\begin{figure}` does the same, but not a math environment. The application keeps such a paragraph as a raw node.
+- A heading text does not include `#` characters at the end, also with no space before them: `# C#` is the heading `C`. Write `# C\#` for the heading `C#`.
+
+### 7.1 Raw nodes
+
+All other syntax becomes a raw node. The application keeps a raw node byte for byte. It shows a raw node as plain text, never as live HTML. It never removes text that it cannot show.
+
+Raw blocks:
+
+- HTML blocks, YAML blocks in the body and TeX environments (`\begin{x}` ... `\end{x}`).
+- Paragraphs with an HTML block tag or a TeX environment that is not math (Section 7).
+- Reference definitions (`[x]: url`), definition lists and line blocks (`| text`).
+- Simple, multiline and grid tables. Pipe tables with too many cells or with a caption.
+- Fenced divs. Fenced code with attributes.
+- Headings with 7 or more `#`. A title block (`% Title`) at the start of the file.
+- Lists with Pandoc markers that CommonMark does not know: `a.`, `i.`, `IV.`, `(1)`, `#.`, `(@)` and `@label.`.
+
+Raw inlines:
+
+- Raw HTML, images, reference links and TeX commands (`\cite{x}`).
+- Superscript (`^x^`), subscript (`~x~`), strikeout (`~~x~~`) and inline notes (`^[x]`).
+- Bracketed spans and attribute blocks (`{.class}`). Task markers (`[ ]` at the start of a list item).
 
 ## 8. Canonical Markdown form
 
 The application writes Markdown in one canonical form. A file in canonical form does not change when the application reads it and writes it again. Files that you edit in a different editor can have a different form. The application changes them to the canonical form only at the first save of an edit.
 
 1. UTF-8 with no byte order mark. LF line ends. The file ends with one line end.
-2. One blank line between two blocks. No two blank lines together. No spaces at the end of a line.
-3. One paragraph is on one line. The application does not wrap lines.
+2. One blank line between two blocks. No two blank lines together. No spaces at the end of a line. One blank line after the front matter.
+3. One paragraph is on one line. The application does not wrap lines. A hard line break, and line ends in math and in raw nodes, are the only line ends in a paragraph.
 4. Headings use `#` (ATX form), with one space after the `#` characters. Attributes follow the heading text after one space.
-5. Emphasis is `*text*`. Strong emphasis is `**text**`.
-6. Bullet lists use `-`. Ordered lists use `1.`, `2.`, `3.`. A nested list item has an indentation of the width of the parent list marker.
-7. Code blocks use three backticks. The application does not write indented code blocks.
-8. Citation groups use `; ` between items: `[@a; @b]`.
+5. Emphasis is `*text*`. Strong emphasis is `**text**`. The application does not use `_`. At some places, `*` cannot start or end emphasis, for example between `.` and a letter. Then the application writes the letter as a character reference: `**Terms.**&#84;umour`.
+6. Bullet lists use `-`. Ordered lists keep their delimiter (`1.` or `1)`) and their start number, and the next items count up by 1. A nested item has an indentation of the width of the parent list marker plus one space. A tight list has no blank lines between items. A loose list has one blank line between all items and blocks.
+7. Code blocks use three backticks, or more if a code line starts with three or more backticks. The language follows the fence with no space. The application does not write indented code blocks.
+8. Citation groups use `; ` between items: `[@a; @b]`. A key is in braces (`@{key}`) only where necessary. Examples: the text after the key would continue the key, or the citation would start an example list (Section 7). A space between a textual citation and a different bracketed citation group is `&#32;`. Else the two groups become one group.
 9. Fenced divs use three colons. The attributes are in this order: the ID, then the classes, then the key-value pairs. Values are in double quotation marks.
-10. Display math with a label is on one line when the TeX text has no line break: `$$ TeX $$ {#eq:id}`. TeX text with line breaks starts on the line after `$$`. The closing `$$` and the label are on the last line.
-11. Footnotes use `[^1]`, `[^2]` in order of the first reference. The definitions are at the end of the file, in the same order.
-12. Pipe tables have one space on each side of each cell value. The delimiter row uses `---`, `:--`, `--:` or `:-:`. The application does not pad the columns to one width.
-13. The application escapes only the characters that would start Markdown syntax.
+10. Display math is on one line when the TeX text has no line break: `$$ TeX $$`, with the label after one space. TeX text with line breaks starts on the line after `$$`. The closing `$$` and the label are on the last line.
+11. Footnotes use `[^1]`, `[^2]` in order of the first reference. The definitions are at the end of the file, in the same order. Definitions with no reference follow, in source order. The lines after the first line of a definition have 4 spaces of indentation.
+12. Pipe tables have one space on each side of each cell value. The delimiter row uses `---`, `:--`, `--:` or `:-:`. For a wide table, Pandoc gives relative column widths from the number of dashes, and the delimiter row keeps the ratios of the dash counts. A table is wide if a row or the delimiter row is longer than 72 columns, with a pipe at each end. The application does not pad the columns to one width.
+13. The application escapes a character only where Pandoc or CommonMark can read it as syntax at that place. Section 10.3 of `M2-DESIGN.md` gives the full list.
 14. Raw nodes stay byte for byte.
+15. A thematic break is `***`.
+16. A hard line break is `\` at the end of the line, not two spaces.
+17. A non-breaking space is `\` and a space. At the end of a line, it is `&nbsp;`.
 
 ## 9. YAML and JSON rules
 

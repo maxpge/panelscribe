@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The R&D group used 5 mg and © data from Smith & Jones.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "citationGroup",
+          "mode": "bracketed",
+          "items": [
+            {
+              "key": "a",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "see",
+              "suffix": ", p. 3"
+            },
+            {
+              "key": "fig:x",
+              "kind": "reference",
+              "suppressAuthor": true,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " and "
+        },
+        {
+          "type": "citationGroup",
+          "mode": "textual",
+          "items": [
+            {
+              "key": "b",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": "p. 4"
+            },
+            {
+              "key": "c",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "also",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " and "
+        },
+        {
+          "type": "citationGroup",
+          "mode": "textual",
+          "items": [
+            {
+              "key": "d",
+              "kind": "citation",
+              "suppressAuthor": true,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "a",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "orderedList",
+            "start": 1,
+            "style": "Decimal",
+            "delimiter": "TwoParens",
+            "items": [
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "b",
+                      "marks": []
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

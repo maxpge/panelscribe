@@ -1,0 +1,82 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Imaging",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "We measured the tumour volume every 3 days.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth model",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "We used an exponential growth model:",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "V(t) = V_0 e^{kt}",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " {#eq:model}",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Terms.",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " Tumour volume is the volume of the tumour in cubic millimetres.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

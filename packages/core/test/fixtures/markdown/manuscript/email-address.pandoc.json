@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Contact a.b@example.org.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

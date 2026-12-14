@@ -1,0 +1,38 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "inlineCode",
+          "value": "a`b"
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "inlineCode",
+          "value": "`"
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "inlineCode",
+          "value": " a "
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "inlineCode",
+          "value": "x``y"
+        }
+      ]
+    }
+  ]
+}

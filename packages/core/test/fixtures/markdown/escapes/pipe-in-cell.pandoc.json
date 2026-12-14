@@ -1,0 +1,59 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a|b",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "c",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "x",
+              "marks": [
+                {
+                  "type": "link",
+                  "url": "https://example.org/a%7Cb",
+                  "title": null
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "d|e",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

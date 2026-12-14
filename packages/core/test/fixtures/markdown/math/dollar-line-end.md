@@ -1,0 +1,2 @@
+Text $
+x$ here.

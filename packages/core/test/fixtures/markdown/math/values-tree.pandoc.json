@@ -1,0 +1,43 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "A ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "x + 1",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " B C ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "y",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " D ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

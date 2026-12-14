@@ -1,0 +1,33 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "heading",
+            "level": 1,
+            "content": [
+              {
+                "k": "text",
+                "text": "Title",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "text",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

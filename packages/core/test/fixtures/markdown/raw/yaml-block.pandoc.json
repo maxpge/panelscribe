@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "title": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "A second title",
+          "marks": []
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "More text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

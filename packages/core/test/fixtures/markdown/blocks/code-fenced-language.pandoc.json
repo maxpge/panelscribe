@@ -1,0 +1,10 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "code",
+      "lang": "r",
+      "value": "library(survival)\nfit <- coxph(Surv(time, status) ~ group, data = mice)"
+    }
+  ]
+}

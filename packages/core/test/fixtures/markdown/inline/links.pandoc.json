@@ -1,0 +1,47 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "the data",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/data",
+              "title": "Data set"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "the file",
+          "marks": [
+            {
+              "type": "link",
+              "url": "my%20file.csv",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The growth rate was ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "k = 0.21",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " per day.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

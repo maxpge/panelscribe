@@ -1,0 +1,26 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The value ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "a % note $\n+ b",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " is math.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

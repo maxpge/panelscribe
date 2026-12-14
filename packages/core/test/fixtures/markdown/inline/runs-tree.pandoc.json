@@ -1,0 +1,36 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "bc",
+          "marks": [
+            {
+              "type": "bold"
+            },
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " d",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

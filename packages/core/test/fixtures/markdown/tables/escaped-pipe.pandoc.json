@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Ratio",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Value",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a | b",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "2",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

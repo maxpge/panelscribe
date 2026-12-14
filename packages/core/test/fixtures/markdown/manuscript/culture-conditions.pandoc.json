@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Cells were grown at 37 °C in 5% CO",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Subscript",
+          "value": [
+            {
+              "k": "text",
+              "text": "2",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and seeded at 10",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Superscript",
+          "value": [
+            {
+              "k": "text",
+              "text": "6",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " cells per well.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

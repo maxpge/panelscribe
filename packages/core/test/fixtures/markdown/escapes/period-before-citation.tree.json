@@ -1,0 +1,27 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "The end."
+        },
+        {
+          "type": "citationGroup",
+          "mode": "textual",
+          "items": [
+            {
+              "key": "smith2020",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

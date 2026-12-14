@@ -1,0 +1,47 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "https://example.org",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " or write to ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "info@lab.org",
+          "marks": [
+            {
+              "type": "link",
+              "url": "mailto:info@lab.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

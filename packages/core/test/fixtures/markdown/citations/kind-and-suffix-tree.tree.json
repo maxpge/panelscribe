@@ -1,0 +1,38 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "See "
+        },
+        {
+          "type": "citationGroup",
+          "mode": "bracketed",
+          "items": [
+            {
+              "key": "fig:growth",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ", panel a  "
+            },
+            {
+              "key": "smith2020",
+              "kind": "reference",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "."
+        }
+      ]
+    }
+  ]
+}

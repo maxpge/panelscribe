@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The file snake_case_name.csv has ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "em",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "phasis.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

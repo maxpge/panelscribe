@@ -1,0 +1,13 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{tabular}{ll}\na & b \\\\\n\nc & d\n\\end{tabular}"
+      ]
+    }
+  ]
+}

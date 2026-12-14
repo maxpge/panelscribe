@@ -1,0 +1,293 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{equation}x\\end{equation}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{align}x\\end{align}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{alignat}{2}x\\end{alignat}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{gather}x\\end{gather}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{multline}x\\end{multline}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{eqnarray}x\\end{eqnarray}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{flalign}x\\end{flalign}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{displaymath}x\\end{displaymath}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{math}x\\end{math}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{subequations}x\\end{subequations}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{dmath}x\\end{dmath}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{equation*}x\\end{equation*}"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " b",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

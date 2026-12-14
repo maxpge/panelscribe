@@ -1,0 +1,58 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "click",
+          "marks": [
+            {
+              "type": "link",
+              "url": "javascript:alert(1)",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "javascript:alert(1)",
+          "marks": [
+            {
+              "type": "link",
+              "url": "javascript:alert(1)",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "x",
+          "marks": [
+            {
+              "type": "link",
+              "url": "JAVASCRIPT:void(0)",
+              "title": "__proto__"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "b",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "[x",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "y](https://example.org)",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

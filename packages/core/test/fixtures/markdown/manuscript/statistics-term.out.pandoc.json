@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "**Statistics.**Data are mean ± SD of three experiments.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

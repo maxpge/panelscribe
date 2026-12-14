@@ -1,0 +1,78 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "A",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "One.",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and B",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Two.",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and C",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Three.",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

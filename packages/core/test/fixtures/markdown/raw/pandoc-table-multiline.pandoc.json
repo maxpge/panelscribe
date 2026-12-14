@@ -1,0 +1,52 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "left",
+        "left"
+      ],
+      "widths": [
+        0.1527777777777778,
+        0.20833333333333334
+      ],
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Group",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Description",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Control",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "No treatment at all.",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

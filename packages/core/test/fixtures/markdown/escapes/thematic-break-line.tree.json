@@ -1,0 +1,55 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "---"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "- - -"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "a"
+        },
+        {
+          "type": "break"
+        },
+        {
+          "type": "text",
+          "value": "==="
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "a"
+        },
+        {
+          "type": "break"
+        },
+        {
+          "type": "text",
+          "value": "--"
+        }
+      ]
+    }
+  ]
+}

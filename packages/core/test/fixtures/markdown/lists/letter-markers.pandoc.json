@@ -1,0 +1,37 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "LowerAlpha",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "first",
+                "marks": []
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "second",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

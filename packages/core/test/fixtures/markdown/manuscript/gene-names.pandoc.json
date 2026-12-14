@@ -1,0 +1,52 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Tp53",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Kras",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " mutant mice developed tumours. ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "X",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "-null mice did not.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

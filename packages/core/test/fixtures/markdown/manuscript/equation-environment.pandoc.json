@@ -1,0 +1,19 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\begin{equation}\nV(t) = V_0 e^{kt}\n\\end{equation}"
+          ],
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

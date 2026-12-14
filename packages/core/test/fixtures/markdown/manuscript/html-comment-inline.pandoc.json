@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The volume ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<!-- TODO: check the unit -->"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " was 5 mm³.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

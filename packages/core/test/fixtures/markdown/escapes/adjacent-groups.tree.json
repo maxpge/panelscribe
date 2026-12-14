@@ -1,0 +1,44 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "citationGroup",
+          "mode": "textual",
+          "items": [
+            {
+              "key": "smith2020",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "citationGroup",
+          "mode": "bracketed",
+          "items": [
+            {
+              "key": "lee2021",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " agree."
+        }
+      ]
+    }
+  ]
+}

@@ -58,7 +58,6 @@ export const RAW_BLOCK_REASONS = [
   'atx-heading-level',
   'definition-list',
   'fenced-code-attributes',
-  'fenced-code-unclosed',
   'fenced-div',
   'footnote-definition',
   'html-block',
@@ -69,6 +68,7 @@ export const RAW_BLOCK_REASONS = [
   'reference-definition',
   'table-caption',
   'tex-block',
+  'title-block',
   'yaml-block',
 ] as const;
 
@@ -114,10 +114,11 @@ export interface MdRawInline extends MdNodeBase {
 
 /** One item of a citation group: `see @smith2020, p. 3` or `-@fig:growth`. */
 export interface MdCitationItem {
-  /** The key without "@" and without braces, for example `smith2020` or `fig:growth.volume`. */
+  /**
+   * The key without "@" and without braces, for example `smith2020` or `fig:growth.volume`.
+   * The writer adds braces (`@{key}`) only where they are necessary.
+   */
   key: string;
-  /** True if the source writes the key in braces: `@{key}`. */
-  braced: boolean;
   /** `reference` if the key starts with a reserved prefix (`fig:`, `tab:`, ...). Else `citation`. */
   kind: 'citation' | 'reference';
   /** True for `-@key` (Pandoc SuppressAuthor). */
@@ -171,7 +172,10 @@ export interface MdStrong extends MdNodeBase {
 
 export interface MdInlineCode extends MdNodeBase {
   type: 'inlineCode';
-  /** The code text after the CommonMark rules: line ends become spaces, one space at each end is removed. */
+  /**
+   * The code text after the CommonMark rules: line ends become spaces. If both ends have a space and the
+   * text is not only spaces, one space at each end is removed.
+   */
   value: string;
 }
 
@@ -225,6 +229,19 @@ export type MdInline =
   | MdCitationGroup
   | MdFootnoteReference
   | MdRawInline;
+
+/** The inline nodes that are one unit in a run: they have no inline children. */
+export type MdInlineAtom =
+  MdBreak | MdInlineMath | MdDisplayMath | MdCitationGroup | MdFootnoteReference | MdRawInline;
+
+/**
+ * One run of inline content (Section 9.3 of docs/M2-DESIGN.md): a text or an atom, with its marks.
+ * `inlineCode` is a text run with the mark `code`. The marks are in schema order: link, bold, code, italic.
+ * The normal form, the semantic tree and the ProseMirror mapper use runs.
+ */
+export type MdRun =
+  | { kind: 'text'; text: string; marks: SemanticMark[] }
+  | { kind: 'atom'; node: MdInlineAtom; marks: SemanticMark[] };
 
 // ---------------------------------------------------------------------------------------
 // Block nodes (flow content)
@@ -291,8 +308,8 @@ export interface MdTable extends MdNodeBase {
   align: MdAlign[];
   /**
    * The number of characters ("-" and ":") of each cell of the delimiter row.
-   * Null if Pandoc gives default column widths: no line of the table is longer than 72 columns.
-   * Section 10.7 of docs/M2-DESIGN.md gives the rule.
+   * Null if Pandoc gives default column widths: the table is not wide (72 columns or less).
+   * Section 10.7 of docs/M2-DESIGN.md gives the rule for "wide".
    */
   columnWidths: number[] | null;
   /** The header row, then the body rows. Each row has one cell for each column. */
@@ -348,7 +365,10 @@ export interface MdDiv extends MdNodeBase {
   children: MdBlock[];
 }
 
-/** M2b: `[text]{.class}`. Comment anchors are spans with a class. M2b adds this type to `MdInline`. */
+/**
+ * M2b: `[text]{.class}`. Comment anchors are spans with a class. M2b adds this type to `MdInline`.
+ * In ProseMirror, M2b maps a span to a mark, not to a node (Section 6.3 of docs/M2-DESIGN.md).
+ */
 export interface MdSpan extends MdNodeBase {
   type: 'span';
   attributes: MdAttributes;
@@ -378,7 +398,10 @@ export interface MarkdownFile {
   frontMatterUnclosed: boolean;
 }
 
-/** One citation item in source order. The M5 resolver uses this list. */
+/**
+ * One citation item in source order. The M5 resolver uses this list.
+ * The items of a footnote definition come at the place of its first reference (Section 6.4).
+ */
 export interface CitationOccurrence {
   key: string;
   kind: 'citation' | 'reference';
@@ -392,6 +415,10 @@ export interface CitationOccurrence {
   itemIndex: number;
   /** The number of items in the group. */
   groupSize: number;
+  /** The prefix of the item (`MdCitationItem.prefix`). M5 uses it to find a page locator. */
+  prefix: string;
+  /** The suffix of the item (`MdCitationItem.suffix`). */
+  suffix: string;
   /** True if the group is in a footnote definition. */
   inFootnote: boolean;
   /** The position of the group. Undefined for a tree with no positions. */
@@ -408,13 +435,15 @@ export interface RawNodeOccurrence {
 
 /** A tree that the writer cannot write without a change of meaning. */
 export interface MarkdownTreeProblem {
+  /** Section 10.11 of docs/M2-DESIGN.md gives the meaning of each code. */
   code:
     | 'affix-breaks-group'
+    | 'block-not-writable'
     | 'citation-key-invalid'
+    | 'code-language-invalid'
     | 'empty-group'
-    | 'footnote-label-invalid'
-    | 'footnote-reference-in-footnote'
-    | 'list-item-count'
+    | 'inline-not-writable'
+    | 'math-tex-invalid'
     | 'raw-value-invalid'
     | 'table-shape'
     | 'textual-prefix';
@@ -439,7 +468,12 @@ export type SemanticInline =
   | { kind: 'break'; marks: SemanticMark[] }
   | { kind: 'inlineMath'; tex: string; marks: SemanticMark[] }
   | { kind: 'displayMath'; tex: string; marks: SemanticMark[] }
-  | { kind: 'citation'; mode: 'bracketed' | 'textual'; items: MdCitationItem[]; marks: SemanticMark[] }
+  | {
+      kind: 'citation';
+      mode: 'bracketed' | 'textual';
+      items: MdCitationItem[];
+      marks: SemanticMark[];
+    }
   | { kind: 'footnote'; number: number; marks: SemanticMark[] }
   | { kind: 'raw'; value: string; reason: RawInlineReason; marks: SemanticMark[] };
 
@@ -532,6 +566,20 @@ export interface PmDocJson extends PmNodeJson {
 export interface PmCitationAttrs {
   mode: 'bracketed' | 'textual';
   items: MdCitationItem[];
+}
+
+/**
+ * The attributes of the `inlineMath` node. The name `latex` is the name of the Tiptap Mathematics extension.
+ * M3 must not map `displayMath` to the Tiptap `blockMath` node: display math is inline content.
+ */
+export interface PmMathAttrs {
+  latex: string;
+}
+
+/** The attributes of the `displayMath` node. */
+export interface PmDisplayMathAttrs extends PmMathAttrs {
+  /** M2b: the attribute block after the closing `$$`. Null in M2a. */
+  attributes: MdAttributes | null;
 }
 
 /** The attributes of the `rawBlock` and `rawInline` nodes. */

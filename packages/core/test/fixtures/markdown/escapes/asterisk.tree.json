@@ -1,0 +1,14 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "P < 0.05 (*) and 2*3 and *a*."
+        }
+      ]
+    }
+  ]
+}

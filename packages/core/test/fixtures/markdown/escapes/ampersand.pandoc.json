@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "&amp; and &#169; and &#x41; and R&D and & b.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "left",
+        "right",
+        "center"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Left",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Right",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Center",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "1",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "x",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

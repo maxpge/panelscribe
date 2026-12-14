@@ -1,0 +1,13 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "tex",
+        "\\begin{figure}\n\\centering\n\\includegraphics{growth.png}\n\\end{figure}"
+      ]
+    }
+  ]
+}

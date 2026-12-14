@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text $x $ is not math.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

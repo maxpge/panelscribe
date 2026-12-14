@@ -1,0 +1,33 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Line one",
+          "marks": []
+        },
+        {
+          "k": "break",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Line two",
+          "marks": []
+        },
+        {
+          "k": "break",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Line three",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The script was:",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "code",
+      "lang": "r",
+      "value": "x <- 1"
+    }
+  ]
+}

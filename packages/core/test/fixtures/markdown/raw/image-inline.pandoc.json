@@ -1,0 +1,71 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Image",
+          "value": [
+            [
+              "",
+              [],
+              []
+            ],
+            [
+              {
+                "k": "text",
+                "text": "icon",
+                "marks": []
+              }
+            ],
+            [
+              "icon.png",
+              ""
+            ]
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Image",
+          "value": [
+            [
+              "",
+              [],
+              []
+            ],
+            [
+              {
+                "k": "text",
+                "text": "logo",
+                "marks": []
+              }
+            ],
+            [
+              "logo.png",
+              ""
+            ]
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " here.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

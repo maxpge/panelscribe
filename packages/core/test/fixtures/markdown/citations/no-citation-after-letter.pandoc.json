@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Write to a.b@example.org. The end.@smith2020 is text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

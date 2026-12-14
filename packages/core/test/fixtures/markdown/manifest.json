@@ -1,0 +1,3068 @@
+{
+  "fixtures": [
+    {
+      "name": "paragraph-soft-breaks",
+      "group": "blocks",
+      "rules": ["N1", "W4", "W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A paragraph on three lines becomes one line."
+    },
+    {
+      "name": "paragraphs-two",
+      "group": "blocks",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "Two paragraphs with one blank line between them are canonical."
+    },
+    {
+      "name": "blank-lines-many",
+      "group": "blocks",
+      "rules": ["W1", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Many blank lines between blocks become one blank line."
+    },
+    {
+      "name": "paragraph-indent-and-spaces",
+      "group": "blocks",
+      "rules": ["N2", "W2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Spaces at the start and the end of paragraph lines go."
+    },
+    {
+      "name": "heading-no-interrupt",
+      "group": "blocks",
+      "rules": ["B1", "B2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A heading line directly after a paragraph line is paragraph text in Pandoc."
+    },
+    {
+      "name": "quote-no-interrupt",
+      "group": "blocks",
+      "rules": ["B1", "B5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A block quote line directly after a paragraph line is paragraph text in Pandoc."
+    },
+    {
+      "name": "list-no-interrupt",
+      "group": "blocks",
+      "rules": ["B1", "B6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A list line directly after a paragraph line is paragraph text in Pandoc."
+    },
+    {
+      "name": "thematic-break-no-interrupt",
+      "group": "blocks",
+      "rules": ["B1", "B4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A thematic break line directly after a paragraph line is paragraph text."
+    },
+    {
+      "name": "backtick-fence-interrupts",
+      "group": "blocks",
+      "rules": ["B1", "B10", "W7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A backtick fence with a closing fence ends a paragraph."
+    },
+    {
+      "name": "atx-headings",
+      "group": "blocks",
+      "rules": ["B2", "W5"],
+      "tags": [],
+      "raw": [],
+      "description": "ATX headings of level 1 to 6 are canonical."
+    },
+    {
+      "name": "heading-closing-hashes",
+      "group": "blocks",
+      "rules": ["B2", "W5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing run of hash characters is not part of the heading."
+    },
+    {
+      "name": "heading-hash-no-space",
+      "group": "blocks",
+      "rules": ["B2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing hash run with no space before it is not part of the heading (Pandoc)."
+    },
+    {
+      "name": "heading-escaped-hash",
+      "group": "blocks",
+      "rules": ["B2", "W5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An escaped hash at the end of a heading stays in the heading."
+    },
+    {
+      "name": "hashtag-paragraph",
+      "group": "blocks",
+      "rules": ["B2"],
+      "tags": [],
+      "raw": [],
+      "description": "A hash with no space after it does not start a heading."
+    },
+    {
+      "name": "heading-empty",
+      "group": "blocks",
+      "rules": ["B2", "W5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Empty headings stay."
+    },
+    {
+      "name": "heading-inline",
+      "group": "blocks",
+      "rules": ["B2", "W5"],
+      "tags": [],
+      "raw": [],
+      "description": "A heading with emphasis, math and a reference."
+    },
+    {
+      "name": "setext-one-line",
+      "group": "blocks",
+      "rules": ["B3", "W5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A setext heading of one line becomes an ATX heading."
+    },
+    {
+      "name": "setext-two-lines",
+      "group": "blocks",
+      "rules": ["B3", "P6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A setext underline after a paragraph of two lines is paragraph text (Pandoc)."
+    },
+    {
+      "name": "thematic-breaks",
+      "group": "blocks",
+      "rules": ["B4", "W6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Each thematic break form becomes three asterisks."
+    },
+    {
+      "name": "quote-lazy",
+      "group": "blocks",
+      "rules": ["B5", "W3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A lazy line continues the paragraph of a block quote."
+    },
+    {
+      "name": "quote-nested",
+      "group": "blocks",
+      "rules": ["B5", "W3"],
+      "tags": [],
+      "raw": [],
+      "description": "A nested block quote and a blank quote line are canonical."
+    },
+    {
+      "name": "quote-with-code",
+      "group": "blocks",
+      "rules": ["B5", "B10", "W3", "W7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A code block in a block quote gets the quote prefix on each line."
+    },
+    {
+      "name": "code-fenced-language",
+      "group": "blocks",
+      "rules": ["B10", "B11", "W7"],
+      "tags": [],
+      "raw": [],
+      "description": "A fenced code block with a language word is canonical."
+    },
+    {
+      "name": "code-tilde-fence",
+      "group": "blocks",
+      "rules": ["B10", "W7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A tilde fence becomes a backtick fence."
+    },
+    {
+      "name": "code-indented",
+      "group": "blocks",
+      "rules": ["B13", "W7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An indented code block becomes a fenced code block."
+    },
+    {
+      "name": "code-fence-length",
+      "group": "blocks",
+      "rules": ["W7", "B10"],
+      "tags": [],
+      "raw": [],
+      "description": "A code line that starts with three backticks needs a longer fence."
+    },
+    {
+      "name": "code-empty",
+      "group": "blocks",
+      "rules": ["W7"],
+      "tags": [],
+      "raw": [],
+      "description": "An empty fenced code block is two fences."
+    },
+    {
+      "name": "code-info-two-words",
+      "group": "blocks",
+      "rules": ["B11", "I2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A fence with two info words is inline code in Pandoc."
+    },
+    {
+      "name": "code-unclosed-fence",
+      "group": "blocks",
+      "rules": ["B12"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A fence with no closing fence is paragraph text, and the next blocks are normal blocks."
+    },
+    {
+      "name": "html-comment-no-interrupt",
+      "group": "blocks",
+      "rules": ["B1", "B14", "P1"],
+      "tags": ["not-canonical"],
+      "raw": ["html-inline"],
+      "description": "An HTML comment on its own line does not end a paragraph."
+    },
+    {
+      "name": "html-block-tag-interrupts",
+      "group": "blocks",
+      "rules": ["B1", "B14", "P1"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block"],
+      "description": "A Pandoc block tag on its own line ends a paragraph."
+    },
+    {
+      "name": "tex-environment-interrupts",
+      "group": "blocks",
+      "rules": ["B1", "B20"],
+      "tags": ["not-canonical"],
+      "raw": ["tex-block"],
+      "description": "A TeX environment that is not math ends a paragraph."
+    },
+    {
+      "name": "empty-paragraph-tree",
+      "group": "blocks",
+      "source": "tree",
+      "rules": ["N10", "W1"],
+      "tags": [],
+      "raw": [],
+      "description": "The writer removes an empty paragraph from a tree."
+    },
+    {
+      "name": "empty-tree",
+      "group": "blocks",
+      "source": "tree",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "A tree with no blocks gives an empty text."
+    },
+    {
+      "name": "bullet-tight",
+      "group": "lists",
+      "rules": ["L1", "L6", "B6"],
+      "tags": [],
+      "raw": [],
+      "description": "A tight bullet list is canonical."
+    },
+    {
+      "name": "bullet-plus-and-star",
+      "group": "lists",
+      "rules": ["B7", "L1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Bullets \"+\" and \"*\" become \"-\"."
+    },
+    {
+      "name": "bullet-mixed-markers",
+      "group": "lists",
+      "rules": ["B7", "P4", "L1", "L7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A change of the bullet character does not start a new list."
+    },
+    {
+      "name": "bullet-loose",
+      "group": "lists",
+      "rules": ["L5", "P8"],
+      "tags": [],
+      "raw": [],
+      "description": "A loose list has a blank line between the items."
+    },
+    {
+      "name": "list-join-after-blank-lines",
+      "group": "lists",
+      "rules": ["P4", "L5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two bullet lists with blank lines between them are one loose list."
+    },
+    {
+      "name": "ordered-period",
+      "group": "lists",
+      "rules": ["L2", "B6"],
+      "tags": [],
+      "raw": [],
+      "description": "An ordered list with the period delimiter is canonical."
+    },
+    {
+      "name": "ordered-paren",
+      "group": "lists",
+      "rules": ["L2", "B6"],
+      "tags": [],
+      "raw": [],
+      "description": "An ordered list with the parenthesis delimiter keeps its delimiter."
+    },
+    {
+      "name": "ordered-renumber",
+      "group": "lists",
+      "rules": ["L2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The items count up by 1 from the start number."
+    },
+    {
+      "name": "ordered-start-zero",
+      "group": "lists",
+      "rules": ["L2"],
+      "tags": [],
+      "raw": [],
+      "description": "An ordered list can start at 0."
+    },
+    {
+      "name": "ordered-delimiter-change",
+      "group": "lists",
+      "rules": ["P4", "L2", "L7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A change of the delimiter starts a new list."
+    },
+    {
+      "name": "ordered-wide-markers",
+      "group": "lists",
+      "rules": ["L3", "L5"],
+      "tags": [],
+      "raw": [],
+      "description": "Each item has the content indentation of its own marker width."
+    },
+    {
+      "name": "nested-bullets",
+      "group": "lists",
+      "rules": ["L3", "B6"],
+      "tags": [],
+      "raw": [],
+      "description": "Nested bullet lists use the marker width plus one space."
+    },
+    {
+      "name": "nested-ordered-in-bullet",
+      "group": "lists",
+      "rules": ["B6", "B9", "L6"],
+      "tags": [],
+      "raw": [],
+      "description": "A nested ordered list that starts at 1 interrupts the paragraph of an item."
+    },
+    {
+      "name": "nested-ordered-not-one",
+      "group": "lists",
+      "rules": ["B9", "P5", "L5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A nested ordered list that does not start at 1 is paragraph text."
+    },
+    {
+      "name": "empty-item",
+      "group": "lists",
+      "rules": ["L4"],
+      "tags": [],
+      "raw": [],
+      "description": "An empty item is the marker only."
+    },
+    {
+      "name": "item-starts-with-code",
+      "group": "lists",
+      "rules": ["L8"],
+      "tags": [],
+      "raw": [],
+      "description": "An item that starts with a code block has the fence on the marker line."
+    },
+    {
+      "name": "item-heading-and-paragraph",
+      "group": "lists",
+      "rules": ["L6", "L8"],
+      "tags": [],
+      "raw": [],
+      "description": "A heading and a paragraph in a tight item have no blank line between them."
+    },
+    {
+      "name": "item-paragraph-and-code",
+      "group": "lists",
+      "rules": ["L6", "B10"],
+      "tags": [],
+      "raw": [],
+      "description": "A paragraph and a code block in a tight item have no blank line between them."
+    },
+    {
+      "name": "item-two-paragraphs",
+      "group": "lists",
+      "rules": ["L5", "N9", "P8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An item with two paragraphs makes the list loose."
+    },
+    {
+      "name": "item-in-quote",
+      "group": "lists",
+      "rules": ["W3", "L1"],
+      "tags": [],
+      "raw": [],
+      "description": "A list in a block quote."
+    },
+    {
+      "name": "quote-in-item",
+      "group": "lists",
+      "rules": ["W3", "L3"],
+      "tags": [],
+      "raw": [],
+      "description": "A block quote in a list item."
+    },
+    {
+      "name": "task-items",
+      "group": "lists",
+      "rules": ["P7", "P10"],
+      "tags": [],
+      "raw": ["task-marker", "task-marker"],
+      "description": "Task markers at the start of items are raw inlines."
+    },
+    {
+      "name": "roman-numerals",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Roman numerals of two or more letters start a Pandoc list."
+    },
+    {
+      "name": "roman-and-initial",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "\"II.\" starts a list, but \"I.\" with one space is text."
+    },
+    {
+      "name": "letter-markers",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Letter markers start a Pandoc list."
+    },
+    {
+      "name": "paren-number-markers",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Numbers in parentheses start a Pandoc list."
+    },
+    {
+      "name": "hash-markers",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Hash markers start a Pandoc list."
+    },
+    {
+      "name": "example-markers",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "Example list markers start a Pandoc list."
+    },
+    {
+      "name": "initial-one-space",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": [],
+      "description": "One uppercase letter and one space is text."
+    },
+    {
+      "name": "initial-two-spaces",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "One uppercase letter and two spaces starts a Pandoc list."
+    },
+    {
+      "name": "initial-alone",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "One uppercase letter and a period alone on a line starts a Pandoc list."
+    },
+    {
+      "name": "page-not-marker",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": [],
+      "description": "\"p.\" before a space and a digit is text."
+    },
+    {
+      "name": "latin-abbreviation-marker",
+      "group": "lists",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "\"e.\" at the start of a paragraph starts a Pandoc list."
+    },
+    {
+      "name": "ten-digit-marker",
+      "group": "lists",
+      "rules": ["B8", "B6"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "A number with ten digits starts a Pandoc list."
+    },
+    {
+      "name": "nine-digit-marker",
+      "group": "lists",
+      "rules": ["B6", "L2", "L3"],
+      "tags": [],
+      "raw": [],
+      "description": "A number with nine digits starts a CommonMark list."
+    },
+    {
+      "name": "single-item-tight",
+      "group": "lists",
+      "rules": ["N9"],
+      "tags": [],
+      "raw": [],
+      "description": "A list with one item and one child is tight."
+    },
+    {
+      "name": "joined-list-items-loose",
+      "group": "lists",
+      "rules": ["N9", "L5", "P4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A blank line between two joined lists makes the list loose."
+    },
+    {
+      "name": "tight-before-quote-in-quote",
+      "group": "lists",
+      "rules": ["P8", "L6", "W3"],
+      "tags": [],
+      "raw": [],
+      "description": "A tight list in a block quote, then a blank line and a nested block quote. The list stays tight."
+    },
+    {
+      "name": "tight-before-list-in-quote",
+      "group": "lists",
+      "rules": ["P4", "P8", "L6", "W3"],
+      "tags": [],
+      "raw": [],
+      "description": "A tight list in a block quote, then a blank line and a list with a different delimiter. Both lists stay tight."
+    },
+    {
+      "name": "bracketed-single",
+      "group": "citations",
+      "rules": ["C4", "C1"],
+      "tags": [],
+      "raw": [],
+      "description": "A bracketed group with one key."
+    },
+    {
+      "name": "bracketed-two",
+      "group": "citations",
+      "rules": ["C4", "C5"],
+      "tags": [],
+      "raw": [],
+      "description": "A bracketed group with two keys."
+    },
+    {
+      "name": "bracketed-prefix-suffix",
+      "group": "citations",
+      "rules": ["C5", "C7"],
+      "tags": [],
+      "raw": [],
+      "description": "A bracketed group with a prefix and a suffix."
+    },
+    {
+      "name": "bracketed-suffix-no-comma",
+      "group": "citations",
+      "rules": ["C7"],
+      "tags": [],
+      "raw": [],
+      "description": "A suffix with no comma starts with a space."
+    },
+    {
+      "name": "bracketed-suppress-author",
+      "group": "citations",
+      "rules": ["C3", "C4"],
+      "tags": [],
+      "raw": [],
+      "description": "A minus sign before the key suppresses the author."
+    },
+    {
+      "name": "bracketed-spacing",
+      "group": "citations",
+      "rules": ["C4", "C5", "N13"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Spaces in a bracketed group become the canonical spaces."
+    },
+    {
+      "name": "bracketed-line-ends",
+      "group": "citations",
+      "rules": ["C7", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Line ends in an affix become one space."
+    },
+    {
+      "name": "textual",
+      "group": "citations",
+      "rules": ["C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation."
+    },
+    {
+      "name": "textual-suffix",
+      "group": "citations",
+      "rules": ["C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation with a suffix in brackets."
+    },
+    {
+      "name": "textual-more-items",
+      "group": "citations",
+      "rules": ["C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation with more items in brackets."
+    },
+    {
+      "name": "textual-suffix-and-items",
+      "group": "citations",
+      "rules": ["C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation with a suffix and more items."
+    },
+    {
+      "name": "textual-line-end",
+      "group": "citations",
+      "rules": ["C9", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A bracket on the next line belongs to the textual citation."
+    },
+    {
+      "name": "textual-suppress-author",
+      "group": "citations",
+      "rules": ["C3", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation with a minus sign."
+    },
+    {
+      "name": "key-end-punctuation",
+      "group": "citations",
+      "rules": ["C1"],
+      "tags": [],
+      "raw": [],
+      "description": "Punctuation at the end of a key is not part of the key."
+    },
+    {
+      "name": "key-inner-punctuation",
+      "group": "citations",
+      "rules": ["C1"],
+      "tags": [],
+      "raw": [],
+      "description": "Punctuation between key characters is part of the key."
+    },
+    {
+      "name": "key-first-characters",
+      "group": "citations",
+      "rules": ["C1"],
+      "tags": [],
+      "raw": [],
+      "description": "A key can start with a letter, a digit, \"_\" or \"*\"."
+    },
+    {
+      "name": "key-unicode",
+      "group": "citations",
+      "rules": ["C1"],
+      "tags": [],
+      "raw": [],
+      "description": "Unicode letters and digits are key characters."
+    },
+    {
+      "name": "key-combining-mark",
+      "group": "citations",
+      "rules": ["C1"],
+      "tags": [],
+      "raw": [],
+      "description": "A combining mark ends a key."
+    },
+    {
+      "name": "key-braced",
+      "group": "citations",
+      "rules": ["C2"],
+      "tags": [],
+      "raw": [],
+      "description": "Braces keep a key with a period at the end."
+    },
+    {
+      "name": "key-braced-not-needed",
+      "group": "citations",
+      "rules": ["C2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The writer removes braces that are not necessary."
+    },
+    {
+      "name": "key-empty-braces",
+      "group": "citations",
+      "rules": ["C2"],
+      "tags": [],
+      "raw": [],
+      "description": "Empty braces give an empty key."
+    },
+    {
+      "name": "no-citation-after-letter",
+      "group": "citations",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "An \"@\" after a letter or a period is text."
+    },
+    {
+      "name": "citation-after-escape",
+      "group": "citations",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "An escaped period before \"@\" does not stop the citation."
+    },
+    {
+      "name": "citation-after-hyphen",
+      "group": "citations",
+      "rules": ["C3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A citation after a hyphen, a colon and a parenthesis."
+    },
+    {
+      "name": "citation-after-emphasis",
+      "group": "citations",
+      "rules": ["C3", "P11"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An \"@\" directly after emphasis is text."
+    },
+    {
+      "name": "bracket-followers",
+      "group": "citations",
+      "rules": ["C4"],
+      "tags": ["not-canonical"],
+      "raw": ["bracketed-span"],
+      "description": "A bracket followed by a parenthesis, a brace or a bracket is not a citation group."
+    },
+    {
+      "name": "group-failure",
+      "group": "citations",
+      "rules": ["C8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A group with an empty item is not a bracketed group."
+    },
+    {
+      "name": "reference-prefixes",
+      "group": "citations",
+      "rules": ["C1", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "References with each reserved prefix."
+    },
+    {
+      "name": "panel-range",
+      "group": "citations",
+      "rules": ["C4", "C5"],
+      "tags": [],
+      "raw": [],
+      "description": "A group of panel references."
+    },
+    {
+      "name": "mixed-group",
+      "group": "citations",
+      "rules": ["C4", "C5"],
+      "tags": [],
+      "raw": [],
+      "description": "A group with references and citations."
+    },
+    {
+      "name": "definition-label",
+      "group": "citations",
+      "rules": ["C10", "B22"],
+      "tags": [],
+      "raw": [],
+      "description": "A line with a citation group and a colon is a paragraph, not a reference definition."
+    },
+    {
+      "name": "textual-bracket-reference",
+      "group": "citations",
+      "rules": ["C11", "B22", "P2"],
+      "tags": [],
+      "raw": ["reference-link", "reference-definition"],
+      "description": "A bracket with a reference label after a key is a reference link."
+    },
+    {
+      "name": "textual-bracket-footnote",
+      "group": "citations",
+      "rules": ["C11", "F2"],
+      "tags": [],
+      "raw": [],
+      "description": "A footnote call after a key is not part of the citation."
+    },
+    {
+      "name": "textual-bracket-link",
+      "group": "citations",
+      "rules": ["C11", "I3"],
+      "tags": [],
+      "raw": [],
+      "description": "A link after a key is not part of the citation."
+    },
+    {
+      "name": "textual-then-bracketed",
+      "group": "citations",
+      "rules": ["C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation and a bracketed group after it are one group."
+    },
+    {
+      "name": "affix-markup",
+      "group": "citations",
+      "rules": ["C5", "C6"],
+      "tags": [],
+      "raw": [],
+      "description": "An affix keeps its Markdown text."
+    },
+    {
+      "name": "affix-math-and-code",
+      "group": "citations",
+      "rules": ["C6"],
+      "tags": [],
+      "raw": [],
+      "description": "Code and math in an affix are opaque."
+    },
+    {
+      "name": "suffix-brackets",
+      "group": "citations",
+      "rules": ["C6"],
+      "tags": [],
+      "raw": [],
+      "description": "Balanced brackets in a suffix are part of the suffix."
+    },
+    {
+      "name": "at-alone",
+      "group": "citations",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "An \"@\" before a space is text."
+    },
+    {
+      "name": "kind-and-suffix-tree",
+      "group": "citations",
+      "source": "tree",
+      "rules": ["N13"],
+      "tags": [],
+      "raw": [],
+      "description": "The normal form sets the kind from the key and removes spaces at the end of a suffix."
+    },
+    {
+      "name": "bracketed-underscore-star-keys",
+      "group": "citations",
+      "rules": ["C1", "C4", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "Keys that start with an underscore or a star in a bracketed group and in the bracket of a textual group."
+    },
+    {
+      "name": "braced-key-dollar",
+      "group": "citations",
+      "rules": ["C2", "C6"],
+      "tags": [],
+      "raw": [],
+      "description": "A dollar sign in a braced key does not start math in the bracket scanner."
+    },
+    {
+      "name": "inline",
+      "group": "math",
+      "rules": ["X1", "X2", "X7"],
+      "tags": [],
+      "raw": [],
+      "description": "Inline math in a sentence."
+    },
+    {
+      "name": "display-in-sentence",
+      "group": "math",
+      "rules": ["X3", "X7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Display math in a sentence gets one space inside each delimiter."
+    },
+    {
+      "name": "display-own-lines",
+      "group": "math",
+      "rules": ["X3", "X7", "X8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Display math on its own lines with one line of TeX is written on one line."
+    },
+    {
+      "name": "display-multiline",
+      "group": "math",
+      "rules": ["X3", "X8", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "Display math with a line end keeps the line ends."
+    },
+    {
+      "name": "inline-line-end",
+      "group": "math",
+      "rules": ["X8", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "Inline math keeps its line end."
+    },
+    {
+      "name": "dollar-amounts",
+      "group": "math",
+      "rules": ["X10", "X2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two dollar amounts are text."
+    },
+    {
+      "name": "dollar-after-letters",
+      "group": "math",
+      "rules": ["X10", "X1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A dollar sign after letters with no closing dollar sign is text."
+    },
+    {
+      "name": "space-after-open",
+      "group": "math",
+      "rules": ["X1", "X10"],
+      "tags": [],
+      "raw": [],
+      "description": "A dollar sign before a space does not open math."
+    },
+    {
+      "name": "space-before-close",
+      "group": "math",
+      "rules": ["X2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A dollar sign after a space does not close math."
+    },
+    {
+      "name": "digit-after-close",
+      "group": "math",
+      "rules": ["X2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A dollar sign before a digit does not close math."
+    },
+    {
+      "name": "escaped-dollar",
+      "group": "math",
+      "rules": ["X4"],
+      "tags": [],
+      "raw": [],
+      "description": "An escaped dollar sign does not close math."
+    },
+    {
+      "name": "brace-group",
+      "group": "math",
+      "rules": ["X5"],
+      "tags": [],
+      "raw": [],
+      "description": "A dollar sign in a brace group does not close math."
+    },
+    {
+      "name": "comment-line-end",
+      "group": "math",
+      "rules": ["X6", "X8"],
+      "tags": [],
+      "raw": [],
+      "description": "A TeX comment to the line end can contain a dollar sign."
+    },
+    {
+      "name": "percent-no-line-end",
+      "group": "math",
+      "rules": ["X6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A percent sign with no line end after it stops the math."
+    },
+    {
+      "name": "percent-in-text-group",
+      "group": "math",
+      "rules": ["X6"],
+      "tags": ["not-canonical"],
+      "raw": ["tex-inline"],
+      "description": "A percent sign in a TeX group with no line end after it stops the math."
+    },
+    {
+      "name": "four-dollars",
+      "group": "math",
+      "rules": ["X3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Four dollar signs are text."
+    },
+    {
+      "name": "empty-display",
+      "group": "math",
+      "rules": ["X3", "N11"],
+      "tags": [],
+      "raw": [],
+      "description": "Empty display math stays."
+    },
+    {
+      "name": "order-inline",
+      "group": "math",
+      "rules": ["X9"],
+      "tags": [],
+      "raw": [],
+      "description": "Two inline math nodes with no space between them."
+    },
+    {
+      "name": "order-display",
+      "group": "math",
+      "rules": ["X9", "X3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Display math that starts with a dollar sign, then a dollar sign."
+    },
+    {
+      "name": "dollar-line-end",
+      "group": "math",
+      "rules": ["X1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A dollar sign before a line end does not open math."
+    },
+    {
+      "name": "display-label",
+      "group": "math",
+      "rules": ["X3"],
+      "tags": [],
+      "raw": ["math-attributes"],
+      "description": "Display math with an equation label."
+    },
+    {
+      "name": "values-tree",
+      "group": "math",
+      "source": "tree",
+      "rules": ["N11", "X7"],
+      "tags": [],
+      "raw": [],
+      "description": "The normal form trims math values and removes empty inline math."
+    },
+    {
+      "name": "basic",
+      "group": "footnotes",
+      "rules": ["F2", "W9", "B23", "P3"],
+      "tags": [],
+      "raw": [],
+      "description": "A footnote call and its definition."
+    },
+    {
+      "name": "renumber",
+      "group": "footnotes",
+      "rules": ["N8", "W9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Footnotes get numbers in the order of the first call."
+    },
+    {
+      "name": "definition-moves-to-end",
+      "group": "footnotes",
+      "rules": ["N8", "W9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A definition in the middle of the text moves to the end."
+    },
+    {
+      "name": "two-calls-one-note",
+      "group": "footnotes",
+      "rules": ["N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two calls to one note give the same number."
+    },
+    {
+      "name": "adjacent-definitions",
+      "group": "footnotes",
+      "rules": ["F3", "W9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two definitions on adjacent lines are two notes."
+    },
+    {
+      "name": "no-interrupt",
+      "group": "footnotes",
+      "rules": ["F3", "B1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A definition line directly after a paragraph line is paragraph text."
+    },
+    {
+      "name": "two-paragraphs",
+      "group": "footnotes",
+      "rules": ["F4"],
+      "tags": [],
+      "raw": [],
+      "description": "A definition with two paragraphs."
+    },
+    {
+      "name": "lazy-line",
+      "group": "footnotes",
+      "rules": ["F4", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A lazy line continues the first paragraph of a note."
+    },
+    {
+      "name": "list-in-note",
+      "group": "footnotes",
+      "rules": ["F4"],
+      "tags": [],
+      "raw": [],
+      "description": "A note that starts with a list has the list on the next line."
+    },
+    {
+      "name": "no-match",
+      "group": "footnotes",
+      "rules": ["F2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A call with no definition of the same case is text."
+    },
+    {
+      "name": "call-in-note",
+      "group": "footnotes",
+      "rules": ["F5", "N7", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A call in a note is text."
+    },
+    {
+      "name": "call-in-note-tree",
+      "group": "footnotes",
+      "source": "tree",
+      "rules": ["N7"],
+      "tags": [],
+      "raw": [],
+      "description": "The normal form changes a call in a note into text."
+    },
+    {
+      "name": "duplicate-definitions",
+      "group": "footnotes",
+      "rules": ["F6", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A call refers to the last definition. The other definition stays."
+    },
+    {
+      "name": "unused-definition",
+      "group": "footnotes",
+      "rules": ["F7", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A definition with no call stays."
+    },
+    {
+      "name": "inline-note",
+      "group": "footnotes",
+      "rules": ["F8"],
+      "tags": [],
+      "raw": ["inline-note"],
+      "description": "An inline note is a raw inline."
+    },
+    {
+      "name": "label-not-valid",
+      "group": "footnotes",
+      "rules": ["F1", "P2"],
+      "tags": [],
+      "raw": ["reference-link", "footnote-definition"],
+      "description": "A footnote label with a caret is a raw node."
+    },
+    {
+      "name": "label-with-space",
+      "group": "footnotes",
+      "rules": ["F1", "P2"],
+      "tags": [],
+      "raw": ["reference-link", "reference-definition"],
+      "description": "A footnote label with a space is a link reference."
+    },
+    {
+      "name": "note-in-list-item",
+      "group": "footnotes",
+      "rules": ["N8", "N9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A definition in a list item moves to the end."
+    },
+    {
+      "name": "note-in-quote",
+      "group": "footnotes",
+      "rules": ["N8", "W3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A definition in a block quote moves to the end."
+    },
+    {
+      "name": "empty-definition",
+      "group": "footnotes",
+      "rules": ["F4"],
+      "tags": [],
+      "raw": [],
+      "description": "An empty definition."
+    },
+    {
+      "name": "label-names",
+      "group": "footnotes",
+      "rules": ["F1", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Labels with letters and punctuation get numbers."
+    },
+    {
+      "name": "basic",
+      "group": "tables",
+      "rules": ["T2", "T3", "T4", "T6", "T9", "B15"],
+      "tags": [],
+      "raw": [],
+      "description": "A pipe table in canonical form."
+    },
+    {
+      "name": "alignment",
+      "group": "tables",
+      "rules": ["T9", "T3"],
+      "tags": [],
+      "raw": [],
+      "description": "Each alignment form of the delimiter row."
+    },
+    {
+      "name": "alignment-long",
+      "group": "tables",
+      "rules": ["T9", "T3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Long delimiter cells become the short form."
+    },
+    {
+      "name": "no-outer-pipes",
+      "group": "tables",
+      "rules": ["T2", "T3", "T4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A table with no pipes at the ends of the rows."
+    },
+    {
+      "name": "padded-cells",
+      "group": "tables",
+      "rules": ["T6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Spaces around the cell text go."
+    },
+    {
+      "name": "plus-delimiter",
+      "group": "tables",
+      "rules": ["T3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A plus sign between delimiter cells."
+    },
+    {
+      "name": "no-interrupt",
+      "group": "tables",
+      "rules": ["T1", "B1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A table directly after a paragraph line is paragraph text."
+    },
+    {
+      "name": "code-pipe",
+      "group": "tables",
+      "rules": ["T5"],
+      "tags": [],
+      "raw": [],
+      "description": "A pipe in inline code does not split the cell. The backslash stays in the code."
+    },
+    {
+      "name": "math-pipe",
+      "group": "tables",
+      "rules": ["T5"],
+      "tags": [],
+      "raw": [],
+      "description": "A pipe in inline math does not split the cell."
+    },
+    {
+      "name": "link-pipe-splits",
+      "group": "tables",
+      "rules": ["T5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A pipe in link text splits the cell."
+    },
+    {
+      "name": "escaped-pipe",
+      "group": "tables",
+      "rules": ["T5"],
+      "tags": [],
+      "raw": [],
+      "description": "An escaped pipe is cell text."
+    },
+    {
+      "name": "short-rows",
+      "group": "tables",
+      "rules": ["T7", "N12"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A row with fewer cells gets empty cells."
+    },
+    {
+      "name": "trailing-empty-cell",
+      "group": "tables",
+      "rules": ["T8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An empty cell after the last column does not count."
+    },
+    {
+      "name": "extra-cell-text",
+      "group": "tables",
+      "rules": ["T8"],
+      "tags": [],
+      "raw": ["pipe-table-shape"],
+      "description": "A row with more cells than columns is a raw block."
+    },
+    {
+      "name": "header-extra-cell",
+      "group": "tables",
+      "rules": ["T8"],
+      "tags": [],
+      "raw": ["pipe-table-shape"],
+      "description": "A header row with more cells than delimiter cells is a raw block."
+    },
+    {
+      "name": "wide-by-delimiter",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": [],
+      "raw": [],
+      "description": "A wide table keeps the ratios of its delimiter cells."
+    },
+    {
+      "name": "wide-by-row",
+      "group": "tables",
+      "rules": ["T10"],
+      "tags": [],
+      "raw": [],
+      "description": "A long row makes a table wide. The delimiter cells give the widths."
+    },
+    {
+      "name": "wide-scaled",
+      "group": "tables",
+      "rules": ["T10", "N12"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The writer multiplies the delimiter cells until the table is wide."
+    },
+    {
+      "name": "caption-after",
+      "group": "tables",
+      "rules": ["T11"],
+      "tags": [],
+      "raw": ["table-caption"],
+      "description": "A caption after a table makes a raw block."
+    },
+    {
+      "name": "caption-before",
+      "group": "tables",
+      "rules": ["T11"],
+      "tags": [],
+      "raw": ["table-caption"],
+      "description": "A caption before a table makes a raw block."
+    },
+    {
+      "name": "line-block-after",
+      "group": "tables",
+      "rules": ["B17", "T4"],
+      "tags": [],
+      "raw": ["line-block"],
+      "description": "A row after a blank line is a line block."
+    },
+    {
+      "name": "inline-content",
+      "group": "tables",
+      "rules": ["T6", "I1", "I3"],
+      "tags": [],
+      "raw": [],
+      "description": "Cells with marks, code, links, citations and math."
+    },
+    {
+      "name": "empty-header",
+      "group": "tables",
+      "rules": ["T7"],
+      "tags": [],
+      "raw": [],
+      "description": "A table with an empty header row."
+    },
+    {
+      "name": "header-only",
+      "group": "tables",
+      "rules": ["T2", "T3"],
+      "tags": [],
+      "raw": [],
+      "description": "A table with no body rows."
+    },
+    {
+      "name": "cell-escapes",
+      "group": "tables",
+      "rules": ["T6"],
+      "tags": [],
+      "raw": [],
+      "description": "Cell text with escapes."
+    },
+    {
+      "name": "cells-tree",
+      "group": "tables",
+      "source": "tree",
+      "rules": ["N12", "T7"],
+      "tags": [],
+      "raw": [],
+      "description": "The normal form adds empty cells and changes a hard break in a cell into a space."
+    },
+    {
+      "name": "compact-delimiter",
+      "group": "tables",
+      "rules": ["T3", "T9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A delimiter row with no spaces gets one space on each side of each cell."
+    },
+    {
+      "name": "emphasis-forms",
+      "group": "inline",
+      "rules": ["I1", "N3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Underscore emphasis becomes asterisk emphasis."
+    },
+    {
+      "name": "nested-marks",
+      "group": "inline",
+      "rules": ["I1", "N3", "N6"],
+      "tags": [],
+      "raw": [],
+      "description": "Strong emphasis with emphasis inside is canonical."
+    },
+    {
+      "name": "nested-marks-order",
+      "group": "inline",
+      "rules": ["N6", "N5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Nested marks of one span get the canonical order."
+    },
+    {
+      "name": "intraword",
+      "group": "inline",
+      "rules": ["I1"],
+      "tags": [],
+      "raw": [],
+      "description": "Underscores between letters are text, and emphasis can end in a word."
+    },
+    {
+      "name": "touching-marks",
+      "group": "inline",
+      "rules": ["I1", "N5"],
+      "tags": [],
+      "raw": [],
+      "description": "Strong text directly before emphasis."
+    },
+    {
+      "name": "code-spans",
+      "group": "inline",
+      "rules": ["I2"],
+      "tags": [],
+      "raw": [],
+      "description": "Code spans with backticks in the code."
+    },
+    {
+      "name": "code-span-line-end",
+      "group": "inline",
+      "rules": ["I2", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A line end in a code span becomes a space."
+    },
+    {
+      "name": "code-span-spaces",
+      "group": "inline",
+      "rules": ["I2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Code with a space at each end keeps the spaces."
+    },
+    {
+      "name": "links",
+      "group": "inline",
+      "rules": ["I3"],
+      "tags": [],
+      "raw": [],
+      "description": "Inline links with a title and with a space in the destination."
+    },
+    {
+      "name": "link-title-quote",
+      "group": "inline",
+      "rules": ["I3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A title in single quotes gets double quotes."
+    },
+    {
+      "name": "link-destination-parens",
+      "group": "inline",
+      "rules": ["I3"],
+      "tags": [],
+      "raw": [],
+      "description": "Balanced parentheses in a destination need no angle brackets."
+    },
+    {
+      "name": "link-with-marks",
+      "group": "inline",
+      "rules": ["I3", "N6"],
+      "tags": [],
+      "raw": [],
+      "description": "A link with marks in the link text."
+    },
+    {
+      "name": "autolinks",
+      "group": "inline",
+      "rules": ["I4"],
+      "tags": [],
+      "raw": [],
+      "description": "URI and e-mail autolinks."
+    },
+    {
+      "name": "hard-breaks",
+      "group": "inline",
+      "rules": ["I5", "W4", "W2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two spaces at a line end become a backslash."
+    },
+    {
+      "name": "escapes-input",
+      "group": "inline",
+      "rules": ["I6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Escapes that are not necessary go."
+    },
+    {
+      "name": "space-escape",
+      "group": "inline",
+      "rules": ["I7"],
+      "tags": [],
+      "raw": [],
+      "description": "A backslash and a space give a non-breaking space."
+    },
+    {
+      "name": "nbsp-at-end",
+      "group": "inline",
+      "rules": ["I7", "W2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A non-breaking space at the end of a paragraph is a character reference."
+    },
+    {
+      "name": "character-references",
+      "group": "inline",
+      "rules": ["I8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Character references become characters."
+    },
+    {
+      "name": "bare-url",
+      "group": "inline",
+      "rules": ["I9"],
+      "tags": [],
+      "raw": [],
+      "description": "A URL with no angle brackets is text."
+    },
+    {
+      "name": "smart-punctuation",
+      "group": "inline",
+      "rules": ["I10"],
+      "tags": [],
+      "raw": [],
+      "description": "Quotes, dashes and three periods stay as text."
+    },
+    {
+      "name": "hard-break-end-tree",
+      "group": "inline",
+      "source": "tree",
+      "rules": ["N2", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "The normal form removes a hard break at the end and spaces next to a hard break."
+    },
+    {
+      "name": "span-spaces-tree",
+      "group": "inline",
+      "source": "tree",
+      "rules": ["N4", "N3"],
+      "tags": [],
+      "raw": [],
+      "description": "Spaces at the ends of a strong span and an emphasis span lose the mark."
+    },
+    {
+      "name": "runs-tree",
+      "group": "inline",
+      "source": "tree",
+      "rules": ["N5", "N6", "N3"],
+      "tags": [],
+      "raw": [],
+      "description": "Adjacent nodes with the same marks join, and the nesting gets one form."
+    },
+    {
+      "name": "atx-heading-level-7",
+      "group": "raw",
+      "rules": ["B2"],
+      "tags": [],
+      "raw": ["atx-heading-level"],
+      "description": "A heading with seven hash characters is a raw block."
+    },
+    {
+      "name": "definition-list",
+      "group": "raw",
+      "rules": ["B18"],
+      "tags": [],
+      "raw": ["definition-list"],
+      "description": "A definition list is a raw block."
+    },
+    {
+      "name": "definition-list-tilde",
+      "group": "raw",
+      "rules": ["B18"],
+      "tags": [],
+      "raw": ["definition-list"],
+      "description": "A definition list with a tilde and a blank line."
+    },
+    {
+      "name": "fenced-code-attributes",
+      "group": "raw",
+      "rules": ["B11"],
+      "tags": [],
+      "raw": ["fenced-code-attributes", "fenced-code-attributes", "fenced-code-attributes"],
+      "description": "Fenced code with an attribute block is a raw block."
+    },
+    {
+      "name": "fenced-div-panel",
+      "group": "raw",
+      "rules": ["B24"],
+      "tags": [],
+      "raw": ["fenced-div"],
+      "description": "A fenced div of a legend panel is a raw block."
+    },
+    {
+      "name": "fenced-div-nested",
+      "group": "raw",
+      "rules": ["B24"],
+      "tags": [],
+      "raw": ["fenced-div"],
+      "description": "Nested fenced divs are one raw block."
+    },
+    {
+      "name": "fenced-div-after-paragraph",
+      "group": "raw",
+      "rules": ["B24", "B1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A fenced div line directly after a paragraph line is paragraph text."
+    },
+    {
+      "name": "html-block-div",
+      "group": "raw",
+      "rules": ["B14", "P1", "W8"],
+      "tags": [],
+      "raw": ["html-block"],
+      "description": "An HTML block is a raw block."
+    },
+    {
+      "name": "html-block-comment",
+      "group": "raw",
+      "rules": ["B14", "P1"],
+      "tags": [],
+      "raw": ["html-block"],
+      "description": "An HTML comment at a block start is a raw block."
+    },
+    {
+      "name": "html-inline",
+      "group": "raw",
+      "rules": ["P1"],
+      "tags": [],
+      "raw": ["html-inline", "html-inline", "html-inline"],
+      "description": "Inline HTML tags are raw inlines."
+    },
+    {
+      "name": "html-inline-two-lines",
+      "group": "raw",
+      "rules": ["P1"],
+      "tags": [],
+      "raw": ["html-inline", "html-inline"],
+      "description": "An inline HTML tag over two lines is one raw inline."
+    },
+    {
+      "name": "html-inline-tags",
+      "group": "raw",
+      "rules": ["P1", "P12"],
+      "tags": [],
+      "raw": ["html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline", "html-inline"],
+      "description": "Inline tag names stay in the paragraph."
+    },
+    {
+      "name": "html-block-tags-in-line",
+      "group": "raw",
+      "rules": ["P12", "B1"],
+      "tags": [],
+      "raw": ["html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block", "html-block"],
+      "description": "Each Pandoc block tag in a line makes the paragraph a raw block."
+    },
+    {
+      "name": "line-block",
+      "group": "raw",
+      "rules": ["B17"],
+      "tags": [],
+      "raw": ["line-block"],
+      "description": "A line block is a raw block."
+    },
+    {
+      "name": "list-marker-roman",
+      "group": "raw",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "A lowercase Roman list is a raw block."
+    },
+    {
+      "name": "pandoc-table-simple",
+      "group": "raw",
+      "rules": ["B16"],
+      "tags": [],
+      "raw": ["pandoc-table"],
+      "description": "A simple table is a raw block."
+    },
+    {
+      "name": "pandoc-table-grid",
+      "group": "raw",
+      "rules": ["B16"],
+      "tags": [],
+      "raw": ["pandoc-table"],
+      "description": "A grid table is a raw block."
+    },
+    {
+      "name": "pandoc-table-multiline",
+      "group": "raw",
+      "rules": ["B16"],
+      "tags": [],
+      "raw": ["pandoc-table"],
+      "description": "A multiline table is a raw block."
+    },
+    {
+      "name": "reference-links",
+      "group": "raw",
+      "rules": ["B22", "P2", "P10"],
+      "tags": [],
+      "raw": ["reference-link", "reference-link", "reference-link", "reference-definition"],
+      "description": "Reference links and their definition are raw nodes."
+    },
+    {
+      "name": "reference-definition-alone",
+      "group": "raw",
+      "rules": ["B22", "P2"],
+      "tags": [],
+      "raw": ["reference-definition"],
+      "description": "A reference definition with no link is a raw block."
+    },
+    {
+      "name": "tex-block",
+      "group": "raw",
+      "rules": ["B20", "W8"],
+      "tags": [],
+      "raw": ["tex-block"],
+      "description": "A TeX environment at a block start is a raw block."
+    },
+    {
+      "name": "tex-block-blank-line",
+      "group": "raw",
+      "rules": ["B20"],
+      "tags": [],
+      "raw": ["tex-block"],
+      "description": "A TeX environment with a blank line in it is one raw block."
+    },
+    {
+      "name": "tex-environments-in-line",
+      "group": "raw",
+      "rules": ["P12", "B20"],
+      "tags": [],
+      "raw": ["tex-block", "tex-block", "tex-block", "tex-block", "tex-block", "tex-block", "tex-block", "tex-block", "tex-block"],
+      "description": "Each TeX environment that is not math makes the paragraph a raw block."
+    },
+    {
+      "name": "math-environments-in-line",
+      "group": "raw",
+      "rules": ["B20"],
+      "tags": [],
+      "raw": ["tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline", "tex-inline"],
+      "description": "Math environments stay raw inlines in the paragraph."
+    },
+    {
+      "name": "math-environment-block-start",
+      "group": "raw",
+      "rules": ["B20"],
+      "tags": [],
+      "raw": ["tex-inline"],
+      "description": "A math environment at a block start is a raw inline in a paragraph."
+    },
+    {
+      "name": "tex-begin-alone",
+      "group": "raw",
+      "rules": ["B20"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A begin command with no end command is text."
+    },
+    {
+      "name": "title-block",
+      "group": "raw",
+      "rules": ["B21"],
+      "tags": [],
+      "raw": ["title-block"],
+      "description": "A title block at the start of the body is a raw block."
+    },
+    {
+      "name": "yaml-block",
+      "group": "raw",
+      "rules": ["B19"],
+      "tags": [],
+      "raw": ["yaml-block"],
+      "description": "A YAML block in the body is a raw block."
+    },
+    {
+      "name": "yaml-block-unclosed",
+      "group": "raw",
+      "rules": ["B19", "B4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A YAML block with no closing line is not a YAML block."
+    },
+    {
+      "name": "attributes-code",
+      "group": "raw",
+      "rules": ["I2"],
+      "tags": [],
+      "raw": ["attributes"],
+      "description": "An attribute block after inline code is a raw inline."
+    },
+    {
+      "name": "attributes-link",
+      "group": "raw",
+      "rules": ["I3"],
+      "tags": [],
+      "raw": ["attributes"],
+      "description": "An attribute block after a link is a raw inline."
+    },
+    {
+      "name": "bracketed-span",
+      "group": "raw",
+      "rules": ["C4"],
+      "tags": [],
+      "raw": ["bracketed-span", "bracketed-span"],
+      "description": "Bracketed spans are raw inlines."
+    },
+    {
+      "name": "heading-attributes",
+      "group": "raw",
+      "rules": ["B2"],
+      "tags": [],
+      "raw": ["heading-attributes", "heading-attributes"],
+      "description": "Heading attributes are raw inlines at the end of the heading."
+    },
+    {
+      "name": "image-alone",
+      "group": "raw",
+      "rules": ["P2"],
+      "tags": [],
+      "raw": ["image"],
+      "description": "An image alone in a paragraph is a raw inline."
+    },
+    {
+      "name": "image-inline",
+      "group": "raw",
+      "rules": ["P2"],
+      "tags": [],
+      "raw": ["image", "image", "reference-definition"],
+      "description": "Images in a sentence and a reference image are raw inlines."
+    },
+    {
+      "name": "strikeout",
+      "group": "raw",
+      "rules": ["I1"],
+      "tags": [],
+      "raw": ["strikeout"],
+      "description": "Strikeout is a raw inline."
+    },
+    {
+      "name": "subscript-superscript",
+      "group": "raw",
+      "rules": ["I1"],
+      "tags": [],
+      "raw": ["subscript", "superscript", "subscript"],
+      "description": "Subscript and superscript are raw inlines."
+    },
+    {
+      "name": "tex-inline-commands",
+      "group": "raw",
+      "rules": ["I6"],
+      "tags": ["not-canonical"],
+      "raw": ["tex-inline", "tex-inline", "tex-inline", "tex-inline"],
+      "description": "TeX commands are raw inlines. A bracket after the braces is text."
+    },
+    {
+      "name": "tex-inline-backslash-letter",
+      "group": "raw",
+      "rules": ["I6"],
+      "tags": [],
+      "raw": ["tex-inline"],
+      "description": "A backslash before a letter starts a TeX command."
+    },
+    {
+      "name": "backslash",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A backslash is always escaped."
+    },
+    {
+      "name": "backtick",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A backtick is always escaped."
+    },
+    {
+      "name": "asterisk",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An asterisk is always escaped."
+    },
+    {
+      "name": "underscore",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An underscore is escaped if a letter or a digit is not on both sides."
+    },
+    {
+      "name": "brackets",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "Square brackets are always escaped."
+    },
+    {
+      "name": "caret-tilde",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A caret and a tilde are always escaped."
+    },
+    {
+      "name": "brace",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An opening brace is always escaped."
+    },
+    {
+      "name": "dollar",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A dollar sign is escaped if a character that is not white space follows it."
+    },
+    {
+      "name": "at-sign",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An at sign before a key character is escaped, but not after a letter, a digit or a period."
+    },
+    {
+      "name": "hyphen-before-citation",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "A hyphen before a textual citation is escaped."
+    },
+    {
+      "name": "period-before-citation",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "A period before a textual citation is escaped."
+    },
+    {
+      "name": "exclamation-before-bracket",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An exclamation mark before a link or a bracketed group is escaped."
+    },
+    {
+      "name": "less-than",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A less-than sign before a letter, a slash, an exclamation mark or a question mark is escaped."
+    },
+    {
+      "name": "ampersand",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An ampersand before a character reference is escaped."
+    },
+    {
+      "name": "paren-after-link",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An opening parenthesis after a link or a bracketed group is escaped."
+    },
+    {
+      "name": "pipe-in-cell",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["T5", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A pipe in a table cell is escaped, also in a link destination."
+    },
+    {
+      "name": "pipe-line-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B17", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A pipe at the start of a line before a space is escaped."
+    },
+    {
+      "name": "hash-line-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B2", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A hash run at the start of a line before a space is escaped."
+    },
+    {
+      "name": "hash-heading-end",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B2", "W5"],
+      "tags": [],
+      "raw": [],
+      "description": "The last hash of a hash run at the end of a heading is escaped."
+    },
+    {
+      "name": "greater-than-line-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B5", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A greater-than sign at the start of a line is escaped."
+    },
+    {
+      "name": "list-marker-line-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B6", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A bullet character at the start of a line before a space is escaped."
+    },
+    {
+      "name": "thematic-break-line",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B4", "B3", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A line that is a thematic break or a setext underline is escaped."
+    },
+    {
+      "name": "colon-tilde-paragraph-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B18", "T11", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A colon or a tilde at the start of a paragraph before a space is escaped."
+    },
+    {
+      "name": "percent-body-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B21", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A percent sign at the start of the body is escaped."
+    },
+    {
+      "name": "ordered-marker-paragraph-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B8", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "A period or a parenthesis after a list marker at the start of a paragraph is escaped."
+    },
+    {
+      "name": "example-marker-paragraph-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["B8", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "An opening parenthesis before an example marker at the start of a paragraph is escaped."
+    },
+    {
+      "name": "no-paragraph-escapes-in-heading",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W5", "B2"],
+      "tags": [],
+      "raw": [],
+      "description": "The escapes of the paragraph start do not apply in a heading or a table cell."
+    },
+    {
+      "name": "nbsp",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["I7", "W2"],
+      "tags": [],
+      "raw": [],
+      "description": "A non-breaking space is a backslash and a space, and a character reference at the end of a line."
+    },
+    {
+      "name": "adjacent-groups",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A space between a textual group and a bracketed group is a character reference."
+    },
+    {
+      "name": "braced-key",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C1", "C2"],
+      "tags": [],
+      "raw": [],
+      "description": "The writer puts a key in braces if the text after it would continue the key."
+    },
+    {
+      "name": "example-label-citation",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C12", "B8"],
+      "tags": [],
+      "raw": [],
+      "description": "A citation at the start of a paragraph that looks like an example marker gets braces."
+    },
+    {
+      "name": "flanking-strong",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["I1", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "The writer writes a letter after a closing run as a character reference."
+    },
+    {
+      "name": "flanking-emphasis-open",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["I1", "W4"],
+      "tags": [],
+      "raw": [],
+      "description": "The writer writes a letter before an opening run as a character reference."
+    },
+    {
+      "name": "code-span-forms",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["I2"],
+      "tags": [],
+      "raw": [],
+      "description": "Code spans with backticks and spaces."
+    },
+    {
+      "name": "link-destinations",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["I3"],
+      "tags": [],
+      "raw": [],
+      "description": "Destinations with spaces, angle brackets and parentheses, and titles with quotes."
+    },
+    {
+      "name": "math-forms",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["X3", "X8"],
+      "tags": [],
+      "raw": [],
+      "description": "Inline math, display math on one line and on more lines."
+    },
+    {
+      "name": "citation-forms",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C4", "C9", "C5"],
+      "tags": [],
+      "raw": [],
+      "description": "Bracketed and textual groups with prefixes, suffixes and the suppress-author flag."
+    },
+    {
+      "name": "full-stop-before-suppress-author",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "A full stop before the minus sign of a textual citation with no author is escaped. Else the citation has an author."
+    },
+    {
+      "name": "parenthesis-after-textual-bracket",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["C9", "C11"],
+      "tags": [],
+      "raw": [],
+      "description": "An opening parenthesis after the bracket of a textual citation is escaped. Else the bracket is a link."
+    },
+    {
+      "name": "front-matter",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "A result file with front matter and one paragraph."
+    },
+    {
+      "name": "no-front-matter",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "A section file with no front matter."
+    },
+    {
+      "name": "front-matter-unclosed",
+      "group": "files",
+      "source": "file",
+      "rules": ["W6", "B4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Front matter with no closing line is body text. The first line is a thematic break."
+    },
+    {
+      "name": "crlf",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "CRLF line ends become LF in the front matter and in the body."
+    },
+    {
+      "name": "bom",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The writer removes the byte order mark."
+    },
+    {
+      "name": "empty",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "An empty file stays empty."
+    },
+    {
+      "name": "front-matter-empty-body",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "Front matter with no body is the front matter text only."
+    },
+    {
+      "name": "front-matter-blank-body",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Front matter with only blank lines after it is the front matter text only."
+    },
+    {
+      "name": "front-matter-bom-crlf",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A byte order mark and CRLF line ends with front matter and no blank line after it."
+    },
+    {
+      "name": "no-final-line-end",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The writer adds a line end at the end of the file."
+    },
+    {
+      "name": "carriage-returns",
+      "group": "files",
+      "source": "file",
+      "rules": ["N1", "W1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A CR with no LF is a line end. Pandoc removes each CR."
+    },
+    {
+      "name": "front-matter-dots",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": [],
+      "raw": [],
+      "description": "Front matter that ends with three dots keeps its closing line."
+    },
+    {
+      "name": "front-matter-bytes",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The front matter keeps its bytes, also spaces at the end of a line and comments."
+    },
+    {
+      "name": "front-matter-blank-lines",
+      "group": "files",
+      "source": "file",
+      "rules": ["W1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Blank lines after the front matter become one blank line."
+    },
+    {
+      "name": "body-starts-with-rule",
+      "group": "files",
+      "source": "file",
+      "rules": ["W6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A thematic break at the start of a body with front matter is written as three stars."
+    },
+    {
+      "name": "legend",
+      "group": "files",
+      "source": "file",
+      "rules": ["B2", "B24"],
+      "tags": [],
+      "raw": ["fenced-div", "fenced-div"],
+      "description": "A figure legend with a title and panel divs."
+    },
+    {
+      "name": "strong-emphasis-order",
+      "group": "known-differences",
+      "rules": ["I1"],
+      "tags": ["known-difference"],
+      "raw": [],
+      "description": "Pandoc puts the emphasis in the strong emphasis. The marks are the same."
+    },
+    {
+      "name": "emphasis-with-double-star",
+      "group": "known-differences",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "CommonMark reads emphasis with two stars in it. Pandoc reads text."
+    },
+    {
+      "name": "emphasis-parenthesis-before-letter",
+      "group": "known-differences",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A closing star between a parenthesis and a letter does not close emphasis in CommonMark."
+    },
+    {
+      "name": "emphasis-full-stop-before-letter",
+      "group": "known-differences",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A closing star between a full stop and a letter does not close emphasis in CommonMark."
+    },
+    {
+      "name": "strong-term-no-space",
+      "group": "known-differences",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bold term with a full stop and no space after it is text in CommonMark."
+    },
+    {
+      "name": "nested-emphasis",
+      "group": "known-differences",
+      "rules": ["I1", "N5", "N6"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Emphasis in emphasis has the CommonMark nesting. The marks join."
+    },
+    {
+      "name": "item-ordered-marker-number",
+      "group": "known-differences",
+      "rules": ["B6", "B9", "P5"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "An ordered marker that does not start at 1 in a list item is paragraph text."
+    },
+    {
+      "name": "item-ordered-marker-letter",
+      "group": "known-differences",
+      "rules": ["B6", "B8"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A letter marker in a list item is paragraph text."
+    },
+    {
+      "name": "item-ordered-marker-parentheses",
+      "group": "known-differences",
+      "rules": ["B6", "B8"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A marker in parentheses in a list item is paragraph text."
+    },
+    {
+      "name": "item-ordered-marker-hash",
+      "group": "known-differences",
+      "rules": ["B6", "B8"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A hash marker in a list item is paragraph text."
+    },
+    {
+      "name": "empty-item-then-blank-line",
+      "group": "known-differences",
+      "rules": ["B6", "L4"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "An item with an empty first line ends at a blank line in CommonMark."
+    },
+    {
+      "name": "footnote-lazy-call",
+      "group": "known-differences",
+      "rules": ["F4", "F2"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A line that starts with a footnote call is a lazy line of the definition before it."
+    },
+    {
+      "name": "example-label-citation",
+      "group": "known-differences",
+      "rules": ["C12", "B8"],
+      "tags": ["known-difference"],
+      "raw": ["list-marker"],
+      "description": "An example label that is also a citation key is a citation in Panelscribe."
+    },
+    {
+      "name": "tex-environment-blank-line",
+      "group": "known-differences",
+      "rules": ["B20", "P12"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A TeX environment with a blank line in it is two paragraphs of text."
+    },
+    {
+      "name": "backtick-run-part",
+      "group": "known-differences",
+      "rules": ["I2"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc closes a code span with a part of a longer backtick run. CommonMark does not."
+    },
+    {
+      "name": "math-deep-braces",
+      "group": "known-differences",
+      "rules": ["X5", "M7"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A math brace group more than 64 levels deep is text."
+    },
+    {
+      "name": "heading-end-backslash",
+      "group": "known-differences",
+      "rules": ["B2", "W5"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A backslash at the end of a heading is text. The writer escapes it."
+    },
+    {
+      "name": "footnote-heading",
+      "group": "known-differences",
+      "rules": ["F4"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A heading at the start of a footnote definition is a heading in Panelscribe."
+    },
+    {
+      "name": "fenced-div-unclosed",
+      "group": "known-differences",
+      "rules": ["B24"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A fenced div with no closing fence is paragraph text. Pandoc closes it at the end of the file."
+    },
+    {
+      "name": "link-title-parentheses",
+      "group": "known-differences",
+      "rules": ["I3"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A link title in parentheses is a title in CommonMark. Pandoc reads it as part of the destination."
+    },
+    {
+      "name": "autolink-unknown-scheme",
+      "group": "known-differences",
+      "rules": ["I4"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "An autolink with a scheme that Pandoc does not know is a link in CommonMark. Pandoc reads raw HTML."
+    },
+    {
+      "name": "table-key-dollar",
+      "group": "known-differences",
+      "rules": ["T5", "C1"],
+      "tags": ["known-difference"],
+      "raw": [],
+      "description": "A dollar sign in a braced key starts inline math when Pandoc splits the cells. The math can continue into the next row."
+    },
+    {
+      "name": "prototype-citation-keys",
+      "group": "security",
+      "rules": ["C1", "C5"],
+      "tags": [],
+      "raw": [],
+      "description": "Citation keys with the names of object properties."
+    },
+    {
+      "name": "prototype-footnote-labels",
+      "group": "security",
+      "rules": ["F1", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Footnote labels with the names of object properties get new numbers."
+    },
+    {
+      "name": "prototype-footnote-duplicate",
+      "group": "security",
+      "rules": ["F6", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two definitions with the label __proto__. The call gets the last definition."
+    },
+    {
+      "name": "prototype-heading-attributes",
+      "group": "security",
+      "rules": ["B2"],
+      "tags": [],
+      "raw": ["heading-attributes"],
+      "description": "Heading attributes with the names of object properties stay raw."
+    },
+    {
+      "name": "javascript-links",
+      "group": "security",
+      "rules": ["I3", "I4"],
+      "tags": [],
+      "raw": [],
+      "description": "Links with the javascript scheme stay as data."
+    },
+    {
+      "name": "script-html",
+      "group": "security",
+      "rules": ["B14"],
+      "tags": [],
+      "raw": ["html-block", "html-inline"],
+      "description": "Script elements and event attributes stay as raw HTML."
+    },
+    {
+      "name": "prototype-reference-definition",
+      "group": "security",
+      "rules": ["B22"],
+      "tags": [],
+      "raw": ["reference-definition", "reference-link"],
+      "description": "A reference definition with the label __proto__ stays raw."
+    },
+    {
+      "name": "prototype-fenced-div",
+      "group": "security",
+      "rules": ["B24"],
+      "tags": [],
+      "raw": ["fenced-div"],
+      "description": "A fenced div with the names of object properties stays raw."
+    },
+    {
+      "name": "prototype-example-label",
+      "group": "security",
+      "rules": ["B8", "C12"],
+      "tags": [],
+      "raw": [],
+      "description": "A label that ends with an underscore is not an example label. The text is a citation in parentheses."
+    },
+    {
+      "name": "prototype-example-label-valid",
+      "group": "security",
+      "rules": ["B8", "C12"],
+      "tags": ["known-difference"],
+      "raw": ["list-marker"],
+      "description": "An example list with a label that contains an underscore stays raw. The citation of the label is a known difference."
+    },
+    {
+      "name": "citation-at-paragraph-start",
+      "group": "manuscript",
+      "rules": ["B8", "C12"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "A textual citation with a full stop at a paragraph start is an example list marker."
+    },
+    {
+      "name": "roman-numeral-headings",
+      "group": "manuscript",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": ["list-marker"],
+      "description": "A Roman numeral of two letters is a list marker. One uppercase letter with one space is text."
+    },
+    {
+      "name": "page-abbreviation",
+      "group": "manuscript",
+      "rules": ["B8"],
+      "tags": [],
+      "raw": [],
+      "description": "The abbreviation p. before a space and a digit is not a list marker."
+    },
+    {
+      "name": "textual-citation-in-parentheses",
+      "group": "manuscript",
+      "rules": ["C3", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation after a semicolon in parentheses."
+    },
+    {
+      "name": "dollar-amounts",
+      "group": "manuscript",
+      "rules": ["X10"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Dollar amounts are text. The writer escapes a dollar sign before a digit."
+    },
+    {
+      "name": "rate-in-dollars",
+      "group": "manuscript",
+      "rules": ["X6", "X10"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A percent sign between two dollar signs is a TeX comment with no line end. The text is not math."
+    },
+    {
+      "name": "email-address",
+      "group": "manuscript",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "An e-mail address is text, not a citation."
+    },
+    {
+      "name": "statistics-term",
+      "group": "manuscript",
+      "rules": ["I1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bold term with a full stop and no space after it is text in CommonMark."
+    },
+    {
+      "name": "two-footnotes",
+      "group": "manuscript",
+      "rules": ["F3", "F4", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two adjacent footnote definitions with no blank line between them are two notes."
+    },
+    {
+      "name": "html-comment-inline",
+      "group": "manuscript",
+      "rules": ["B14"],
+      "tags": [],
+      "raw": ["html-inline"],
+      "description": "An HTML comment in a paragraph is a raw inline."
+    },
+    {
+      "name": "html-comment-line",
+      "group": "manuscript",
+      "rules": ["B1", "B14", "W4"],
+      "tags": ["not-canonical"],
+      "raw": ["html-inline"],
+      "description": "An HTML comment on its own line in a paragraph stays in the paragraph."
+    },
+    {
+      "name": "div-in-paragraph",
+      "group": "manuscript",
+      "rules": ["P12"],
+      "tags": [],
+      "raw": ["html-block"],
+      "description": "A div tag in a paragraph makes the paragraph a raw block."
+    },
+    {
+      "name": "tex-figure-in-paragraph",
+      "group": "manuscript",
+      "rules": ["P12", "B20"],
+      "tags": [],
+      "raw": ["tex-block"],
+      "description": "A figure environment in a paragraph makes the paragraph a raw block."
+    },
+    {
+      "name": "equation-environment",
+      "group": "manuscript",
+      "rules": ["B20"],
+      "tags": [],
+      "raw": ["tex-inline"],
+      "description": "An equation environment is a raw inline in a paragraph."
+    },
+    {
+      "name": "code-fence-unclosed",
+      "group": "manuscript",
+      "rules": ["B12"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A code fence with no closing fence is paragraph text."
+    },
+    {
+      "name": "item-step-numbers",
+      "group": "manuscript",
+      "rules": ["B6", "B9"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A second step number in a list item is paragraph text."
+    },
+    {
+      "name": "citation-locators",
+      "group": "manuscript",
+      "rules": ["C4", "C5", "C6"],
+      "tags": [],
+      "raw": [],
+      "description": "One citation group with a prefix, a locator and two items."
+    },
+    {
+      "name": "textual-citation-locator",
+      "group": "manuscript",
+      "rules": ["C8"],
+      "tags": [],
+      "raw": [],
+      "description": "A textual citation with a locator in brackets."
+    },
+    {
+      "name": "superscript-number-before-at",
+      "group": "manuscript",
+      "rules": ["C3"],
+      "tags": [],
+      "raw": [],
+      "description": "A superscript digit before an at sign stops a citation."
+    },
+    {
+      "name": "tex-cite-and-ref",
+      "group": "manuscript",
+      "rules": ["P12"],
+      "tags": [],
+      "raw": ["tex-inline", "tex-inline"],
+      "description": "TeX citation and reference commands are raw inlines."
+    },
+    {
+      "name": "table-link-pipe",
+      "group": "manuscript",
+      "rules": ["T5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A pipe in link text in a cell splits the cell."
+    },
+    {
+      "name": "table-trailing-pipe",
+      "group": "manuscript",
+      "rules": ["T8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An empty cell after the last column does not count."
+    },
+    {
+      "name": "heading-closing-hash",
+      "group": "manuscript",
+      "rules": ["B2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A hash at the end of a heading is not part of the heading."
+    },
+    {
+      "name": "plus-minus",
+      "group": "manuscript",
+      "rules": ["I10"],
+      "tags": [],
+      "raw": [],
+      "description": "Text with plus-minus signs and parentheses."
+    },
+    {
+      "name": "methods-section",
+      "group": "manuscript",
+      "rules": ["B2", "X3", "B24"],
+      "tags": [],
+      "raw": ["heading-attributes", "heading-attributes", "math-attributes", "fenced-div"],
+      "description": "The methods section of the minimal project."
+    },
+    {
+      "name": "results-paragraph",
+      "group": "manuscript",
+      "rules": ["C4", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A results paragraph with figure and table references."
+    },
+    {
+      "name": "discussion-paragraph",
+      "group": "manuscript",
+      "rules": ["C4", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "A discussion paragraph with a group of two figure references and a textual table reference."
+    },
+    {
+      "name": "figure-legend",
+      "group": "manuscript",
+      "rules": ["B2", "B24"],
+      "tags": [],
+      "raw": ["fenced-div", "fenced-div", "fenced-div"],
+      "description": "A figure legend with a title and three panel divs."
+    },
+    {
+      "name": "culture-conditions",
+      "group": "manuscript",
+      "rules": ["I7"],
+      "tags": [],
+      "raw": ["subscript", "superscript"],
+      "description": "Units with a subscript and a superscript stay raw."
+    },
+    {
+      "name": "approximate-values",
+      "group": "manuscript",
+      "rules": ["I6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A tilde and a caret with no closing mark are text. The writer escapes them."
+    },
+    {
+      "name": "ion-concentration",
+      "group": "manuscript",
+      "rules": ["I3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Square brackets for a concentration are text. The writer escapes them."
+    },
+    {
+      "name": "gene-names",
+      "group": "manuscript",
+      "rules": ["I1"],
+      "tags": [],
+      "raw": [],
+      "description": "Gene names in emphasis."
+    },
+    {
+      "name": "at-temperature",
+      "group": "manuscript",
+      "rules": ["C1", "C3"],
+      "tags": [],
+      "raw": [],
+      "description": "An at sign before a space is text."
+    },
+    {
+      "name": "author-suppressed",
+      "group": "manuscript",
+      "rules": ["C2", "C10"],
+      "tags": [],
+      "raw": [],
+      "description": "The author name in the text and a citation with no author."
+    },
+    {
+      "name": "inequalities",
+      "group": "manuscript",
+      "rules": ["I6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A less-than sign before a letter is escaped. Before a digit or a space it is text."
+    },
+    {
+      "name": "character-references",
+      "group": "manuscript",
+      "rules": ["I8", "P9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Character references become characters."
+    },
+    {
+      "name": "bare-urls",
+      "group": "manuscript",
+      "rules": ["I9", "I4"],
+      "tags": [],
+      "raw": [],
+      "description": "A bare URL is text. An autolink is a link."
+    },
+    {
+      "name": "smart-punctuation",
+      "group": "manuscript",
+      "rules": ["I10"],
+      "tags": [],
+      "raw": [],
+      "description": "Quotation marks, dashes and three full stops stay as typed."
+    },
+    {
+      "name": "protocol-steps",
+      "group": "manuscript",
+      "rules": ["L2", "L5"],
+      "tags": [],
+      "raw": [],
+      "description": "An ordered list of protocol steps with two paragraphs in one item."
+    },
+    {
+      "name": "abstract",
+      "group": "manuscript",
+      "rules": ["C4", "C9"],
+      "tags": [],
+      "raw": [],
+      "description": "An abstract with references to figures."
+    },
+    {
+      "name": "display-equation-multiline",
+      "group": "manuscript",
+      "rules": ["X3", "X8"],
+      "tags": [],
+      "raw": [],
+      "description": "Display math on more than one line."
+    }
+  ]
+}

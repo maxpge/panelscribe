@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "We used three doses: - 1 mg - 2 mg",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

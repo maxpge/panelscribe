@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See Fig. 2 and Table 1.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "code",
+      "lang": "markdown",
+      "value": "```r\nx <- 1\n```"
+    }
+  ]
+}

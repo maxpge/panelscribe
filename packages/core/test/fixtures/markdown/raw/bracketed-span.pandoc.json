@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "This is ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Underline",
+          "value": [
+            {
+              "k": "text",
+              "text": "underlined text",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and a comment.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

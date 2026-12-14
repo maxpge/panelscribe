@@ -1,0 +1,31 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "foo:bar",
+          "marks": [
+            {
+              "type": "link",
+              "url": "foo:bar",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " for the data.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

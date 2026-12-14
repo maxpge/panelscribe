@@ -1,0 +1,24 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Terms.",
+          "marks": [
+            {
+              "type": "bold"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "Tumour volume.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

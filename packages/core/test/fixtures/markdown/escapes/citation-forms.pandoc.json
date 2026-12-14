@@ -1,0 +1,97 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "a",
+              "mode": "NormalCitation",
+              "prefix": [
+                {
+                  "k": "text",
+                  "text": "see",
+                  "marks": []
+                }
+              ],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": ", p. 3",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "fig:x",
+              "mode": "SuppressAuthor",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "b",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": "p. 4",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "c",
+              "mode": "NormalCitation",
+              "prefix": [
+                {
+                  "k": "text",
+                  "text": "also",
+                  "marks": []
+                }
+              ],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "d",
+              "mode": "SuppressAuthor",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

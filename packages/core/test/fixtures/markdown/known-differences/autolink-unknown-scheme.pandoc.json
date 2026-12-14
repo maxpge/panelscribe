@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<foo:bar>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " for the data.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

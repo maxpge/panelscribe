@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The gene ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Myc",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "@smith2020 is text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

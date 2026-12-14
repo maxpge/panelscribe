@@ -1,0 +1,2 @@
+- [ ] Check the units.
+- [x] Write the legend.

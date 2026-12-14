@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Group",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "n",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": []
+    }
+  ]
+}

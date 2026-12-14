@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text with no call.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

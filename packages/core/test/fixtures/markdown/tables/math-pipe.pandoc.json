@@ -1,0 +1,50 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Value",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Note",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "math",
+              "display": false,
+              "tex": "|x|",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "absolute value",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

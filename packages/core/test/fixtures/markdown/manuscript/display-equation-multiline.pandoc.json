@@ -1,0 +1,47 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The model is",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "V(t) = V_0 e^{kt}\n\\quad k > 0",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "where ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "V_0",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " is the start volume.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

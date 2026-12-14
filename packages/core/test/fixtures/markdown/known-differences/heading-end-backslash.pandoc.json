@@ -1,0 +1,20 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": []
+        },
+        {
+          "k": "break",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

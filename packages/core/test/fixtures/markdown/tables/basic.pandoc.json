@@ -1,0 +1,87 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Group",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "n",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Volume (mm³)",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Control",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "8",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "512 ± 40",
+              "marks": []
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "k": "text",
+              "text": "Knockout",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "8",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "260 ± 35",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

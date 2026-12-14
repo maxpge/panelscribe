@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "It cost $5 and $6.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

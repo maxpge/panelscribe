@@ -1,0 +1,26 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The model is ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "V(t) = V_0 e^{kt}",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " for all mice.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

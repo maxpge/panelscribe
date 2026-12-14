@@ -1,0 +1,10 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "code",
+      "lang": null,
+      "value": "x = 1\ny = 2"
+    }
+  ]
+}

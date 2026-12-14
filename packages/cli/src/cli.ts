@@ -2,6 +2,7 @@
 
 import { parseCommandArgs, type FlagSpec } from './args.js';
 import { runCheckText } from './commands/check-text.js';
+import { runMarkdown } from './commands/markdown.js';
 import { runValidate } from './commands/validate.js';
 import { readCliVersion, runVersion } from './commands/version.js';
 import { EXIT_OK, EXIT_UNEXPECTED, EXIT_USAGE, columns, type CliIo } from './io.js';
@@ -65,6 +66,28 @@ const COMMANDS: readonly Command[] = [
     },
   },
   {
+    name: 'markdown',
+    textKey: 'cli.markdown',
+    listKey: 'cli.command.markdown',
+    flags: { check: { type: 'boolean' }, ...JSON_FLAG },
+    maxPositionals: 1,
+    exitCodes: [
+      [0, 'cli.markdown.exit.ok'],
+      [1, 'cli.markdown.exit.not_canonical'],
+      [2, 'cli.markdown.exit.usage'],
+      [3, 'cli.exit.unexpected'],
+    ],
+    extraHelpKeys: ['cli.markdown.description_check'],
+    async run(positionals, flags, io) {
+      const file = positionals[0];
+      if (file === undefined) {
+        io.stderr(t('cli.error.missing_file'));
+        return EXIT_USAGE;
+      }
+      return runMarkdown(file, { check: flags.check === true, json: flags.json === true }, io);
+    },
+  },
+  {
     name: 'version',
     textKey: 'cli.version',
     listKey: 'cli.command.version',
@@ -112,6 +135,7 @@ function printCommandHelp(command: Command, write: (line: string) => void): void
   write('');
   write(t('cli.help.options'));
   const options: [string, string][] = [];
+  if ('check' in command.flags) options.push(['--check', t('cli.option.check')]);
   if ('json' in command.flags) options.push(['--json', t('cli.option.json')]);
   options.push(['--help, -h', t('cli.option.help')]);
   for (const line of columns(options)) write(line);

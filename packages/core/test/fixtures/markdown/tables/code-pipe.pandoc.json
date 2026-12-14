@@ -1,0 +1,53 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Command",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Result",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "a\\|b",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "2",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

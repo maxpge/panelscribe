@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "code",
+          "lang": null,
+          "value": "a\n\nb"
+        }
+      ]
+    }
+  ]
+}

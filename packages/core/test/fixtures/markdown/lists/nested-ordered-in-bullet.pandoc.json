@@ -1,0 +1,54 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "Steps:",
+                "marks": []
+              }
+            ]
+          },
+          {
+            "k": "orderedList",
+            "start": 1,
+            "style": "Decimal",
+            "delimiter": "Period",
+            "items": [
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Inject.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Measure.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

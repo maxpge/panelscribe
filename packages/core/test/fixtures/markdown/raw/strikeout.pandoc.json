@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "Strikeout",
+          "value": [
+            {
+              "k": "text",
+              "text": "old",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " new value.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

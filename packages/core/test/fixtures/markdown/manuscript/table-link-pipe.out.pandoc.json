@@ -1,0 +1,64 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Gene",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Source",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "n",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "[X",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Y](https://example.org)",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "3",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

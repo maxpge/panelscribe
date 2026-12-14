@@ -1,0 +1,31 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See https://doi.org/10.1000/xyz and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "https://doi.org/10.1000/abc",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://doi.org/10.1000/abc",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " for the data.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

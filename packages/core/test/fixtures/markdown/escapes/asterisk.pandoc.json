@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "P < 0.05 (*) and 2*3 and *a*.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

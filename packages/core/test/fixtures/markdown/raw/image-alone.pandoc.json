@@ -1,0 +1,61 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "other",
+      "type": "Figure",
+      "value": [
+        [
+          "",
+          [],
+          []
+        ],
+        [
+          null,
+          [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Tumour growth",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "other",
+                "type": "Image",
+                "value": [
+                  [
+                    "",
+                    [],
+                    []
+                  ],
+                  [
+                    {
+                      "k": "text",
+                      "text": "Tumour growth",
+                      "marks": []
+                    }
+                  ],
+                  [
+                    "growth.png",
+                    ""
+                  ]
+                ],
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

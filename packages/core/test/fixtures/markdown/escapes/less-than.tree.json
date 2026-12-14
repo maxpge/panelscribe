@@ -1,0 +1,14 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "a <b and </c and <!d and <?e and < f and p<0.05 and <https://x.org>."
+        }
+      ]
+    }
+  ]
+}

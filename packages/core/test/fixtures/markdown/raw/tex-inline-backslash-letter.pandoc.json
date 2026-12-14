@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The path a",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "tex",
+            "\\foo"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "bar.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

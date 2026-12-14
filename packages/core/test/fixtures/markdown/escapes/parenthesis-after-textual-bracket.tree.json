@@ -1,0 +1,31 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "As "
+        },
+        {
+          "type": "citationGroup",
+          "mode": "textual",
+          "items": [
+            {
+              "key": "smith2020",
+              "kind": "citation",
+              "suppressAuthor": false,
+              "prefix": "",
+              "suffix": "p. 3"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "(2020) showed."
+        }
+      ]
+    }
+  ]
+}

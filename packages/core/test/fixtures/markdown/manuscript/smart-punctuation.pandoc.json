@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The \"knockout\" mice -- and the 'control' mice... were the same age---8 weeks.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

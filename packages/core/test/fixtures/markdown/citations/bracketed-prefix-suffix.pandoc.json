@@ -1,0 +1,62 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "This agrees with earlier work ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [
+                {
+                  "k": "text",
+                  "text": "see",
+                  "marks": []
+                }
+              ],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": ", p. 3",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "id": "lee2021",
+              "mode": "NormalCitation",
+              "prefix": [
+                {
+                  "k": "text",
+                  "text": "also",
+                  "marks": []
+                }
+              ],
+              "suffix": [
+                {
+                  "k": "text",
+                  "text": ", ch. 2",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

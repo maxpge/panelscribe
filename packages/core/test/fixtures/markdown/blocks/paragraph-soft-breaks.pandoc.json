@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Tumour volume grew for 21 days in all mice of the control group.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

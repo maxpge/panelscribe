@@ -1,0 +1,42 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "A "
+        },
+        {
+          "type": "inlineMath",
+          "value": "  x + 1 "
+        },
+        {
+          "type": "text",
+          "value": " B "
+        },
+        {
+          "type": "inlineMath",
+          "value": "   "
+        },
+        {
+          "type": "text",
+          "value": " C "
+        },
+        {
+          "type": "displayMath",
+          "value": "\n y \n"
+        },
+        {
+          "type": "text",
+          "value": " D "
+        },
+        {
+          "type": "displayMath",
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

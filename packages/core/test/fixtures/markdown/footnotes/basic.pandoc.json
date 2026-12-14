@@ -1,0 +1,31 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "X is up in tumours.",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "The data are in Table 1.",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

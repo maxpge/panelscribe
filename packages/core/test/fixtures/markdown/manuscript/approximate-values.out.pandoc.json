@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "About ~50% of the mice had 10^6 cells in the blood.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "snake_case and _x and y_ and __ and 1_2."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "id": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "x",
+          "marks": []
+        }
+      ]
+    },
+    "status": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "draft",
+          "marks": []
+        }
+      ]
+    }
+  },
+  "blocks": []
+}

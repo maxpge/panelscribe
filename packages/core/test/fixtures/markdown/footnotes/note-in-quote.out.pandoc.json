@@ -1,0 +1,36 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Quote",
+              "marks": []
+            },
+            {
+              "k": "note",
+              "blocks": [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Note in the quote.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ],
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

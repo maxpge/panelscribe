@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "#hashtag and #1 are text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

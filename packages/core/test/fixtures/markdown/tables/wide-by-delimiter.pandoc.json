@@ -1,0 +1,84 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default",
+        "default",
+        "default"
+      ],
+      "widths": [
+        0.16883116883116883,
+        0.35064935064935066,
+        0.36363636363636365,
+        0.11688311688311688
+      ],
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Measurement",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Control group (mean ± SD)",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Knockout group (mean ± SD)",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "p value",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Volume (mm³)",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "512 ± 40",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "260 ± 35",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "< 0.001",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

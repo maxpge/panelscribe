@@ -1,0 +1,3 @@
+# The Markdown fixtures are byte-exact test data. Some fixtures have CRLF line ends or a byte order
+# mark on purpose (docs/M2-DESIGN.md Section 12.1). Git must not change their line ends.
+packages/core/test/fixtures/markdown/** -text

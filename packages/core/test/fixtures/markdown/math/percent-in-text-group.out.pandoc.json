@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The label $\\text{%}$ is text.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "code",
+      "lang": "r",
+      "value": "x <- 1"
+    },
+    {
+      "k": "code",
+      "lang": "py",
+      "value": "y = 2"
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<b>x</b>"
+      ]
+    }
+  ]
+}

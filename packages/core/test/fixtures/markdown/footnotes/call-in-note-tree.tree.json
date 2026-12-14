@@ -1,0 +1,52 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "A"
+        },
+        {
+          "type": "footnoteReference",
+          "label": "1"
+        }
+      ]
+    },
+    {
+      "type": "footnoteDefinition",
+      "label": "1",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "See"
+            },
+            {
+              "type": "footnoteReference",
+              "label": "2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "footnoteDefinition",
+      "label": "2",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Inner."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

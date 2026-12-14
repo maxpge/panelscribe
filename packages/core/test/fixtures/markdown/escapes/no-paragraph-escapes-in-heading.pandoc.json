@@ -1,0 +1,56 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "1. Introduction",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "- a > b + c: d",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "table",
+      "align": [
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "1. a",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "# b",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

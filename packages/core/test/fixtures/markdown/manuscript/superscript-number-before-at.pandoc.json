@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The area was 4 cm²@day 3.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

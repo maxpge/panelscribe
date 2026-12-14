@@ -1,0 +1,101 @@
+{
+  "meta": {
+    "figures": {
+      "t": "MetaList",
+      "c": [
+        {
+          "t": "MetaInlines",
+          "c": [
+            {
+              "k": "text",
+              "text": "growth",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    "id": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "growth",
+          "marks": []
+        }
+      ]
+    },
+    "status": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "draft",
+          "marks": []
+        }
+      ]
+    },
+    "title": {
+      "t": "MetaInlines",
+      "c": [
+        {
+          "k": "text",
+          "text": "Tumour growth needs X",
+          "marks": []
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Loss of X slowed tumour growth ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "fig:growth.volume",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            },
+            {
+              "id": "fig:growth.weight",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ". ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "tab:cohort",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " gives the cohort.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}
