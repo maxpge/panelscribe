@@ -48,16 +48,21 @@ The command was `npx tauri build --bundles deb,rpm,appimage` in `apps/desktop`, 
 3. Show the sizes: `node scripts/installer-sizes.mjs target/release/bundle`.
 4. Show the size of the program: `ls -l target/release/panelscribe`.
 
-## 2. macOS and Windows (not measured yet)
+## 2. macOS and Windows (CI artifacts)
 
 The container cannot build installers for macOS and Windows.
 The "bundle" jobs of the CI workflow (`.github/workflows/ci.yml`) build these installers.
-Each job writes the installer sizes to the job summary.
+Each job writes the size of each installer file to the job summary.
 
-| Target triple | Installers | Size |
-|---|---|---|
-| aarch64-apple-darwin | `.dmg`, `.app` | From CI. Not measured yet. |
-| x86_64-apple-darwin | `.dmg`, `.app` | From CI. Not measured yet. |
-| x86_64-pc-windows-msvc | `.msi`, NSIS `.exe` | From CI. Not measured yet. |
+The table gives the size of each CI artifact.
+An artifact is one zip file that contains all installers for one target.
+The CI run is 49242468780 on 2026-12-14, commit `3554411`.
 
-Add the sizes to this table after the first CI run.
+| Target triple | Installers in the artifact | Artifact size (MiB) |
+|---|---|---:|
+| aarch64-apple-darwin | `.dmg`, `.app` | 128.5 |
+| x86_64-apple-darwin | `.dmg`, `.app` | 100.6 |
+| x86_64-pc-windows-msvc | `.msi`, NSIS `.exe` | 106.9 |
+| x86_64-unknown-linux-gnu | `.deb`, `.rpm`, AppImage | 252.8 |
+
+To see the size of each installer file, open the job summary of the run on GitHub.
