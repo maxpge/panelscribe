@@ -36,6 +36,8 @@ export interface HistoryPanelProps {
   session: SessionInfo;
   /** The snapshots, newest first, or null if the session has no history store. */
   snapshots: SnapshotInfo[] | null;
+  /** The message if the application cannot read the list of snapshots. */
+  snapshotsError?: string | null | undefined;
   /** A number that changes when the history store changes. The panel then reads the size again. */
   historyVersion: number;
   lastSave: SnapshotResult | null;
@@ -59,6 +61,7 @@ function folderOf(absolutePath: string): string {
 export function HistoryPanel({
   session,
   snapshots,
+  snapshotsError = null,
   historyVersion,
   lastSave,
   lastRestore,
@@ -77,6 +80,11 @@ export function HistoryPanel({
 
   const history = session.history;
   const canWrite = session.access === 'read_write' && history !== null;
+  // Snapshots, milestones and restores also work in a session that needs a format change. Thus the
+  // user can go back to the state before the format change (IPC.md, Section 7).
+  const canUseHistory =
+    (session.access === 'read_write' || session.readOnlyReason === 'format_needs_migration') &&
+    history !== null;
   const sizeKey = `${session.sessionId}:${historyVersion}:${snapshots?.length ?? 0}:${history?.location ?? ''}`;
 
   // Read the size of the history store again when the store changes.
@@ -121,7 +129,7 @@ export function HistoryPanel({
         <SnapshotItem
           key={snapshot.snapshotId}
           snapshot={snapshot}
-          canWrite={canWrite && !busy}
+          canRestore={canUseHistory && !busy}
           onRestore={() => onRestore(snapshot)}
         />
       ))}
@@ -134,7 +142,7 @@ export function HistoryPanel({
         <button
           type="button"
           className="button button-primary"
-          disabled={!canWrite || busy}
+          disabled={!canUseHistory || busy}
           aria-keyshortcuts="Control+Shift+S Meta+Shift+S"
           onClick={onSaveMilestone}
         >
@@ -144,7 +152,7 @@ export function HistoryPanel({
         <button
           type="button"
           className="button"
-          disabled={!canWrite || busy}
+          disabled={!canUseHistory || busy}
           onClick={() => act(onTakeSnapshot)}
         >
           {t('history.take_snapshot')}
@@ -170,7 +178,13 @@ export function HistoryPanel({
           {renderList(others, snapshotsId)}
         </section>
       )}
-      {snapshots.length === 0 && <p className="note">{t('history.empty')}</p>}
+      {snapshotsError !== null ? (
+        <p role="alert" className="alert" data-testid="history-list-error">
+          {snapshotsError}
+        </p>
+      ) : (
+        snapshots.length === 0 && <p className="note">{t('history.empty')}</p>
+      )}
 
       <section className="panel-section history-store" data-testid="history-store">
         {size !== null && (
@@ -198,29 +212,37 @@ export function HistoryPanel({
 
 function SnapshotItem({
   snapshot,
-  canWrite,
+  canRestore,
   onRestore,
 }: {
   snapshot: SnapshotInfo;
-  canWrite: boolean;
+  canRestore: boolean;
   onRestore: () => void;
 }) {
+  const nameId = useId();
+  const timeId = useId();
   const time = formatDateTime(snapshot.createdAt);
+  // The accessible name stays "Restore". The description gives the name and the exact time of the
+  // snapshot, so that two snapshots in the same minute have different descriptions.
   return (
     <li className="snapshot-item" data-testid="snapshot" data-kind={snapshot.kind}>
       <div className="snapshot-main">
-        <span className="snapshot-name">{snapshotLabel(snapshot)}</span>
+        <span id={nameId} className="snapshot-name">
+          {snapshotLabel(snapshot)}
+        </span>
         <span className="snapshot-meta">
-          <time dateTime={snapshot.createdAt}>{time}</time>
+          <time id={timeId} dateTime={snapshot.createdAt}>
+            {time}
+          </time>
           <span>{t('history.file_count', { count: snapshot.fileCount })}</span>
         </span>
       </div>
       <button
         type="button"
         className="button button-small"
-        aria-label={t('history.restore_title', { time })}
+        aria-describedby={`${nameId} ${timeId}`}
         title={t('history.restore_title', { time })}
-        disabled={!canWrite}
+        disabled={!canRestore}
         onClick={onRestore}
       >
         {t('history.restore')}
@@ -290,7 +312,10 @@ function RestoreSummary({ result }: { result: RestoreResult }) {
         </>
       )}
       {linkedFolder !== null && (
-        <p data-testid="restore-linked">{t('history.restore_linked', { path: linkedFolder })}</p>
+        <div data-testid="restore-linked">
+          <p>{t('history.restore_linked')}</p>
+          <code className="restore-linked-path">{linkedFolder}</code>
+        </div>
       )}
     </div>
   );

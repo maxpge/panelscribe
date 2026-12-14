@@ -34,6 +34,29 @@ test.describe('external changes', () => {
     await expect(page.getByTestId('status-notice')).toHaveText('', { timeout: 5000 });
   });
 
+  test('a long Result title from a different program does not make the Navigator wider', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openExampleProject(page);
+    const growth = await readMockFile(page, 'results/growth.md');
+    const longTitle = 'Growth of tumours needs X in each of the three mouse models';
+    await externalWrite(
+      page,
+      'results/growth.md',
+      growth.replace('title: Tumour growth needs X', `title: ${longTitle}`),
+    );
+    const navigator = page.getByRole('navigation', { name: text('nav.label') });
+    await expect(navigator).toContainText(longTitle);
+    // The title gets an ellipsis and a tooltip. The Navigator has no horizontal scroll bar.
+    await expect(navigator.getByTitle(longTitle)).toBeVisible();
+    const widths = await navigator.evaluate((element) => ({
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+  });
+
   test('a correction of panelscribe.yaml opens a read-only project again (T6)', async ({
     page,
   }) => {

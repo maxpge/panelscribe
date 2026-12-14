@@ -5,6 +5,7 @@
 
 mod common;
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -35,6 +36,8 @@ fn watching_manager(app: &Path) -> SessionManager {
 struct Watch {
     session: Arc<Session>,
     sink: CollectingSink,
+    /// Each change that `changes` gave. A test can look for a change that `wait_for` read.
+    log: RefCell<Vec<FileChange>>,
 }
 
 impl Watch {
@@ -45,18 +48,43 @@ impl Watch {
         // Let the watcher start on all systems. FSEvents can send old events for a short time.
         std::thread::sleep(Duration::from_millis(500));
         sink.take();
-        Watch { session, sink }
+        Watch {
+            session,
+            sink,
+            log: RefCell::new(Vec::new()),
+        }
     }
 
+    /// The new changes. The function also keeps them in the log.
     fn changes(&self) -> Vec<FileChange> {
-        self.sink
+        let changes: Vec<FileChange> = self
+            .sink
             .take()
             .into_iter()
             .flat_map(|event| match event {
                 ProjectEvent::FilesChanged { changes, .. } => changes,
                 _ => Vec::new(),
             })
-            .collect()
+            .collect();
+        self.log.borrow_mut().extend(changes.iter().cloned());
+        changes
+    }
+
+    /// Wait until the log contains a change of `path` with `kind`. Return false after `time`.
+    fn logged_within(&self, time: Duration, path: &str, kind: ChangeKind) -> bool {
+        let end = Instant::now() + time;
+        loop {
+            self.changes();
+            let found = self
+                .log
+                .borrow()
+                .iter()
+                .any(|change| change.path == path && change.change == kind);
+            if found || Instant::now() >= end {
+                return found;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     /// Wait until a change of `path` with `kind` comes. Return the time from `start`.
@@ -184,28 +212,14 @@ fn a_case_only_rename_gives_removed_and_created() {
     )
     .unwrap();
     watch.wait_for(start, "notes/A.md", ChangeKind::Created);
-    let removed_end = Instant::now() + Duration::from_secs(5);
-    let mut removed = false;
-    let mut seen = Vec::new();
-    // The removed event can come in the same batch as the created event. Thus look at all events
-    // from the start.
-    while !removed && Instant::now() < removed_end {
-        std::thread::sleep(Duration::from_millis(50));
-        let changes = watch.changes();
-        removed = changes
-            .iter()
-            .any(|change| change.path == "notes/a.md" && change.change == ChangeKind::Removed);
-        seen.extend(changes);
-    }
-    // When `wait_for` takes the batch with both changes, the removed change is not in `seen`. Then
-    // the snapshot of the session must not contain the old name.
-    if !removed {
-        let snapshot = watch
-            .session
-            .take_snapshot(SnapshotKind::Auto, None)
-            .unwrap();
-        assert!(snapshot.created);
-    }
+    // The removed change can come in the same batch as the created change, or in a later batch. The
+    // log of the watch has all changes from the start.
+    let removed = watch.logged_within(Duration::from_secs(5), "notes/a.md", ChangeKind::Removed);
+    assert!(
+        removed,
+        "no removed change for notes/a.md: {:?}",
+        watch.log.borrow()
+    );
     manager.close_all();
 }
 

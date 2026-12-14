@@ -26,7 +26,7 @@ const SCRIPT_EXTENSIONS: [&str; 11] = [
     "r", "rmd", "qmd", "py", "ipynb", "jl", "m", "do", "sas", "sps", "sh",
 ];
 
-/// Names of key files and password files. A `source_data` link with such a name is refused.
+/// Names of key files and password files. The backend refuses a `source_data` link with such a name.
 const SECRET_PATTERNS: [&str; 20] = [
     "id_rsa*",
     "id_dsa*",
@@ -182,9 +182,11 @@ pub fn find_link_declarations(root: &Path) -> Vec<LinkDeclaration> {
 pub struct LinkPolicy {
     /// The canonical project root.
     pub root: PathBuf,
-    /// The canonical sync root, only for a store in the project folder of a project in a cloud folder
-    /// (rule 6).
-    pub sync_root: Option<PathBuf>,
+    /// True for a store in the project folder of a project in a cloud folder (rule 6). The sync program
+    /// sends such a store to each person who shares the folder. The backend cannot know which folder
+    /// the user shares: the project folder, or a folder above it. Thus rule 6 refuses each target
+    /// outside the project folder, also a target in the same sync account.
+    pub shared_store: bool,
     /// The canonical application data folder.
     pub app_data: Option<PathBuf>,
     /// The size limit. A larger file has the reason `too_large`.
@@ -287,10 +289,9 @@ pub fn check_link(declaration: &LinkDeclaration, policy: &LinkPolicy) -> LinkChe
     if refused(&target, declaration.declaring, declaration.field, policy) {
         return LinkCheck::NotStored(LinkedReason::NotPermitted);
     }
-    // Rule 6.
-    if let Some(sync_root) = &policy.sync_root
-        && !target.starts_with(sync_root)
-    {
+    // Rule 6. Rule 3 ignored each target in the project folder. Thus each target here is outside the
+    // project folder.
+    if policy.shared_store {
         return LinkCheck::NotStored(LinkedReason::OutsideSyncRoot);
     }
     // Rule 7. The read can still fail later.
@@ -357,7 +358,7 @@ mod tests {
     fn policy(root: &Path) -> LinkPolicy {
         LinkPolicy {
             root: fs::canonicalize(root).unwrap(),
-            sync_root: None,
+            shared_store: false,
             app_data: None,
             max_size: 1000,
         }
@@ -443,13 +444,18 @@ mod tests {
         ));
 
         let mut cloud = policy.clone();
-        cloud.sync_root = Some(policy.root.clone());
+        cloud.shared_store = true;
         assert!(matches!(
             check_link(
                 &declaration(LinkField::File, "../../../out/fig2.png"),
                 &cloud
             ),
             LinkCheck::NotStored(LinkedReason::OutsideSyncRoot)
+        ));
+        // Rule 6 does not change rule 3: a project file is not a linked file.
+        assert!(matches!(
+            check_link(&declaration(LinkField::File, "inside.png"), &cloud),
+            LinkCheck::Ignore
         ));
         let mut app = policy.clone();
         app.app_data = Some(fs::canonicalize(base.path().join("out")).unwrap());

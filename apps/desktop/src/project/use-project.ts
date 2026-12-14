@@ -37,7 +37,15 @@ export interface ProjectData {
   project: OpenProject;
   /** The snapshots, newest first, or null if the session has no history store. */
   snapshots: SnapshotInfo[] | null;
+  /**
+   * The message if the application cannot read the list of snapshots, for example because a long
+   * snapshot holds the history store. Then `snapshots` is empty.
+   */
+  snapshotsError: string | null;
 }
+
+/** The snapshots, or the message of the error. */
+type SnapshotListing = Pick<ProjectData, 'snapshots' | 'snapshotsError'>;
 
 export type ProjectState =
   | { status: 'none' }
@@ -116,12 +124,13 @@ export function useProject(adapter: DesktopAdapter) {
   }, []);
 
   const listSnapshots = useCallback(
-    async (session: SessionInfo): Promise<SnapshotInfo[] | null> => {
-      if (session.history === null) return null;
+    async (session: SessionInfo): Promise<SnapshotListing> => {
+      if (session.history === null) return { snapshots: null, snapshotsError: null };
       try {
-        return await adapter.listSnapshots(session.sessionId);
-      } catch {
-        return [];
+        return { snapshots: await adapter.listSnapshots(session.sessionId), snapshotsError: null };
+      } catch (error) {
+        // Keep the error: an empty list would tell the user that the history store has no snapshots.
+        return { snapshots: [], snapshotsError: errorText(error) };
       }
     },
     [adapter],
@@ -131,11 +140,11 @@ export function useProject(adapter: DesktopAdapter) {
   const refreshSnapshots = useCallback(async () => {
     const session = sessionRef.current;
     if (session === null) return;
-    const snapshots = await listSnapshots(session);
+    const listing = await listSnapshots(session);
     if (sessionRef.current?.sessionId !== session.sessionId) return;
     setState((current) =>
       current.status === 'open'
-        ? { status: 'open', data: { ...current.data, snapshots } }
+        ? { status: 'open', data: { ...current.data, ...listing } }
         : current,
     );
   }, [listSnapshots]);
@@ -197,19 +206,19 @@ export function useProject(adapter: DesktopAdapter) {
         try {
           await adapter.closeProject(previous.sessionId);
         } catch {
-          // The session is possibly closed already. The open continues.
+          // Possibly the backend closed the session already. The open continues.
         }
       }
       try {
         const session = await adapter.openProject(root);
         sessionRef.current = session;
         cacheRef.current = new ProjectCache();
-        const [project, snapshots] = await Promise.all([
+        const [project, listing] = await Promise.all([
           loadProject(adapter, session.root, cacheRef.current),
           listSnapshots(session),
         ]);
         if (sessionRef.current?.sessionId !== session.sessionId) return false;
-        setState({ status: 'open', data: { session, project, snapshots } });
+        setState({ status: 'open', data: { session, project, ...listing } });
         await checkRecovery(session);
         return true;
       } catch (error) {
@@ -415,12 +424,12 @@ export function useProject(adapter: DesktopAdapter) {
     const next = await adapter.assignNewProjectId(session.sessionId);
     sessionRef.current = next;
     cacheRef.current.clear();
-    const [project, snapshots] = await Promise.all([
+    const [project, listing] = await Promise.all([
       loadProject(adapter, next.root, cacheRef.current),
       listSnapshots(next),
     ]);
     if (sessionRef.current?.sessionId !== next.sessionId) return;
-    setState({ status: 'open', data: { session: next, project, snapshots } });
+    setState({ status: 'open', data: { session: next, project, ...listing } });
   }, [adapter, listSnapshots, requireSession]);
 
   /** Remove edits from the recovery prompt. Close the prompt when it is empty. */

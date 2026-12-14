@@ -425,8 +425,10 @@ pub struct RestoredLinkedFile {
     pub field: LinkField,
     /// The link.
     pub link: String,
-    /// The relative path of the old file below `.panelscribe/restored/`.
-    pub restored_path: String,
+    /// The relative path of the old file in the project, below `.panelscribe/restored/`. `None` for a
+    /// project in a cloud folder. Then the old file is in the application data folder, outside the
+    /// project folder (`absolute_path`).
+    pub restored_path: Option<String>,
     /// The absolute path of the old file.
     pub absolute_path: String,
 }

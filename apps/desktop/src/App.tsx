@@ -4,6 +4,7 @@ import type { RecentProject, SnapshotInfo } from '@panelscribe/core';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AboutView } from './components/AboutView';
 import { CommandPalette, type Command } from './components/CommandPalette';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { HistoryPanel } from './components/HistoryPanel';
 import { Inspector, type InspectorTab } from './components/Inspector';
 import { MilestoneDialog } from './components/MilestoneDialog';
@@ -38,7 +39,12 @@ import { ABOUT, OVERVIEW, type NavCount, type View } from './views';
 export { folderName } from './format';
 
 /** The dialog of the application shell. The recovery dialog comes from the project state. */
-type Dialog = { kind: 'milestone' } | { kind: 'restore'; snapshot: SnapshotInfo } | null;
+type Dialog =
+  | { kind: 'milestone' }
+  | { kind: 'restore'; snapshot: SnapshotInfo }
+  | { kind: 'assign-new-id' }
+  | { kind: 'move-to-trash'; path: string; id: string }
+  | null;
 
 export function App() {
   const adapter = useAdapter();
@@ -63,7 +69,9 @@ export function App() {
   const session = data?.session ?? null;
   const sessionId = session?.sessionId ?? null;
   const canWrite = session?.access === 'read_write';
-  const canSaveMilestone = canWrite && session?.history != null;
+  // The history commands also work in a session that needs a format change (IPC.md, Section 7).
+  const canUseHistory = canWrite || session?.readOnlyReason === 'format_needs_migration';
+  const canSaveMilestone = canUseHistory && session?.history != null;
   // The screens show the problems of the check together with the problems of the session.
   const project = useMemo(
     () =>
@@ -247,7 +255,7 @@ export function App() {
           entry={entry}
           number={position + 1}
           canWrite={canWrite}
-          onMoveToTrash={controller.deleteToTrash}
+          onMoveToTrash={(path) => setDialog({ kind: 'move-to-trash', path, id: entry.id })}
         />
       );
   } else if (view.id === 'overview') {
@@ -262,6 +270,7 @@ export function App() {
         key={data.session.sessionId}
         session={data.session}
         snapshots={data.snapshots}
+        snapshotsError={data.snapshotsError}
         historyVersion={controller.historyVersion}
         lastSave={controller.lastSave}
         lastRestore={controller.lastRestore}
@@ -329,7 +338,7 @@ export function App() {
             tab={inspectorTab}
             onSelectTab={setInspectorTab}
             report={report}
-            onAssignNewId={canWrite ? controller.assignNewProjectId : undefined}
+            onAssignNewId={canWrite ? () => setDialog({ kind: 'assign-new-id' }) : undefined}
             history={historyContent}
             trash={trashContent}
             onClose={() => setInspectorOpen(false)}
@@ -349,6 +358,7 @@ export function App() {
         <RecoveryDialog
           prompt={recovery}
           canWrite={canWrite}
+          canRestore={canUseHistory}
           onRestoreSnapshot={controller.restoreSnapshot}
           onDismissInterrupted={controller.dismissInterrupted}
           onKeep={controller.keepEdits}
@@ -364,6 +374,26 @@ export function App() {
           snapshot={dialog.snapshot}
           onRestore={controller.restoreSnapshot}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {recovery === null && dialog?.kind === 'assign-new-id' && (
+        <ConfirmDialog
+          title={t('problem.assign_new_id')}
+          text={t('problem.assign_new_id_confirm')}
+          confirmLabel={t('problem.assign_new_id')}
+          onConfirm={controller.assignNewProjectId}
+          onClose={() => setDialog(null)}
+          testId="assign-id-dialog"
+        />
+      )}
+      {recovery === null && dialog?.kind === 'move-to-trash' && (
+        <ConfirmDialog
+          title={t('result.move_to_trash')}
+          text={t('result.move_to_trash_confirm', { id: dialog.id })}
+          confirmLabel={t('result.move_to_trash')}
+          onConfirm={() => controller.deleteToTrash(dialog.path)}
+          onClose={() => setDialog(null)}
+          testId="trash-confirm-dialog"
         />
       )}
     </>

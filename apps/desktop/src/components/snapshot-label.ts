@@ -32,7 +32,7 @@ export function lastMilestone(snapshots: readonly SnapshotInfo[] | null): Snapsh
 
 const SNAPSHOT_ID_TIME = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(\d{3})-[0-9a-f]{8}$/;
 
-/** Give the UTC time in a snapshot ID as an ISO 8601 text, or null if the ID has a different form. */
+/** Give the UTC time of a snapshot ID as an ISO 8601 text. Give null for an ID with a different form. */
 export function snapshotIdTime(snapshotId: string): string | null {
   const match = SNAPSHOT_ID_TIME.exec(snapshotId);
   if (match === null) return null;

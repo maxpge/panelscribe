@@ -88,8 +88,11 @@ jobs:
       - name: Rust lint (clippy)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # git is on each runner. The variable makes the "git fsck" test of the history store fail if git is missing.
       - name: Rust tests
         run: cargo test --workspace --locked
+        env:
+          PANELSCRIBE_REQUIRE_GIT: '1'
 
       - name: Install the Playwright browsers
         run: npx playwright install --with-deps chromium webkit
@@ -164,6 +167,8 @@ jobs:
       # for example the rename retry, the Windows path rules and the console window flag.
       - name: Rust tests of the backend crate
         run: cargo test -p panelscribe-backend --locked
+        env:
+          PANELSCRIBE_REQUIRE_GIT: '1'
 
       # The desktop build imports @panelscribe/core from its "dist" folder.
       - name: Build the core package

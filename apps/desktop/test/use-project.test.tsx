@@ -56,6 +56,21 @@ describe('useProject', () => {
     });
   });
 
+  it('keeps the error of the snapshot list and does not give an empty history', async () => {
+    const { adapter, hook } = setup();
+    const busy = {
+      code: 'history.busy',
+      messageKey: 'error.history_busy',
+    };
+    adapter.listSnapshots = () => Promise.reject(busy);
+    await act(async () => {
+      await hook.result.current.openRoot(MOCK_PROJECT_ROOT);
+    });
+    const data = openData(hook.result.current);
+    expect(data.snapshots).toEqual([]);
+    expect(data.snapshotsError).toBe(t('error.history_busy'));
+  });
+
   it('gives the error text if the open fails', async () => {
     const { hook } = setup();
     await act(async () => {

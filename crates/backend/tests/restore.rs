@@ -476,3 +476,153 @@ fn a_file_in_a_write_gives_a_complete_version_or_read_failed() {
         .unwrap();
     manager.close_all();
 }
+
+/// Step 8 never overwrites a file that the `before-restore` snapshot did not store. Here the file grew
+/// above the limit for files with only a hash (in the application: 2 GiB). The restore moves it to the
+/// trash first. Thus the restore keeps its content.
+#[test]
+fn a_restore_moves_a_file_with_only_a_hash_to_the_trash_before_the_write() {
+    let project = common::Project::new();
+    project.write("data/raw.bin", &[1u8; 500]);
+    let manager = common::manager_with(
+        &project.app,
+        Arc::new(SystemClock),
+        SessionOptions {
+            hash_only_above: 1000,
+            ..common::options()
+        },
+    );
+    let session = common::open(&manager, &project.root);
+    let old = session
+        .take_snapshot(SnapshotKind::Milestone, Some("Old"))
+        .unwrap();
+    project.write("data/raw.bin", &[2u8; 2000]);
+    let result = session.restore_snapshot(&old.snapshot.snapshot_id).unwrap();
+    assert_eq!(
+        fs::read(project.root.join("data/raw.bin")).unwrap(),
+        [1u8; 500]
+    );
+    assert_eq!(result.moved_to_trash, ["data/raw.bin"]);
+    assert_eq!(result.written_file_count, 1);
+    let entries = session.list_trash().unwrap();
+    let entry = entries
+        .iter()
+        .find(|entry| entry.original_path == "data/raw.bin")
+        .expect("a trash entry for data/raw.bin");
+    assert_eq!(entry.size, 2000);
+    // The user gets the newer content back from the trash.
+    fs::remove_file(project.root.join("data/raw.bin")).unwrap();
+    session.restore_from_trash(&entry.entry_id).unwrap();
+    assert_eq!(
+        fs::read(project.root.join("data/raw.bin")).unwrap(),
+        [2u8; 2000]
+    );
+    manager.close_all();
+}
+
+/// A file with only a hash in the `before-restore` snapshot, but with the content of the restored
+/// snapshot, stays where it is. The restore does not move it to the trash and does not write it.
+#[test]
+fn a_restore_keeps_an_equal_file_with_only_a_hash() {
+    let project = common::Project::new();
+    project.write("data/same.bin", &[3u8; 900]);
+    let manager = common::manager_with(
+        &project.app,
+        Arc::new(SystemClock),
+        SessionOptions {
+            hash_only_above: 1000,
+            ..common::options()
+        },
+    );
+    let session = common::open(&manager, &project.root);
+    let old = session
+        .take_snapshot(SnapshotKind::Milestone, Some("Old"))
+        .unwrap();
+    // The limit is 1000 bytes: the snapshot stored the file. Now the limit is lower in a new session, so
+    // that the `before-restore` snapshot keeps only the hash of the same content.
+    manager.close_all();
+    let manager = common::manager_with(
+        &project.app,
+        Arc::new(SystemClock),
+        SessionOptions {
+            hash_only_above: 100,
+            ..common::options()
+        },
+    );
+    let session2 = common::open(&manager, &project.root);
+    drop(session);
+    project.write("notes/a.md", b"changed\n");
+    let result = session2
+        .restore_snapshot(&old.snapshot.snapshot_id)
+        .unwrap();
+    assert!(result.moved_to_trash.is_empty(), "{result:?}");
+    assert_eq!(result.written_file_count, 1);
+    assert_eq!(
+        fs::read(project.root.join("data/same.bin")).unwrap(),
+        [3u8; 900]
+    );
+    manager.close_all();
+}
+
+/// A file that the `before-restore` snapshot skipped, because it cannot read the file, also goes to
+/// the trash before step 8 replaces it.
+#[cfg(unix)]
+#[test]
+fn a_restore_moves_an_unread_file_to_the_trash() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = common::Project::new();
+    project.write("data/locked.txt", b"old\n");
+    let manager = common::manager(&project.app);
+    let session = common::open(&manager, &project.root);
+    let old = session
+        .take_snapshot(SnapshotKind::Milestone, Some("Old"))
+        .unwrap();
+    let locked = project.root.join("data/locked.txt");
+    fs::write(&locked, b"new text that no snapshot has\n").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&locked).is_ok() {
+        // The process runs as root and can read the file. CI on Linux and macOS runs as a normal user.
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o644)).unwrap();
+        println!("NOTE: the process can read a file with the mode 000; this case runs only in CI");
+        manager.close_all();
+        return;
+    }
+    let result = session.restore_snapshot(&old.snapshot.snapshot_id).unwrap();
+    assert_eq!(result.moved_to_trash, ["data/locked.txt"]);
+    assert_eq!(fs::read(&locked).unwrap(), b"old\n");
+    let entry = session.list_trash().unwrap().remove(0);
+    let content = project
+        .root
+        .join(".panelscribe/trash")
+        .join(&entry.entry_id)
+        .join("content/locked.txt");
+    fs::set_permissions(&content, fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(
+        fs::read(&content).unwrap(),
+        b"new text that no snapshot has\n"
+    );
+    manager.close_all();
+}
+
+/// A symbolic link where the snapshot has a file goes to the trash. Step 8 does not replace it without
+/// a copy.
+#[cfg(unix)]
+#[test]
+fn a_restore_moves_a_link_at_a_file_path_to_the_trash() {
+    let project = common::Project::new();
+    project.write("notes/b.md", b"b\n");
+    let manager = common::manager(&project.app);
+    let session = common::open(&manager, &project.root);
+    let old = session.take_snapshot(SnapshotKind::Auto, None).unwrap();
+    let outside = project.dir.path().join("outside.md");
+    fs::write(&outside, b"outside\n").unwrap();
+    fs::remove_file(project.root.join("notes/b.md")).unwrap();
+    std::os::unix::fs::symlink(&outside, project.root.join("notes/b.md")).unwrap();
+    let result = session.restore_snapshot(&old.snapshot.snapshot_id).unwrap();
+    assert_eq!(result.moved_to_trash, ["notes/b.md"]);
+    let metadata = fs::symlink_metadata(project.root.join("notes/b.md")).unwrap();
+    assert!(metadata.is_file());
+    assert_eq!(fs::read(project.root.join("notes/b.md")).unwrap(), b"b\n");
+    assert_eq!(fs::read(&outside).unwrap(), b"outside\n");
+    manager.close_all();
+}

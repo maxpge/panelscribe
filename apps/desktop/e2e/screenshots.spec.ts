@@ -64,6 +64,11 @@ for (const mode of ['light', 'dark'] as const) {
       const navigator = page.getByRole('navigation', { name: text('nav.label') });
       await navigator.getByRole('button', { name: new RegExp(EXAMPLE.story[1]) }).click();
       await page.getByRole('button', { name: text('result.move_to_trash') }).click();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: text('result.move_to_trash') })
+        .click();
+      await expect(page.getByRole('alertdialog')).toBeHidden();
       await navigator.getByRole('button', { name: text('nav.overview'), exact: true }).click();
       await showInspectorTab(page, text('inspector.trash'));
       await expect(page.getByTestId('trash-entry')).toHaveCount(1);

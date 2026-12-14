@@ -11,7 +11,7 @@ This document tells you how to build and test Panelscribe on your computer. It a
 | Node.js | 22.18 or later in the 22 line | Build, tests, CLI, scripts |
 | npm | 10 (with Node.js 22) | Packages and workspaces |
 | Rust | 1.97.0, with `rustfmt` and `clippy` | Backend and desktop shell |
-| Git | a current version | Source code |
+| Git | a current version | Source code, and the test `store_fsck.rs` (`git fsck`) |
 
 `npm run generate -w packages/core` runs a TypeScript file directly. Node.js 22.18 is the first 22 release that can do this.
 
@@ -196,7 +196,7 @@ A push, a pull request or a manual start runs this workflow.
 3. Runs lint, the format check, type check, unit tests, the text checks of the catalog and of the documentation, and the licence check.
 4. Runs `cargo fmt --check`.
 5. Gets the sidecars for the host.
-6. Runs `cargo clippy` with `-D warnings` and `cargo test`.
+6. Runs `cargo clippy` with `-D warnings` and `cargo test`. The variable `PANELSCRIBE_REQUIRE_GIT=1` makes the test `store_fsck.rs` fail if `git` is missing.
 7. Installs the Playwright browsers. Then it runs the e2e tests in Chromium and in WebKit.
 
 **Job "bundle"** (after "checks"):

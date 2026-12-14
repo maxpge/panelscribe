@@ -200,5 +200,78 @@
     "root": "C:\\Users\\Ada\\Documents\\x",
     "provider": null,
     "syncRoot": null
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/.dropbox/", "/home/ada/.dropbox/info.json"],
+    "files": { "/home/ada/.dropbox/info.json": "{\"personal\":{\"path\":\"/home/ada/Dropbox\"}}" },
+    "root": "/home/ada/papers/x",
+    "provider": null,
+    "syncRoot": null
+  },
+  {
+    "os": "macos",
+    "home": "/Users/ada",
+    "env": {},
+    "exists": ["/Users/ada/.dropbox/"],
+    "root": "/Users/ada/papers/x",
+    "provider": null,
+    "syncRoot": null
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/work/.megaignore"],
+    "root": "/home/ada/work/papers/x",
+    "provider": "other",
+    "syncRoot": "/home/ada/work"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": {},
+    "exists": ["D:\\Drive\\.SynologyWorkingDirectory\\"],
+    "root": "D:\\Drive\\papers\\x",
+    "provider": "other",
+    "syncRoot": "D:\\Drive"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": ["/home/ada/Seafile/.seafile-data/"],
+    "root": "/home/ada/Seafile/lab/x",
+    "provider": "other",
+    "syncRoot": "/home/ada/Seafile"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": [],
+    "root": "/home/ada/pCloudDrive/x",
+    "provider": "other",
+    "syncRoot": "/home/ada/pCloudDrive"
+  },
+  {
+    "os": "windows",
+    "home": "C:\\Users\\Ada",
+    "env": {},
+    "exists": [],
+    "root": "C:\\Users\\Ada\\Proton Drive\\ada\\x",
+    "provider": "other",
+    "syncRoot": "C:\\Users\\Ada\\Proton Drive"
+  },
+  {
+    "os": "linux",
+    "home": "/home/ada",
+    "env": {},
+    "exists": [],
+    "root": "/home/ada/Insync/ada@example.com/x",
+    "provider": "other",
+    "syncRoot": "/home/ada/Insync"
   }
 ]

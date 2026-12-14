@@ -197,7 +197,7 @@ impl SysPath {
     }
 }
 
-/// Compares paths with the case rule of the system: case is ignored on macOS and Windows.
+/// Compares paths with the case rule of the system. macOS and Windows ignore case.
 struct Matcher {
     ignore_case: bool,
 }
@@ -254,14 +254,24 @@ pub fn detect_cloud(
         })
     };
 
-    // Rule 1: markers in the root and in each parent folder.
+    // Rule 1: markers in the root and in each parent folder. Dropbox writes a file `.dropbox` in its
+    // sync root. The folder `~/.dropbox` is the configuration of the Dropbox program on Linux and
+    // macOS, not a sync root. Thus only a file is a marker.
     for length in (0..=root.parts.len()).rev() {
         let folder = root.truncated(length);
-        if fs.kind(&folder.child(".dropbox").path()).is_some() {
+        if fs.kind(&folder.child(".dropbox").path()) == Some(FsKind::File) {
             return result(CloudProvider::Dropbox, length);
         }
         if fs.kind(&folder.child(".stfolder").path()) == Some(FsKind::Folder) {
             return result(CloudProvider::Syncthing, length);
+        }
+        // MEGA writes `.megaignore` in each sync root. Synology Drive keeps
+        // `.SynologyWorkingDirectory` and Seafile keeps `.seafile-data` in the sync folder.
+        if fs.kind(&folder.child(".megaignore").path()) == Some(FsKind::File)
+            || fs.kind(&folder.child(".SynologyWorkingDirectory").path()) == Some(FsKind::Folder)
+            || fs.kind(&folder.child(".seafile-data").path()) == Some(FsKind::Folder)
+        {
+            return result(CloudProvider::Other, length);
         }
         if let Some(names) = fs.list(&folder.path())
             && names.iter().any(|name| is_nextcloud_marker(name))
@@ -396,6 +406,21 @@ fn home_folder_provider(name: &str) -> Option<CloudProvider> {
         Some(CloudProvider::Nextcloud)
     } else if matches("Box") || matches("Box Sync") {
         Some(CloudProvider::Box)
+    } else if [
+        "pCloudDrive",
+        "pCloud Drive",
+        "MEGA",
+        "MEGAsync",
+        "Tresors",
+        "Proton Drive",
+        "Seafile",
+        "SynologyDrive",
+        "Insync",
+    ]
+    .iter()
+    .any(|pattern| matches(pattern))
+    {
+        Some(CloudProvider::Other)
     } else {
         None
     }
@@ -567,7 +592,7 @@ mod tests {
             count += 1;
         }
         println!("cloud cases: {count}");
-        assert_eq!(count, 22);
+        assert_eq!(count, 30);
     }
 
     #[test]
@@ -587,6 +612,28 @@ mod tests {
             detect_cloud(Path::new(r"\\?\c:\users\ada\Dropbox\x"), &context, &probe).unwrap();
         assert_eq!(found.provider, CloudProvider::Dropbox);
         assert_eq!(found.sync_root, r"C:\users\ada\Dropbox");
+    }
+
+    /// The Dropbox program keeps its configuration in the folder `~/.dropbox`. A project in the home
+    /// folder is not in Dropbox because of that folder.
+    #[test]
+    fn real_file_system_ignores_the_dropbox_configuration_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir_all(home.join(".dropbox")).unwrap();
+        std::fs::write(
+            home.join(".dropbox").join("info.json"),
+            r#"{"personal":{"path":"/somewhere/else/Dropbox"}}"#,
+        )
+        .unwrap();
+        let project = home.join("papers").join("x");
+        std::fs::create_dir_all(&project).unwrap();
+        let context = CloudContext {
+            os: Platform::current(),
+            home: Some(home.clone()),
+            env: BTreeMap::new(),
+        };
+        assert_eq!(detect_cloud(&project, &context, &RealFs), None);
     }
 
     #[test]

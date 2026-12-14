@@ -254,8 +254,17 @@ fn same_state(a: &Metadata, b: &Metadata) -> bool {
     a.len() == b.len() && a.modified().ok() == b.modified().ok()
 }
 
-/// True if the file is the item of the walk. On Unix, the device and the inode must agree. Thus a
-/// different file (for example a link) that replaced the item after the walk is not read.
+/// True if the file is the item of the walk. Thus the snapshot does not read a different file (for
+/// example a link) that replaced the item after the walk.
+///
+/// - On Unix, the device and the inode must agree.
+/// - On Windows, stable Rust gives no file ID (volume serial number and file index). The workspace
+///   refuses `unsafe` code for a direct call of `GetFileInformationByHandle`. Thus the creation times
+///   must agree. `File::open` follows a symbolic link or a junction. The open handle then gives the
+///   metadata of the target, with the creation time of the target. A write or an atomic save of the
+///   same file keeps the creation time. NTFS file system tunnelling keeps it for a new file with the
+///   same name. The test `a_replaced_file_is_not_read` runs on the Windows CI, if the runner can
+///   make a symbolic link.
 fn same_file(walked: Option<&Metadata>, opened: &Metadata) -> bool {
     let Some(walked) = walked else {
         return true;
@@ -267,8 +276,7 @@ fn same_file(walked: Option<&Metadata>, opened: &Metadata) -> bool {
     }
     #[cfg(not(unix))]
     {
-        let _ = (walked, opened);
-        true
+        walked.created().ok() == opened.created().ok()
     }
 }
 
@@ -501,21 +509,29 @@ mod tests {
         assert!(read_stable(&path, Some(&metadata), 2).unwrap().is_none());
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_replaced_file_is_not_read() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a");
+        // Make the other file first. Thus it cannot get the inode number of the removed file, and it
+        // has a different creation time.
+        fs::write(dir.path().join("b"), b"other").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
         fs::write(&path, b"hello").unwrap();
         let metadata = fs::symlink_metadata(&path).unwrap();
-        // Make the other file first. Thus it cannot get the inode number of the removed file.
-        fs::write(dir.path().join("b"), b"other").unwrap();
         fs::remove_file(&path).unwrap();
+        #[cfg(unix)]
         std::os::unix::fs::symlink(dir.path().join("b"), &path).unwrap();
+        #[cfg(windows)]
+        if let Err(error) = std::os::windows::fs::symlink_file(dir.path().join("b"), &path) {
+            println!("NOTE: this Windows account cannot make a symbolic link: {error}");
+            return;
+        }
         assert!(matches!(
             read_stable(&path, Some(&metadata), 100),
             Err(ReadProblem::Changed)
         ));
+        assert!(matches!(open_checked(&path, Some(&metadata)), Ok(None)));
     }
 
     #[test]

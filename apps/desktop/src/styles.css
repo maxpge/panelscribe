@@ -303,6 +303,8 @@ button {
 
 .nav-list {
   display: grid;
+  /* A column with no minimum width. Thus a long title gets an ellipsis and does not make the panel wider. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
 }
 
@@ -351,6 +353,7 @@ button {
 
 .nav-results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   margin: 1px 0 var(--space-1) var(--space-3);
 }
@@ -972,6 +975,13 @@ code.snapshot-name {
   display: grid;
 }
 
+/* A path can be long and has no spaces. It breaks at any character, not at hyphens like a word. */
+.restore-linked-path {
+  display: block;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .problem-action {
   display: flex;
   flex-wrap: wrap;
@@ -1156,9 +1166,11 @@ code.snapshot-name {
   font-size: 12px;
 }
 
+/* The height is a whole number of lines (7), so that the box does not cut a line in half. */
 .recovery-preview {
-  max-height: 120px;
+  max-height: calc(7 * 1.5em + 2 * var(--space-2));
   margin: 0;
+  line-height: 1.5;
   overflow: auto;
   padding: var(--space-2) var(--space-3);
   border-radius: 6px;

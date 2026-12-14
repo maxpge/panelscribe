@@ -168,6 +168,13 @@ pub struct RecoveryLog {
     pending: BTreeMap<String, String>,
     /// True if the log has pending edits of a different existing root.
     foreign: bool,
+    /// True if a failed append left a part of a frame that the backend could not remove. The next
+    /// append first writes the log again with only the complete frames.
+    needs_repair: bool,
+    /// Tests only: the next append writes this number of bytes and then fails. The bool is true if
+    /// the removal of the partial frame also fails.
+    #[cfg(test)]
+    fail_next_append: Option<(usize, bool)>,
 }
 
 impl RecoveryLog {
@@ -257,6 +264,9 @@ impl RecoveryLog {
                 .map(|(path, (edit, _))| (path.clone(), edit.id.clone()))
                 .collect(),
             foreign: !foreign.is_empty(),
+            needs_repair: false,
+            #[cfg(test)]
+            fail_next_append: None,
         };
         let records: Vec<&EditRecord> = own
             .values()
@@ -349,11 +359,60 @@ impl RecoveryLog {
             ));
         }
         let frame = encode_frame(&meta, data);
+        if self.needs_repair {
+            self.repair()?;
+        }
+        #[cfg(test)]
+        let failure = self.fail_next_append.take();
+        #[cfg(not(test))]
+        let failure: Option<(usize, bool)> = None;
         let file = self.append_handle()?;
-        // One write for each frame. A stop during the write leaves an incomplete frame,
-        // which the reader ignores.
-        file.write_all(&frame)?;
-        file.sync_data()
+        let before = file.metadata()?.len();
+        // One write for each frame. A stop of the process during the write leaves an incomplete frame
+        // at the end. The reader ignores it, and the next open writes a new log.
+        let result = match failure {
+            None => file.write_all(&frame).and_then(|()| file.sync_data()),
+            Some((count, _)) => file
+                .write_all(&frame[..count.min(frame.len())])
+                .and_then(|()| Err(io::Error::new(io::ErrorKind::StorageFull, "test failure"))),
+        };
+        if let Err(error) = result {
+            // A write that failed part of the way (a full disk, an input or output error) leaves an
+            // incomplete frame. The reader stops at it. Thus remove it now, else the reader would not
+            // see the frames of the next appends. If the removal fails, the next append repairs the
+            // log first.
+            self.file = None;
+            let cut_fails = failure.is_some_and(|(_, cut_fails)| cut_fails);
+            let cut = if cut_fails {
+                Err(io::Error::other("test failure"))
+            } else {
+                OpenOptions::new()
+                    .write(true)
+                    .open(&self.path)
+                    .and_then(|file| {
+                        file.set_len(before)?;
+                        file.sync_data()
+                    })
+            };
+            if cut.is_err() {
+                self.needs_repair = true;
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Write the log again with only its complete frames. These are the frames before the first frame
+    /// that is not complete.
+    fn repair(&mut self) -> io::Result<()> {
+        self.file = None;
+        let bytes = read_log(&self.path)?;
+        let (_, valid) = decode_frames(&bytes);
+        if valid < bytes.len() {
+            atomic_write(&self.path, &bytes[..valid])?;
+        }
+        self.needs_repair = false;
+        Ok(())
     }
 
     fn append_handle(&mut self) -> io::Result<&mut File> {
@@ -535,6 +594,41 @@ mod tests {
             assert_eq!(valid, complete, "cut at {cut}");
         }
         assert_eq!(decode_frames(&bytes).0.len(), 3);
+    }
+
+    /// A write that fails part of the way (a full disk) leaves no partial frame. The frames of later
+    /// appends stay visible to the reader.
+    #[test]
+    fn a_failed_append_leaves_no_partial_frame() {
+        for cut_fails in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("recovery.log");
+            let (mut log, _) = open(&path);
+            log.append_edit("a.md", "old text of a", None, NOW).unwrap();
+            let length = std::fs::metadata(&path).unwrap().len();
+            log.fail_next_append = Some((30, cut_fails));
+            assert!(log.append_edit("b.md", "lost text", None, NOW).is_err());
+            if !cut_fails {
+                assert_eq!(std::fs::metadata(&path).unwrap().len(), length);
+            }
+            log.append_edit("a.md", "new text of a", None, NOW).unwrap();
+            log.append_edit("c.md", "text of c", None, NOW).unwrap();
+            assert_eq!(frames_of(&path).len(), 4, "cut fails: {cut_fails}");
+            drop(log);
+            let (_, edits) = open(&path);
+            let found: Vec<(String, String)> = edits
+                .iter()
+                .map(|edit| (edit.path.clone(), edit.text.clone()))
+                .collect();
+            assert_eq!(
+                found,
+                [
+                    ("a.md".to_owned(), "new text of a".to_owned()),
+                    ("c.md".to_owned(), "text of c".to_owned())
+                ],
+                "cut fails: {cut_fails}"
+            );
+        }
     }
 
     #[test]

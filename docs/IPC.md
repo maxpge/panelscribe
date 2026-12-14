@@ -249,7 +249,7 @@ The snapshot kinds are `auto`, `milestone`, `before-export`, `before-import`, `b
 `save_milestone` always makes a new snapshot.
 `field` is `file`, `source_data` or `source.script`.
 `linkedFilesNotStored[].reason` is `missing`, `not_a_file`, `not_permitted`, `too_large`, `read_failed` or `outside_sync_root`.
-`outside_sync_root` is for a linked file outside the sync root of a cloud folder. It applies if the project is in that cloud folder and the history store is in the project folder.
+`outside_sync_root` is for a linked file outside the project folder. It applies if the project is in a cloud folder and the history store is in the project folder. The sync program would send the file to each person who shares the folder. The name of the value stays for compatibility.
 `skippedFiles` is the list of files in the project folder that the snapshot does not contain. It is empty if `created` is `false`.
 `skippedFiles[].reason` is `symbolic_link`, `special_file`, `name_not_unicode`, `read_failed` or `not_downloaded`. `not_downloaded` is for a file that a sync program keeps only in the cloud.
 
@@ -277,6 +277,8 @@ It must not contain a line break or a control character.
 
 `notRestored[].reason` is `hash_only`, `case_collision` or `name_not_permitted`.
 The restore never writes to the path of a linked file outside the project folder.
+`restoredPath` is `null` if the project is in a cloud folder. Then the backend writes the old linked files to `<appdata>/projects/<projectId>/restored/<restoreId>/`, outside the project folder, and `absolutePath` gives that location (FORMAT.md, Section 12.5).
+Possibly the snapshot from before the restore does not contain the content of a current file. Then the restore moves that file to the trash before it writes the path. Examples are a file with only a hash, a skipped file, a symbolic link and a cloud placeholder.
 
 ```json
 {
@@ -326,7 +328,8 @@ An unknown edit ID gives `recovery.not_found`.
 
 `begin_bulk_change` makes a snapshot of the kind `before-migration`, `before-bulk-rewrite` or `before-import`. Then it writes a change record.
 If a change is active, the error is `bulk.active`. `end_bulk_change` with no active change gives `bulk.not_active`.
-In a session with the read-only reason `format_needs_migration`, only `begin_bulk_change` with the kind `migration` is possible. Then the file commands can write until `end_bulk_change`.
+In a session with the read-only reason `format_needs_migration`, the file commands can write only between `begin_bulk_change` with the kind `migration` and `end_bulk_change`.
+The history commands `take_snapshot`, `save_milestone` and `restore_snapshot` are possible in such a session. Thus the user can restore the snapshot from before a format change.
 `end_bulk_change` reads `panelscribe.yaml` again and calculates the access again.
 
 ## 8. Events

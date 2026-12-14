@@ -13,17 +13,32 @@ use std::path::{Path, PathBuf};
 use super::collect::walk_project;
 use super::linked::restored_file_name;
 use super::manifest::{MANIFEST_FORMAT_VERSION, RestoreRecord, RestoredFileRecord};
-use super::{HistoryStore, SnapshotContent, TreeFile};
+use super::{
+    BlobWriteError, HistoryStore, MAX_MEMORY_BLOB, SnapshotContent, TreeFile, WrittenBlob,
+};
 use crate::appdata::write_json;
-use crate::atomic::{atomic_write, rename_with_retry, sync_folder};
+use crate::atomic::{rename_with_retry, sync_folder};
 use crate::clock::{Timestamp, new_time_id};
 use crate::errors::AdapterError;
-use crate::hash::{ContentHash, git_blob_id_of_file};
+use crate::hash::git_blob_id_of_file;
 use crate::names::check_windows_name;
-use crate::project_fs::{check_not_reserved_allow_hidden, display_path, ensure_real_folder};
+use crate::project_fs::{
+    check_not_reserved_allow_hidden, display_path, ensure_real_folder, is_cloud_placeholder,
+};
 use crate::trash::Trash;
 use crate::types::{FileNotRestored, NotRestoredReason, RestoredLinkedFile, TrashReason};
 use crate::watcher::{Expected, OwnWrites};
+
+/// The folder for the old versions of the linked files (step 12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LinkedFolder {
+    /// `.panelscribe/restored/` in the project folder.
+    Project,
+    /// A folder on the local disk, outside the project folder: `<appdata>/projects/<id>/restored/`.
+    /// A project in a cloud folder uses it. A sync program sends each file in the project folder to
+    /// each person who shares the folder. A linked file from outside that folder is possibly private.
+    Local(PathBuf),
+}
 
 /// The data that the file steps need.
 pub struct RestoreContext<'a> {
@@ -43,6 +58,12 @@ pub struct RestoreContext<'a> {
     pub windows_names: bool,
     /// The time of the restore.
     pub now: Timestamp,
+    /// The files that the `before-restore` snapshot did not store: files with only a hash and skipped
+    /// files. Before step 8 replaces such a file, it moves the file to the trash. Else the content
+    /// would be in no snapshot and not in the trash.
+    pub not_saved: &'a HashSet<String>,
+    /// The folder for the old versions of the linked files.
+    pub linked_folder: &'a LinkedFolder,
     /// Called with a relative path before a move or a rename of that path.
     pub before_move: &'a dyn Fn(&str),
     /// Called with a relative path after a move or a rename of that path.
@@ -266,19 +287,19 @@ pub fn restore_files(ctx: &RestoreContext<'_>) -> Result<RestoreOutcome, Adapter
             create_folders(ctx, parent)?;
         }
         check_target(root, path)?;
-        let current = match fs::symlink_metadata(&full) {
-            Ok(metadata) if metadata.is_file() => git_blob_id_of_file(&full).ok(),
-            _ => None,
-        };
-        if current != Some(file.blob) {
-            let bytes = ctx
-                .store
-                .read_blob(file.blob)
-                .map_err(|error| error.to_adapter(&display_path(ctx.store.path())))?;
-            ctx.own
-                .register(path, Expected::File(ContentHash::of_bytes(&bytes)), false);
-            atomic_write(&full, &bytes).map_err(|error| io_error(error, path))?;
-            outcome.written += 1;
+        match current_state(ctx, path, &full, file)? {
+            Current::Same => {}
+            Current::Replace => {
+                write_blob(ctx, file.blob, &full, Some(path))?;
+                outcome.written += 1;
+            }
+            Current::KeepInTrash => {
+                // The `before-restore` snapshot does not contain this item. Move it to the trash
+                // first, so that the restore of that snapshot or the trash can give it back.
+                move_to_trash(ctx, path, &mut outcome)?;
+                write_blob(ctx, file.blob, &full, Some(path))?;
+                outcome.written += 1;
+            }
         }
         set_mode(&full, file.executable).map_err(|error| io_error(error, path))?;
     }
@@ -360,6 +381,92 @@ pub fn restore_files(ctx: &RestoreContext<'_>) -> Result<RestoreOutcome, Adapter
     Ok(outcome)
 }
 
+/// The state of the item at a target path before step 8.
+enum Current {
+    /// The file has the content of the snapshot.
+    Same,
+    /// No item, or a file that the `before-restore` snapshot stored. Write the blob.
+    Replace,
+    /// An item that the `before-restore` snapshot did not store. Move it to the trash, then write.
+    KeepInTrash,
+}
+
+/// Compare the item at a target path with the snapshot. The function never reads a cloud placeholder,
+/// because a read would start a download. A file that the `before-restore` snapshot did not store can
+/// be larger than 2 GiB. Thus the function reads such a file only if the sizes agree.
+fn current_state(
+    ctx: &RestoreContext<'_>,
+    relative: &str,
+    full: &Path,
+    file: &TreeFile,
+) -> Result<Current, AdapterError> {
+    let metadata = match fs::symlink_metadata(full) {
+        Ok(metadata) => metadata,
+        Err(_) => return Ok(Current::Replace),
+    };
+    if !metadata.is_file() {
+        // A symbolic link or a special file. The `before-restore` snapshot skips it.
+        return Ok(Current::KeepInTrash);
+    }
+    if is_cloud_placeholder(&metadata) {
+        return Ok(Current::KeepInTrash);
+    }
+    let not_saved = ctx.not_saved.contains(relative);
+    if not_saved {
+        let size = ctx
+            .store
+            .blob_size(file.blob)
+            .map_err(|error| error.to_adapter(&display_path(ctx.store.path())))?;
+        if size != metadata.len() {
+            return Ok(Current::KeepInTrash);
+        }
+    }
+    let same = git_blob_id_of_file(full).is_ok_and(|id| id == file.blob);
+    Ok(match (same, not_saved) {
+        (true, _) => Current::Same,
+        (false, false) => Current::Replace,
+        (false, true) => Current::KeepInTrash,
+    })
+}
+
+/// Write a blob to a file with an atomic write. A blob larger than 64 MiB goes through a stream. With a
+/// relative project path, the function registers the own write first. The watcher does not hash a
+/// file larger than 64 MiB, thus such a write has the expected state `Unhashed`.
+fn write_blob(
+    ctx: &RestoreContext<'_>,
+    blob: gix::ObjectId,
+    full: &Path,
+    relative: Option<&str>,
+) -> Result<WrittenBlob, AdapterError> {
+    let store_label = || display_path(ctx.store.path());
+    if let Some(relative) = relative {
+        let size = ctx
+            .store
+            .blob_size(blob)
+            .map_err(|error| error.to_adapter(&store_label()))?;
+        if size <= MAX_MEMORY_BLOB {
+            let bytes = ctx
+                .store
+                .read_blob(blob)
+                .map_err(|error| error.to_adapter(&store_label()))?;
+            ctx.own.register(
+                relative,
+                Expected::File(crate::hash::ContentHash::of_bytes(&bytes)),
+                false,
+            );
+        } else {
+            ctx.own.register(relative, Expected::Unhashed, false);
+        }
+    }
+    let label = relative.unwrap_or(".panelscribe/restored");
+    ctx.store
+        .write_blob_file(blob, full)
+        .map_err(|error| match error {
+            BlobWriteError::Store(error) => error.to_adapter(&store_label()),
+            BlobWriteError::Write(error) => io_error(error, label),
+        })
+}
+
 /// Check a write target: rules of Section 7.5 for `.git` and `.panelscribe`, and the canonical parent
 /// in the canonical root.
 fn check_target(root: &Path, relative: &str) -> Result<(), AdapterError> {
@@ -437,7 +544,8 @@ fn set_mode(path: &Path, executable: bool) -> std::io::Result<()> {
     }
 }
 
-/// Step 12. Write the stored linked files to `.panelscribe/restored/<restoreId>/` and `restore.json`.
+/// Step 12. Write the stored linked files to `<restoreId>/` in the folder of [`LinkedFolder`], and
+/// `restore.json`.
 fn restore_linked(ctx: &RestoreContext<'_>) -> Result<Vec<RestoredLinkedFile>, AdapterError> {
     let stored: Vec<_> = ctx
         .content
@@ -455,15 +563,24 @@ fn restore_linked(ctx: &RestoreContext<'_>) -> Result<Vec<RestoredLinkedFile>, A
     if stored.is_empty() {
         return Ok(Vec::new());
     }
-    let panelscribe = ctx.root.join(".panelscribe");
-    let restored = panelscribe.join("restored");
     let label = ".panelscribe/restored";
-    for folder in [&panelscribe, &restored] {
-        if fs::symlink_metadata(folder).is_err() {
-            fs::create_dir(folder).map_err(|error| io_error(error, label))?;
+    let restored = match ctx.linked_folder {
+        LinkedFolder::Project => {
+            let panelscribe = ctx.root.join(".panelscribe");
+            let restored = panelscribe.join("restored");
+            for folder in [&panelscribe, &restored] {
+                if fs::symlink_metadata(folder).is_err() {
+                    fs::create_dir(folder).map_err(|error| io_error(error, label))?;
+                }
+                ensure_real_folder(folder, ctx.now).map_err(|error| io_error(error, label))?;
+            }
+            restored
         }
-        ensure_real_folder(folder, ctx.now).map_err(|error| io_error(error, label))?;
-    }
+        LinkedFolder::Local(folder) => {
+            fs::create_dir_all(folder).map_err(|error| io_error(error, label))?;
+            folder.clone()
+        }
+    };
     let restore_id = new_time_id(ctx.now);
     let folder = restored.join(&restore_id);
     fs::create_dir(&folder).map_err(|error| io_error(error, label))?;
@@ -471,27 +588,26 @@ fn restore_linked(ctx: &RestoreContext<'_>) -> Result<Vec<RestoredLinkedFile>, A
     let mut result = Vec::new();
     for (record, blob, index) in stored {
         let name = restored_file_name(index, &record.link);
-        let bytes = ctx
-            .store
-            .read_blob(blob)
-            .map_err(|error| error.to_adapter(&display_path(ctx.store.path())))?;
         let target: PathBuf = folder.join(&name);
-        atomic_write(&target, &bytes).map_err(|error| io_error(error, label))?;
-        let relative = format!("{label}/{restore_id}/{name}");
+        let written = write_blob(ctx, blob, &target, None)?;
+        let restored_path = match ctx.linked_folder {
+            LinkedFolder::Project => Some(format!("{label}/{restore_id}/{name}")),
+            LinkedFolder::Local(_) => None,
+        };
         records.push(RestoredFileRecord {
             declared_in: record.declared_in.clone(),
             field: record.field,
             link: record.link.clone(),
             file: name,
-            size: bytes.len() as u64,
-            sha256: ContentHash::of_bytes(&bytes),
+            size: written.size,
+            sha256: written.sha256,
         });
         result.push(RestoredLinkedFile {
             declared_in: record.declared_in.clone(),
             field: record.field,
             link: record.link.clone(),
-            absolute_path: display_path(&ctx.root.join(&relative)),
-            restored_path: relative,
+            absolute_path: display_path(&target),
+            restored_path,
         });
     }
     let record = RestoreRecord {

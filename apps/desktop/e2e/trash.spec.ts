@@ -18,6 +18,11 @@ test('delete a Result to the trash and restore it', async ({ page }) => {
   const navigator = page.getByRole('navigation', { name: text('nav.label') });
   await navigator.getByRole('button', { name: new RegExp(EXAMPLE.story[0]) }).click();
   await page.getByRole('button', { name: text('result.move_to_trash') }).click();
+  // The question gives the effect: the story still uses the Result.
+  const confirm = page.getByRole('alertdialog', { name: text('result.move_to_trash') });
+  await expect(confirm).toContainText(text('result.move_to_trash_confirm', { id: 'x-up' }));
+  await confirm.getByRole('button', { name: text('result.move_to_trash') }).click();
+  await expect(confirm).toBeHidden();
 
   await expect(page.getByTestId('status-notice')).toHaveText(
     text('trash.moved', { path: 'results/x-up.md' }),

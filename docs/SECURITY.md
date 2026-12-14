@@ -276,7 +276,7 @@ A figure or a table can link to a file outside the project folder. A snapshot st
 - The extension is not on the list of `docs/FORMAT.md`, Section 12.2, for the field `file` or for the field `source.script`.
 - For `source_data`, the name agrees with a pattern of the list below. The comparison ignores case.
 - The canonical path is in the application data folder.
-- The store is in the project folder of a project in a cloud folder, and the target is outside the sync root. The sync program would copy the file to each person who shares the folder.
+- The store is in the project folder of a project in a cloud folder. Then each target is outside the project folder. The sync program would copy the file to each person who shares the folder. This rule also applies to a different folder of the same sync account. Possibly the user shares that folder with different persons.
 
 Patterns of key files and password files:
 
@@ -284,7 +284,7 @@ Patterns of key files and password files:
 id_rsa* id_dsa* id_ecdsa* id_ed25519* *.pem *.key *.p12 *.pfx *.jks *.keystore *.kdbx *.gpg *.asc credentials* *.netrc *.pgpass *.env *secret* *password* *token*
 ```
 
-A restore never writes to the path of a linked file. It writes the old version to `.panelscribe/restored/<id>/` and reports the path.
+A restore never writes to the path of a linked file. It writes the old version to `.panelscribe/restored/<id>/` and reports the path. If the project is in a cloud folder, it writes the old version to `<appdata>/projects/<project_id>/restored/<id>/` instead. Thus the sync program does not send a private file to the other persons of the folder.
 
 ### 8.6 Tests
 

@@ -17,7 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -42,6 +42,9 @@ pub enum Expected {
     Absent,
     /// A folder.
     Folder,
+    /// A file that the watcher does not hash: larger than 64 MiB, or a cloud placeholder. The backend
+    /// writes such a file only in a restore, through a stream.
+    Unhashed,
 }
 
 #[derive(Debug)]
@@ -122,6 +125,12 @@ pub struct WatcherConfig {
     pub own_write_window: Duration,
     /// False on a volume that ignores case. Then the watcher uses the exact name from the folder list.
     pub case_sensitive: bool,
+    /// After a failed start, the session tries the start again after this time (60 s).
+    pub retry_after: Duration,
+    /// Tests only: the start fails after this number of watches, as with the limit of inotify
+    /// (`max_user_watches`). `None` in the application.
+    #[doc(hidden)]
+    pub test_watch_limit: Option<usize>,
 }
 
 impl Default for WatcherConfig {
@@ -131,6 +140,8 @@ impl Default for WatcherConfig {
             tick: Duration::from_millis(50),
             own_write_window: Duration::from_secs(5),
             case_sensitive: true,
+            retry_after: Duration::from_secs(60),
+            test_watch_limit: None,
         }
     }
 }
@@ -145,7 +156,7 @@ pub struct WatchBatch {
     pub paths: Vec<String>,
     /// True if the watcher lost events. Then the session sends `rescan`.
     pub rescan: bool,
-    /// True if a name was made or removed. Then the session scans for conflict copies again.
+    /// True if a program made or removed a name. Then the session scans for conflict copies again.
     pub names_changed: bool,
     /// The error if the watcher stopped.
     pub failed: Option<AdapterError>,
@@ -154,8 +165,22 @@ pub struct WatchBatch {
 /// The largest number of items in a new folder. A larger folder gives `rescan`.
 const MAX_NEW_FOLDER_ITEMS: usize = 10_000;
 
-/// The delays of the hash read if a different program holds the file.
+/// The delays of the hash read if a different program holds the file. The manager does not sleep:
+/// it keeps the path in a queue and reads the file again when the delay is over. Thus a locked file
+/// does not delay the events of other files.
 const HASH_RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(250), Duration::from_millis(500)];
+
+/// A file that the manager reads again later.
+struct Retry {
+    due: Instant,
+    /// The number of retries that the manager has put in the queue for this path.
+    attempt: usize,
+}
+
+/// The function that hashes a file. `None` if the read fails, for example because a different
+/// program holds the file (an antivirus or sync program on Windows). `Some(None)` for a file that is
+/// too large.
+type HashFile = Box<dyn Fn(&Path) -> Option<Option<ContentHash>> + Send + 'static>;
 
 enum Message {
     Events(DebounceEventResult),
@@ -218,18 +243,22 @@ impl ProjectWatcher {
         )
         .map_err(|_| AdapterError::watcher_failed())?;
 
+        let mut watches = 0usize;
+        let mut watch = |path: &Path, mode: RecursiveMode| -> Result<(), AdapterError> {
+            watches += 1;
+            if config.test_watch_limit.is_some_and(|limit| watches > limit) {
+                return Err(AdapterError::watcher_failed());
+            }
+            debouncer
+                .watch(path, mode)
+                .map_err(|_| AdapterError::watcher_failed())
+        };
         if recursive_root() {
-            debouncer
-                .watch(root, RecursiveMode::Recursive)
-                .map_err(|_| AdapterError::watcher_failed())?;
+            watch(root, RecursiveMode::Recursive)?;
         } else {
-            debouncer
-                .watch(root, RecursiveMode::NonRecursive)
-                .map_err(|_| AdapterError::watcher_failed())?;
+            watch(root, RecursiveMode::NonRecursive)?;
             for name in top_folders(root) {
-                debouncer
-                    .watch(root.join(&name), RecursiveMode::Recursive)
-                    .map_err(|_| AdapterError::watcher_failed())?;
+                watch(&root.join(&name), RecursiveMode::Recursive)?;
             }
         }
 
@@ -246,6 +275,8 @@ impl ProjectWatcher {
             } else {
                 top_folders(root).into_iter().collect()
             },
+            retry: BTreeMap::new(),
+            hash_file: Box::new(hash_file),
         };
         let thread = std::thread::Builder::new()
             .name("panelscribe-watcher".to_owned())
@@ -342,6 +373,8 @@ struct Manager {
     on_batch: Handler,
     debouncer: Option<ProjectDebouncer>,
     watched_tops: BTreeSet<String>,
+    retry: BTreeMap<String, Retry>,
+    hash_file: HashFile,
 }
 
 /// The state of one path on the disk.
@@ -353,7 +386,21 @@ enum DiskState {
 
 impl Manager {
     fn run(&mut self, receiver: Receiver<Message>) {
-        while let Ok(message) = receiver.recv() {
+        loop {
+            self.retry_due(Instant::now());
+            let message = match self.retry.values().map(|retry| retry.due).min() {
+                None => match receiver.recv() {
+                    Ok(message) => message,
+                    Err(_) => break,
+                },
+                Some(due) => {
+                    match receiver.recv_timeout(due.saturating_duration_since(Instant::now())) {
+                        Ok(message) => message,
+                        Err(RecvTimeoutError::Timeout) => continue,
+                        Err(RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+            };
             match message {
                 Message::Events(result) => self.handle(result),
                 Message::Unwatch(name, reply) => {
@@ -420,6 +467,25 @@ impl Manager {
         Some(parts.join("/"))
     }
 
+    /// True for a path in an excluded folder of the project, or for an excluded item. False for the
+    /// root, for a path outside the root and for a name that is not UTF-8.
+    fn is_excluded_path(&self, path: &Path) -> bool {
+        let Ok(rest) = path.strip_prefix(&self.root) else {
+            return false;
+        };
+        let mut parts = Vec::new();
+        for part in rest.components() {
+            match part {
+                std::path::Component::Normal(name) => match name.to_str() {
+                    Some(name) => parts.push(name),
+                    None => return false,
+                },
+                _ => return false,
+            }
+        }
+        is_excluded(&parts)
+    }
+
     fn handle(&mut self, result: DebounceEventResult) {
         let events = match result {
             Ok(events) => events,
@@ -428,6 +494,7 @@ impl Manager {
                     .iter()
                     .any(|error| matches!(error.kind, notify::ErrorKind::MaxFilesWatch));
                 self.known = initial_known(&self.root);
+                self.retry.clear();
                 (self.on_batch)(WatchBatch {
                     rescan: !failed,
                     failed: failed.then(AdapterError::watcher_failed),
@@ -439,7 +506,14 @@ impl Manager {
         let mut rescan = false;
         let mut paths: BTreeSet<String> = BTreeSet::new();
         for event in &events {
-            if event.need_rescan() {
+            // On macOS, FSEvents sets the rescan flag for a folder with many changes, for example
+            // `.git` or `.panelscribe/history`. A flag for paths in excluded folders only does not
+            // change the project. An event with no path, or with a path outside the excluded
+            // folders, causes a full rescan.
+            if event.need_rescan()
+                && (event.paths.is_empty()
+                    || event.paths.iter().any(|path| !self.is_excluded_path(path)))
+            {
                 rescan = true;
             }
             let keep = matches!(
@@ -467,6 +541,7 @@ impl Manager {
         }
         if rescan {
             self.known = initial_known(&self.root);
+            self.retry.clear();
             for name in top_folders(&self.root) {
                 self.watch_top(&name);
             }
@@ -478,6 +553,44 @@ impl Manager {
             });
             return;
         }
+        self.process(paths);
+    }
+
+    /// Examine again the files that a different program held, when their delay is over.
+    fn retry_due(&mut self, now: Instant) {
+        let due: BTreeSet<String> = self
+            .retry
+            .iter()
+            .filter(|(_, retry)| retry.due <= now)
+            .map(|(path, _)| path.clone())
+            .collect();
+        self.process(due);
+    }
+
+    /// Put a path that a different program holds in the retry queue. Give false after the last
+    /// retry. Then the caller reports the file with no hash.
+    fn hold_for_retry(&mut self, relative: &str) -> bool {
+        let attempt = self.retry.get(relative).map_or(0, |retry| retry.attempt);
+        match HASH_RETRY_DELAYS.get(attempt) {
+            Some(delay) => {
+                self.retry.insert(
+                    relative.to_owned(),
+                    Retry {
+                        due: Instant::now() + *delay,
+                        attempt: attempt + 1,
+                    },
+                );
+                true
+            }
+            None => {
+                self.retry.remove(relative);
+                false
+            }
+        }
+    }
+
+    /// Examine the paths and send one batch with the changes.
+    fn process(&mut self, mut paths: BTreeSet<String>) {
         if paths.is_empty() {
             return;
         }
@@ -499,6 +612,7 @@ impl Manager {
         }
         if batch.rescan {
             self.known = initial_known(&self.root);
+            self.retry.clear();
             batch.changes.clear();
         }
         batch.changes.sort_by(|a, b| a.path.cmp(&b.path));
@@ -551,22 +665,36 @@ impl Manager {
         })
     }
 
-    fn disk_state(&self, relative: &str) -> DiskState {
+    /// The state of a path on the disk. `None` if the read of a file fails, for example because a
+    /// different program holds the file.
+    fn disk_state(&self, relative: &str) -> Option<DiskState> {
         let path = self.root.join(relative);
         let Ok(metadata) = fs::symlink_metadata(&path) else {
-            return DiskState::Absent;
+            return Some(DiskState::Absent);
         };
         if !self.exists_exact(relative) {
-            return DiskState::Absent;
+            return Some(DiskState::Absent);
         }
         if metadata.is_dir() {
-            return DiskState::Folder;
+            return Some(DiskState::Folder);
         }
         if !metadata.is_file() || metadata.len() > MAX_TEXT_BYTES || is_cloud_placeholder(&metadata)
         {
-            return DiskState::File(None);
+            return Some(DiskState::File(None));
         }
-        DiskState::File(hash_with_retry(&path))
+        (self.hash_file)(&path).map(DiskState::File)
+    }
+
+    /// The state of a path, or `None` when the path is in the retry queue.
+    fn state_or_retry(&mut self, relative: &str) -> Option<DiskState> {
+        match self.disk_state(relative) {
+            Some(state) => {
+                self.retry.remove(relative);
+                Some(state)
+            }
+            None if self.hold_for_retry(relative) => None,
+            None => Some(DiskState::File(None)),
+        }
     }
 
     fn push(&self, batch: &mut WatchBatch, sent: &mut BTreeSet<String>, change: FileChange) {
@@ -576,9 +704,12 @@ impl Manager {
     }
 
     fn examine(&mut self, relative: &str, batch: &mut WatchBatch, sent: &mut BTreeSet<String>) {
+        let Some(state) = self.state_or_retry(relative) else {
+            return;
+        };
         batch.paths.push(relative.to_owned());
         let previous = self.known.get(relative).copied();
-        match self.disk_state(relative) {
+        match state {
             DiskState::Absent => {
                 if previous.is_none() {
                     return;
@@ -664,15 +795,20 @@ impl Manager {
                     }
                     let (kind, state) = match item.kind {
                         WalkKind::Folder => (ItemKind::Folder, DiskState::Folder),
-                        WalkKind::File => (ItemKind::File, self.disk_state(&item.relative)),
+                        WalkKind::File => match self.state_or_retry(&item.relative) {
+                            Some(state) => (ItemKind::File, state),
+                            // The retry examines the file again and reports it as new.
+                            None => continue,
+                        },
                     };
                     self.known.insert(item.relative.clone(), kind);
                     batch.paths.push(item.relative.clone());
                     let (observed, hash) = match state {
-                        DiskState::File(hash) => (hash.clone().map(Expected::File), hash),
-                        _ => (Some(Expected::Folder), None),
+                        DiskState::File(Some(hash)) => (Expected::File(hash.clone()), Some(hash)),
+                        DiskState::File(None) => (Expected::Unhashed, None),
+                        _ => (Expected::Folder, None),
                     };
-                    if observed.is_some_and(|o| self.own.is_own(&item.relative, &o)) {
+                    if self.own.is_own(&item.relative, &observed) {
                         continue;
                     }
                     self.push(
@@ -692,7 +828,7 @@ impl Manager {
                     batch.names_changed = true;
                 }
                 if previous == Some(ItemKind::Folder) {
-                    // A folder became a file: the content of the folder is gone.
+                    // A folder became a file: the content of the folder does not exist now.
                     let below: Vec<String> = self
                         .known
                         .range(format!("{relative}/")..)
@@ -714,9 +850,11 @@ impl Manager {
                     }
                 }
                 self.known.insert(relative.to_owned(), ItemKind::File);
-                if let Some(hash) = &hash
-                    && self.own.is_own(relative, &Expected::File(hash.clone()))
-                {
+                let observed = match &hash {
+                    Some(hash) => Expected::File(hash.clone()),
+                    None => Expected::Unhashed,
+                };
+                if self.own.is_own(relative, &observed) {
                     return;
                 }
                 self.push(
@@ -738,27 +876,15 @@ impl Manager {
     }
 }
 
-/// Hash a file. If a different program holds the file and the read fails, try again after 250 ms,
-/// then after 500 ms. Then give `None`. The watcher does not wait for a later event, because a later
-/// event possibly does not come.
-fn hash_with_retry(path: &Path) -> Option<ContentHash> {
-    let attempt = || -> Option<Option<ContentHash>> {
-        match crate::project_fs::read_limited(path, MAX_TEXT_BYTES) {
-            Ok(Some(bytes)) => Some(Some(ContentHash::of_bytes(&bytes))),
-            Ok(None) => Some(None),
-            Err(_) => None,
-        }
-    };
-    if let Some(result) = attempt() {
-        return result;
+/// Hash a file. `None` if the read fails. If a different program holds the file, the manager reads
+/// it again after 250 ms, then after 500 ms (`HASH_RETRY_DELAYS`). Then it reports the file with no
+/// hash. The watcher does not wait for a later event, because a later event possibly does not come.
+fn hash_file(path: &Path) -> Option<Option<ContentHash>> {
+    match crate::project_fs::read_limited(path, MAX_TEXT_BYTES) {
+        Ok(Some(bytes)) => Some(Some(ContentHash::of_bytes(&bytes))),
+        Ok(None) => Some(None),
+        Err(_) => None,
     }
-    for delay in HASH_RETRY_DELAYS {
-        std::thread::sleep(delay);
-        if let Some(result) = attempt() {
-            return result;
-        }
-    }
-    None
 }
 
 #[cfg(test)]
@@ -796,6 +922,188 @@ mod tests {
         assert!(is_unwatched_top("exports"));
         assert!(is_unwatched_top(".Trash-1000"));
         assert!(!is_unwatched_top("figures"));
+    }
+
+    /// A manager with no debouncer. The test gives the events to `handle` directly.
+    fn test_manager(root: &Path) -> (Manager, Receiver<WatchBatch>) {
+        let (sender, receiver) = mpsc::channel();
+        let sender = Mutex::new(sender);
+        let manager = Manager {
+            root: root.to_path_buf(),
+            config: WatcherConfig::default(),
+            own: Arc::new(OwnWrites::default()),
+            known: initial_known(root),
+            on_batch: Box::new(move |batch| {
+                let _ = sender.lock().unwrap().send(batch);
+            }),
+            debouncer: None,
+            watched_tops: BTreeSet::new(),
+            retry: BTreeMap::new(),
+            hash_file: Box::new(hash_file),
+        };
+        (manager, receiver)
+    }
+
+    fn rescan_event(paths: &[PathBuf]) -> DebounceEventResult {
+        let mut event = notify::Event::new(EventKind::Other).set_flag(notify::event::Flag::Rescan);
+        for path in paths {
+            event = event.add_path(path.clone());
+        }
+        Ok(vec![notify_debouncer_full::DebouncedEvent::new(
+            event,
+            Instant::now(),
+        )])
+    }
+
+    #[test]
+    fn a_rescan_flag_for_excluded_folders_only_causes_no_rescan() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap();
+        fs::create_dir_all(root.join(".git/objects")).unwrap();
+        fs::create_dir_all(root.join(".panelscribe/history")).unwrap();
+        fs::create_dir(root.join("results")).unwrap();
+        let (mut manager, receiver) = test_manager(&root);
+
+        manager.handle(rescan_event(&[
+            root.join(".git/objects"),
+            root.join(".panelscribe/history"),
+        ]));
+        assert!(receiver.try_recv().is_err());
+
+        for paths in [
+            vec![root.join("results")],
+            vec![root.join(".git"), root.join("results")],
+            vec![root.clone()],
+            Vec::new(),
+        ] {
+            manager.handle(rescan_event(&paths));
+            let batch = receiver.try_recv().unwrap();
+            assert!(batch.rescan, "{paths:?}");
+        }
+    }
+
+    /// A hash function that fails for `locked.md` until `failures` is zero.
+    fn locked_reader(failures: Arc<std::sync::atomic::AtomicUsize>) -> HashFile {
+        use std::sync::atomic::Ordering;
+        Box::new(move |path: &Path| {
+            if path.ends_with("locked.md")
+                && failures
+                    .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                    .is_ok()
+            {
+                return None;
+            }
+            hash_file(path)
+        })
+    }
+
+    fn modified_event(paths: &[PathBuf]) -> DebounceEventResult {
+        let mut event = notify::Event::new(EventKind::Modify(ModifyKind::Data(
+            notify::event::DataChange::Content,
+        )));
+        for path in paths {
+            event = event.add_path(path.clone());
+        }
+        Ok(vec![notify_debouncer_full::DebouncedEvent::new(
+            event,
+            Instant::now(),
+        )])
+    }
+
+    #[test]
+    fn a_locked_file_does_not_delay_other_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap();
+        fs::create_dir(root.join("results")).unwrap();
+        let (mut manager, receiver) = test_manager(&root);
+        let failures = Arc::new(std::sync::atomic::AtomicUsize::new(2));
+        manager.hash_file = locked_reader(failures.clone());
+        fs::write(root.join("results/locked.md"), "l").unwrap();
+        fs::write(root.join("results/free.md"), "f").unwrap();
+
+        let start = Instant::now();
+        manager.handle(modified_event(&[
+            root.join("results/locked.md"),
+            root.join("results/free.md"),
+        ]));
+        // The manager does not sleep for the locked file.
+        assert!(start.elapsed() < Duration::from_millis(200));
+        let batch = receiver.try_recv().unwrap();
+        let paths: Vec<&str> = batch.changes.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(paths, ["results/free.md"]);
+        assert_eq!(manager.retry.len(), 1);
+
+        // Before the delay is over, nothing happens.
+        manager.retry_due(Instant::now());
+        assert!(receiver.try_recv().is_err());
+
+        // The first retry fails again, and the second retry reads the file.
+        manager.retry_due(Instant::now() + Duration::from_secs(10));
+        assert!(receiver.try_recv().is_err());
+        assert_eq!(manager.retry["results/locked.md"].attempt, 2);
+        manager.retry_due(Instant::now() + Duration::from_secs(10));
+        let batch = receiver.try_recv().unwrap();
+        assert_eq!(batch.changes.len(), 1);
+        assert_eq!(batch.changes[0].path, "results/locked.md");
+        assert_eq!(batch.changes[0].change, ChangeKind::Created);
+        assert_eq!(
+            batch.changes[0].content_hash,
+            Some(ContentHash::of_bytes(b"l"))
+        );
+        assert!(manager.retry.is_empty());
+    }
+
+    #[test]
+    fn a_file_that_stays_locked_is_reported_with_no_hash() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap();
+        fs::create_dir(root.join("results")).unwrap();
+        let (mut manager, receiver) = test_manager(&root);
+        manager.hash_file =
+            locked_reader(Arc::new(std::sync::atomic::AtomicUsize::new(usize::MAX)));
+        // A new folder: the walk of the folder finds the locked file.
+        fs::create_dir(root.join("figures")).unwrap();
+        fs::write(root.join("figures/locked.md"), "l").unwrap();
+        manager.handle(modified_event(&[root.join("figures")]));
+        let batch = receiver.try_recv().unwrap();
+        let paths: Vec<&str> = batch.changes.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(paths, ["figures"]);
+
+        manager.retry_due(Instant::now() + Duration::from_secs(10));
+        assert!(receiver.try_recv().is_err());
+        manager.retry_due(Instant::now() + Duration::from_secs(10));
+        let batch = receiver.try_recv().unwrap();
+        assert_eq!(batch.changes.len(), 1);
+        assert_eq!(batch.changes[0].path, "figures/locked.md");
+        assert_eq!(batch.changes[0].change, ChangeKind::Created);
+        assert_eq!(batch.changes[0].content_hash, None);
+        assert!(manager.retry.is_empty());
+    }
+
+    #[test]
+    fn the_manager_thread_retries_a_locked_file_without_a_new_event() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap();
+        fs::create_dir(root.join("results")).unwrap();
+        let (mut manager, receiver) = test_manager(&root);
+        manager.hash_file = locked_reader(Arc::new(std::sync::atomic::AtomicUsize::new(1)));
+        fs::write(root.join("results/locked.md"), "l").unwrap();
+        let (sender, messages) = mpsc::channel();
+        let thread = std::thread::spawn(move || manager.run(messages));
+        sender
+            .send(Message::Events(modified_event(&[
+                root.join("results/locked.md")
+            ])))
+            .unwrap();
+        let batch = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(batch.changes.len(), 1);
+        assert_eq!(batch.changes[0].path, "results/locked.md");
+        assert_eq!(
+            batch.changes[0].content_hash,
+            Some(ContentHash::of_bytes(b"l"))
+        );
+        sender.send(Message::Stop).unwrap();
+        thread.join().unwrap();
     }
 
     #[test]

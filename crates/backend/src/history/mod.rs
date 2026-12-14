@@ -178,7 +178,7 @@ pub struct SnapshotInput<'a> {
     pub warn_above: u64,
     /// True only for `auto`: no new snapshot if the tree is the tree of the newest snapshot.
     pub dedupe: bool,
-    /// The rules for linked files. `max_size` is replaced with `hash_only_above`.
+    /// The rules for linked files. `write_snapshot` replaces `max_size` with `hash_only_above`.
     pub links: LinkPolicy,
     /// The blob cache of the session.
     pub cache: Option<&'a BlobCache>,
@@ -224,8 +224,8 @@ pub(crate) fn move_folder_name(dir: &Path) -> PathBuf {
 }
 
 impl HistoryStore {
-    /// Check the layout, write the fixed `config` file, and open the store. A store that does not
-    /// exist is made in a temporary folder and then renamed into place.
+    /// Check the layout, write the fixed `config` file, and open the store. If the store does not
+    /// exist, the function makes it in a temporary folder and then renames it into place.
     pub fn open_or_create(dir: &Path) -> Result<HistoryStore, HistoryError> {
         check_store_layout(dir).map_err(HistoryError::Layout)?;
         match fs::symlink_metadata(dir) {
@@ -507,8 +507,8 @@ impl HistoryStore {
         })
     }
 
-    /// The snapshots, newest first. A reference with a different name form, a reference that cannot
-    /// be read and a damaged snapshot are left out and logged.
+    /// The snapshots, newest first. The function logs and leaves out a reference with a different name
+    /// form, a reference that it cannot read and a damaged snapshot.
     pub fn list(&self) -> Result<Vec<SnapshotRecord>, HistoryError> {
         let repo = self.repo()?;
         self.list_with(&repo)
@@ -649,36 +649,127 @@ impl HistoryStore {
         Ok(object.detach().data)
     }
 
-    /// Write a blob to `target`. Gives the number of bytes.
-    pub fn copy_blob_to(
-        &self,
-        blob: ObjectId,
-        target: &mut dyn Write,
-    ) -> Result<u64, HistoryError> {
-        let data = self.read_blob(blob)?;
-        target.write_all(&data)?;
-        Ok(data.len() as u64)
+    /// The size of a blob, from the header of the object. The function does not read the content.
+    pub fn blob_size(&self, blob: ObjectId) -> Result<u64, HistoryError> {
+        let repo = self.repo()?;
+        let header = repo
+            .try_find_header(blob)
+            .map_err(damaged)?
+            .ok_or_else(|| HistoryError::ObjectMissing(blob.to_string()))?;
+        if header.kind() != gix::objs::Kind::Blob {
+            return Err(damaged("the object is not a blob"));
+        }
+        Ok(header.size())
     }
 
-    /// Remove the references of these snapshots. The prune removes the objects later.
+    /// Write a blob to `target` with an atomic write. Gives the size and the SHA-256 hash.
+    ///
+    /// A blob of 64 MiB or less goes through memory. A larger blob in a loose object file goes through
+    /// a stream. The function inflates the object file in blocks of 1 MiB and writes each block. It
+    /// calculates the Git ID during the write. If the ID does not agree, the target does not change.
+    /// Thus a restore of a file near the limit of 2 GiB does not need 2 GiB of memory. The backend
+    /// writes only loose objects. A blob in a pack file (for example from a store that `git gc`
+    /// changed) goes through memory, because `gix` reads packed objects only into memory.
+    pub fn write_blob_file(
+        &self,
+        blob: ObjectId,
+        target: &Path,
+    ) -> Result<WrittenBlob, BlobWriteError> {
+        self.write_blob_file_above(blob, target, MAX_MEMORY_BLOB)
+    }
+
+    /// [`Self::write_blob_file`] with a different limit for the stream. Tests use a small limit.
+    fn write_blob_file_above(
+        &self,
+        blob: ObjectId,
+        target: &Path,
+        memory_limit: u64,
+    ) -> Result<WrittenBlob, BlobWriteError> {
+        let size = self.blob_size(blob).map_err(BlobWriteError::Store)?;
+        let hex = blob.to_string();
+        let loose = self.path.join("objects").join(&hex[..2]).join(&hex[2..]);
+        let is_loose = fs::symlink_metadata(&loose).is_ok_and(|metadata| metadata.is_file());
+        if size <= memory_limit || !is_loose {
+            let bytes = self.read_blob(blob).map_err(BlobWriteError::Store)?;
+            atomic_write(target, &bytes).map_err(BlobWriteError::Write)?;
+            return Ok(WrittenBlob {
+                size: bytes.len() as u64,
+                sha256: ContentHash::of_bytes(&bytes),
+            });
+        }
+        let file = File::open(&loose).map_err(|error| BlobWriteError::Store(error.into()))?;
+        let mut reader = LooseObjectReader::new(io::BufReader::new(file));
+        let header = reader.read_header().map_err(BlobWriteError::Store)?;
+        if header.size != size {
+            return Err(BlobWriteError::Store(damaged(
+                "the object header does not agree with the index",
+            )));
+        }
+        use std::io::Read;
+        let mut store_problem: Option<HistoryError> = None;
+        let mut sha256 = StreamHasher::default();
+        let written = crate::atomic::atomic_write_with(target, |out| {
+            let mut id = gix::hash::hasher(gix::hash::Kind::Sha1);
+            id.update(&header.bytes);
+            let mut buffer = vec![0u8; 1024 * 1024];
+            let mut total = 0u64;
+            loop {
+                let count = match reader.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(count) => count,
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(error) => {
+                        store_problem = Some(damaged(format!("the object stream: {error}")));
+                        return Err(io::Error::other("the object stream failed"));
+                    }
+                };
+                total += count as u64;
+                if total > header.size {
+                    store_problem = Some(damaged("the object is longer than its header"));
+                    return Err(io::Error::other("the object is too long"));
+                }
+                id.update(&buffer[..count]);
+                sha256.update(&buffer[..count]);
+                out.write_all(&buffer[..count])?;
+            }
+            let same = total == header.size && id.try_finalize().is_ok_and(|found| found == blob);
+            if !same {
+                store_problem = Some(damaged("the object does not agree with its ID"));
+                return Err(io::Error::other("the object does not agree with its ID"));
+            }
+            Ok(())
+        });
+        match (written, store_problem) {
+            (Ok(()), _) => {
+                let (sha256, size) = sha256.finish();
+                Ok(WrittenBlob { size, sha256 })
+            }
+            (Err(_), Some(problem)) => Err(BlobWriteError::Store(problem)),
+            (Err(error), None) => Err(BlobWriteError::Write(error)),
+        }
+    }
+
+    /// Remove the references of these automatic snapshots. The prune removes the objects later.
+    ///
+    /// This function removes only references below `refs/panelscribe/snapshots/`. A milestone
+    /// reference stays, also when an automatic reference from a different device has the same
+    /// snapshot ID.
     pub fn remove_snapshots(&self, ids: &[String]) -> Result<(), HistoryError> {
         let repo = self.repo()?;
         let wanted: BTreeSet<&str> = ids.iter().map(String::as_str).collect();
         for (name, _) in snapshot_references(&self.path) {
-            let Some((snapshot_id, _)) = parse_reference_name(&name) else {
+            let Some((snapshot_id, milestone)) = parse_reference_name(&name) else {
                 continue;
             };
-            if !wanted.contains(snapshot_id.as_str()) {
+            if milestone || !wanted.contains(snapshot_id.as_str()) {
                 continue;
             }
             let reference = repo.find_reference(name.as_str()).map_err(damaged)?;
             reference.delete().map_err(damaged)?;
         }
-        for folder in ["refs/panelscribe/snapshots", "refs/panelscribe/milestones"] {
-            let path = self.path.join(folder);
-            if path.is_dir() {
-                sync_folder(&path)?;
-            }
+        let path = self.path.join("refs/panelscribe/snapshots");
+        if path.is_dir() {
+            sync_folder(&path)?;
         }
         Ok(())
     }
@@ -726,6 +817,121 @@ impl HistoryStore {
             }
         }
         Ok(size)
+    }
+}
+
+/// The error of [`HistoryStore::write_blob_file`].
+#[derive(Debug)]
+pub enum BlobWriteError {
+    /// The store cannot give the blob, or the blob does not agree with its ID.
+    Store(HistoryError),
+    /// The write of the target file failed.
+    Write(io::Error),
+}
+
+/// The result of [`HistoryStore::write_blob_file`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WrittenBlob {
+    /// The number of bytes.
+    pub size: u64,
+    /// The SHA-256 hash of the bytes.
+    pub sha256: ContentHash,
+}
+
+/// The header of a loose object: the kind, the size and the header bytes with the NUL character.
+struct LooseHeader {
+    size: u64,
+    bytes: Vec<u8>,
+}
+
+/// A reader that inflates a loose object file (a zlib stream) in blocks.
+struct LooseObjectReader<R: io::BufRead> {
+    inner: R,
+    state: gix::zlib::Decompress,
+    done: bool,
+}
+
+impl<R: io::BufRead> LooseObjectReader<R> {
+    fn new(inner: R) -> Self {
+        LooseObjectReader {
+            inner,
+            state: gix::zlib::Decompress::new(),
+            done: false,
+        }
+    }
+
+    /// Read the header `blob <size>` and the NUL character. Any other kind gives an error.
+    fn read_header(&mut self) -> Result<LooseHeader, HistoryError> {
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        let mut one = [0u8; 1];
+        loop {
+            if bytes.len() > 32 {
+                return Err(damaged("the object header is too long"));
+            }
+            let count = self
+                .read(&mut one)
+                .map_err(|error| damaged(format!("the object header: {error}")))?;
+            if count == 0 {
+                return Err(damaged("the object has no header"));
+            }
+            bytes.push(one[0]);
+            if one[0] == 0 {
+                break;
+            }
+        }
+        let text = std::str::from_utf8(&bytes[..bytes.len() - 1])
+            .map_err(|_| damaged("the object header is not text"))?;
+        let size = text
+            .strip_prefix("blob ")
+            .and_then(|number| number.parse::<u64>().ok())
+            .ok_or_else(|| damaged("the object is not a blob"))?;
+        Ok(LooseHeader { size, bytes })
+    }
+}
+
+impl<R: io::BufRead> io::Read for LooseObjectReader<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            if self.done {
+                return Ok(0);
+            }
+            let input = self.inner.fill_buf()?;
+            let end_of_input = input.is_empty();
+            let before_in = self.state.total_in();
+            let before_out = self.state.total_out();
+            let flush = if end_of_input {
+                gix::zlib::FlushDecompress::Finish
+            } else {
+                gix::zlib::FlushDecompress::None
+            };
+            let status = self
+                .state
+                .decompress(input, buffer, flush)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
+            let consumed = (self.state.total_in() - before_in) as usize;
+            let written = (self.state.total_out() - before_out) as usize;
+            self.inner.consume(consumed);
+            if status == gix::zlib::Status::StreamEnd {
+                self.done = true;
+            }
+            if written > 0 {
+                return Ok(written);
+            }
+            if self.done {
+                return Ok(0);
+            }
+            if end_of_input || consumed == 0 {
+                // No progress: the stream ends too early or has damage.
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "the object stream ends too early",
+                ));
+            }
+        }
     }
 }
 
@@ -1238,6 +1444,68 @@ mod tests {
     const T: i64 = 1_797_240_600_123;
 
     #[test]
+    fn a_streamed_blob_write_gives_the_bytes_and_refuses_a_damaged_object() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let repo = store.repo().unwrap();
+        let bytes: Vec<u8> = (0..3 * 1024 * 1024 + 11).map(|n| (n % 251) as u8).collect();
+        let blob = repo.write_blob(&bytes).unwrap().detach();
+        let target = dir.path().join("raw.bin");
+        fs::write(&target, b"current").unwrap();
+        let written = store.write_blob_file_above(blob, &target, 0).unwrap();
+        assert_eq!(written.size, bytes.len() as u64);
+        assert_eq!(written.sha256, ContentHash::of_bytes(&bytes));
+        assert!(fs::read(&target).unwrap() == bytes);
+
+        // Replace the object file with a valid zlib stream of different bytes and the same header.
+        let hex = blob.to_string();
+        let object = dir
+            .path()
+            .join("history/objects")
+            .join(&hex[..2])
+            .join(&hex[2..]);
+        let mut other = format!("blob {}\0", bytes.len()).into_bytes();
+        other.extend(std::iter::repeat_n(7u8, bytes.len()));
+        let mut compressed = Vec::new();
+        {
+            let mut encoder = gix::zlib::stream::deflate::Write::new(
+                &mut compressed,
+                gix::zlib::Compression::BEST_SPEED,
+            );
+            encoder.write_all(&other).unwrap();
+            encoder.flush().unwrap();
+        }
+        let mut permissions = fs::metadata(&object).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&object, permissions).unwrap();
+        fs::write(&object, &compressed).unwrap();
+        fs::write(&target, b"current").unwrap();
+        match store.write_blob_file_above(blob, &target, 0) {
+            Err(BlobWriteError::Store(HistoryError::Damaged(_))) => {}
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(fs::read(&target).unwrap(), b"current");
+        // A cut object file also gives an error.
+        fs::write(&object, &compressed[..compressed.len() / 2]).unwrap();
+        assert!(matches!(
+            store.write_blob_file_above(blob, &target, 0),
+            Err(BlobWriteError::Store(_))
+        ));
+        assert_eq!(fs::read(&target).unwrap(), b"current");
+        let leftovers = fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|item| {
+                item.file_name()
+                    .to_string_lossy()
+                    .starts_with(crate::atomic::TEMP_FILE_PREFIX)
+            })
+            .count();
+        assert_eq!(leftovers, 0);
+    }
+
+    #[test]
     fn a_new_store_has_the_fixed_layout_and_no_hooks() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history");
@@ -1252,7 +1520,7 @@ mod tests {
         );
         assert!(!path.join("hooks").exists());
         assert!(store.list().unwrap().is_empty());
-        // A changed config file is written again at the next open.
+        // The next open writes a changed config file again.
         fs::write(
             path.join("config"),
             "[core]\n\tbare = false\n[include]\n\tpath = /x\n",
@@ -1328,6 +1596,54 @@ mod tests {
         let size = store.size().unwrap();
         assert!(size.bytes > 0);
         assert!(size.object_count >= 5);
+    }
+
+    #[test]
+    fn the_removal_of_automatic_snapshots_keeps_a_milestone_with_the_same_id() {
+        let (dir, root) = project();
+        let store = HistoryStore::open_or_create(&dir.path().join("history")).unwrap();
+        let milestone = store
+            .write_snapshot(input(
+                &root,
+                SnapshotKind::Milestone,
+                Timestamp::from_millis(T),
+            ))
+            .unwrap();
+        fs::write(root.join("sections/intro.md"), "# Intro\n\nMore text.\n").unwrap();
+        let auto = store
+            .write_snapshot(input(
+                &root,
+                SnapshotKind::Auto,
+                Timestamp::from_millis(T + 1),
+            ))
+            .unwrap();
+        // A co-author device makes an automatic reference with the ID of the milestone.
+        let id = &milestone.snapshot.snapshot_id;
+        let automatic = store.path().join("refs/panelscribe/snapshots");
+        fs::copy(
+            automatic.join(&auto.snapshot.snapshot_id),
+            automatic.join(id),
+        )
+        .unwrap();
+
+        store.remove_snapshots(std::slice::from_ref(id)).unwrap();
+
+        assert!(!automatic.join(id).exists());
+        assert!(
+            store
+                .path()
+                .join("refs/panelscribe/milestones")
+                .join(id)
+                .is_file()
+        );
+        let ids: Vec<String> = store
+            .list()
+            .unwrap()
+            .into_iter()
+            .map(|record| record.info.snapshot_id)
+            .collect();
+        assert!(ids.contains(id));
+        assert!(ids.contains(&auto.snapshot.snapshot_id));
     }
 
     #[test]

@@ -1,8 +1,7 @@
 // The screen of one Result. In M0, it shows the data of the Result file. The Figure Workspace comes later.
 
 import { resultPath } from '@panelscribe/core';
-import { useId, useState } from 'react';
-import { errorText } from '../project/use-project';
+import { useId } from 'react';
 import { t } from '../text';
 import type { StoryEntry } from '../project/load-project';
 import { StatusBadge } from './StatusDot';
@@ -13,28 +12,14 @@ export interface ResultViewProps {
   number: number;
   /** False in a read-only session. */
   canWrite: boolean;
-  /** Move the Result file to the trash of the project. */
-  onMoveToTrash: (path: string) => Promise<void>;
+  /** Ask for a confirmation, then move the Result file to the trash of the project. */
+  onMoveToTrash: (path: string) => void;
 }
 
 export function ResultView({ entry, number, canWrite, onMoveToTrash }: ResultViewProps) {
   const titleId = useId();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const data = entry.result?.frontMatter;
   const file = resultPath(entry.id);
-
-  const moveToTrash = (): void => {
-    setBusy(true);
-    setError(null);
-    onMoveToTrash(file).then(
-      () => setBusy(false),
-      (reason: unknown) => {
-        setBusy(false);
-        setError(errorText(reason));
-      },
-    );
-  };
 
   return (
     <article className="result-view" aria-labelledby={titleId}>
@@ -68,17 +53,12 @@ export function ResultView({ entry, number, canWrite, onMoveToTrash }: ResultVie
           <button
             type="button"
             className="button"
-            disabled={!canWrite || busy}
-            onClick={moveToTrash}
+            disabled={!canWrite}
+            onClick={() => onMoveToTrash(file)}
           >
             {t('result.move_to_trash')}
           </button>
         </div>
-      )}
-      {error !== null && (
-        <p role="alert" className="alert">
-          {error}
-        </p>
       )}
     </article>
   );

@@ -133,8 +133,11 @@ export interface MockControls {
   readLinkedFile(absolutePath: string): string | null;
   /** Read a project file. Return null if it does not exist or is not text. */
   readFile(path: string): string | null;
-  /** Read a file in .panelscribe/restored/. Return null if it does not exist or is not text. */
-  readRestoredFile(relativePath: string): string | null;
+  /**
+   * Read an old linked file that a restore wrote. Give its restoredPath, or its absolutePath for a
+   * project in a sync folder. Return null if it does not exist or is not text.
+   */
+  readRestoredFile(path: string): string | null;
 }
 
 /** The mock adapter. */
@@ -296,7 +299,7 @@ interface LinkCandidate {
   declaredIn: string;
   field: LinkField;
   link: string;
-  /** The allowed extensions, or null for source_data. */
+  /** The permitted extensions, or null for source_data. */
   extensions: readonly string[] | null;
 }
 
@@ -548,6 +551,9 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
       const file = outside.get(absolute);
       if (file === undefined) {
         notStored.push({ declaredIn, field, link, reason: 'missing' });
+      } else if (cloud !== null && historyStore() === 'project') {
+        // Rule 6: a history store in a sync folder gets no file from outside the project folder.
+        notStored.push({ declaredIn, field, link, reason: 'outside_sync_root' });
       } else if (!linkPermitted(candidate, absolute)) {
         notStored.push({ declaredIn, field, link, reason: 'not_permitted' });
       } else {
@@ -761,6 +767,17 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
 
   function requireWrite(target: Session): void {
     if (!canWrite(target)) throw readOnlyError(target.info);
+  }
+
+  /**
+   * The history commands (snapshot, milestone, restore) work in a read-write session. They also work
+   * in a session with the reason `format_needs_migration`. Thus the user can restore the snapshot
+   * from before a format change (IPC.md, Section 7).
+   */
+  function requireHistoryAccess(target: Session): void {
+    if (target.info.access === 'read_write') return;
+    if (target.info.readOnlyReason === 'format_needs_migration') return;
+    throw readOnlyError(target.info);
   }
 
   /** Make the session data from the files and the scenario. */
@@ -1028,8 +1045,8 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
     readFile(path) {
       return textOf(controlPath(path));
     },
-    readRestoredFile(relativePath) {
-      const file = restored.get(relativePath);
+    readRestoredFile(path) {
+      const file = restored.get(path);
       return file?.kind === 'text' ? file.text : null;
     },
   };
@@ -1228,7 +1245,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
       run(() => {
         const target = requireSession(sessionId);
         requireHistory(target);
-        requireWrite(target);
+        requireHistoryAccess(target);
         return snapshot(kind, null, kind === 'auto');
       }),
 
@@ -1236,7 +1253,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
       run(() => {
         const target = requireSession(sessionId);
         requireHistory(target);
-        requireWrite(target);
+        requireHistoryAccess(target);
         const trimmed = name.trim();
         if (trimmed === '')
           throw adapterError('history.name_invalid', 'error.milestone_name_empty');
@@ -1273,7 +1290,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
         const target = requireSession(sessionId);
         requireHistory(target);
         const chosen = findSnapshot(snapshotId);
-        if (target.info.access !== 'read_write') throw readOnlyError(target.info);
+        requireHistoryAccess(target);
         const before = addSnapshot('before-restore', null, files, now());
         let writtenFileCount = 0;
         for (const [path, file] of chosen.files) {
@@ -1292,8 +1309,23 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
           movedToTrash.push(path);
         }
         const restoreId = timeId(now());
+        const projectId = target.info.projectId ?? '';
         const linkedFiles: RestoredLinkedFile[] = chosen.linked.map((item, position) => {
-          const restoredPath = `.panelscribe/restored/${restoreId}/${restoredName(position, item.link)}`;
+          const name = restoredName(position, item.link);
+          if (cloud !== null) {
+            // A project in a sync folder: the old files go outside the project folder. Thus the
+            // sync program does not copy them (FORMAT.md, Section 12.5).
+            const absolutePath = `${MOCK_APP_DATA}/projects/${projectId}/restored/${restoreId}/${name}`;
+            restored.set(absolutePath, item.file);
+            return {
+              declaredIn: item.declaredIn,
+              field: item.field,
+              link: item.link,
+              restoredPath: null,
+              absolutePath,
+            };
+          }
+          const restoredPath = `.panelscribe/restored/${restoreId}/${name}`;
           restored.set(restoredPath, item.file);
           return {
             declaredIn: item.declaredIn,
@@ -1303,7 +1335,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
             absolutePath: `${MOCK_PROJECT_ROOT}/${restoredPath}`,
           };
         });
-        if (linkedFiles.length > 0) panelscribeFolder = true;
+        if (linkedFiles.length > 0 && cloud === null) panelscribeFolder = true;
         interrupted = null;
         target.info = { ...target.info, interruptedChange: null };
         emit({ type: 'historyChanged', sessionId, reason: 'snapshot' });

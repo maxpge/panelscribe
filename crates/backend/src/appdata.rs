@@ -105,7 +105,7 @@ pub struct AppData {
 }
 
 impl AppData {
-    /// Use the given folder. The folder is made when the backend writes the first file.
+    /// Use the given folder. The backend makes the folder when it writes the first file.
     pub fn new(root: PathBuf) -> Self {
         AppData { root }
     }

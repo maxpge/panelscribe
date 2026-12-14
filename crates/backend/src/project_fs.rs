@@ -48,7 +48,9 @@ fn check_part(part: &str, first: bool, hidden_allowed: bool) -> PartRule {
     // An NTFS stream name such as ".git::$INDEX_ALLOCATION" opens the folder ".git" on Windows.
     // Thus compare only the text before the first colon.
     let name = part.split(':').next().unwrap_or(part);
-    let trimmed = name.trim_end_matches(['.', ' ']).to_lowercase();
+    let trimmed = crate::exclude::without_hfs_ignorables(name)
+        .trim_end_matches(['.', ' '])
+        .to_lowercase();
     if is_git_name(name) || is_short_name(&trimmed, "git~") {
         return PartRule::Reserved;
     }
@@ -435,6 +437,8 @@ mod tests {
             ".git::$INDEX_ALLOCATION/config",
             "a/../.git/config",
             ".git",
+            ".g\u{200c}it/hooks/post-checkout",
+            ".panel\u{feff}scribe/history/HEAD",
         ] {
             assert_eq!(
                 key(check_not_reserved(path)),

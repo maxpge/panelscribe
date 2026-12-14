@@ -2,8 +2,8 @@
 //! (`docs/M1-DESIGN.md`, Section 5.6).
 //!
 //! The two locations are often on different volumes. Thus the procedure copies and does not rename
-//! the store. Each copied file goes to a temporary name first. Then it is flushed and renamed. Thus a
-//! crash never leaves a half-written object or reference under its real name.
+//! the store. Each copied file goes to a temporary name first. Then the function flushes and renames
+//! it. Thus a crash never leaves a half-written object or reference under its real name.
 
 use std::fs;
 use std::io;
@@ -37,7 +37,8 @@ fn copy_file_flushed(source: &Path, target: &Path) -> io::Result<()> {
 
 /// Copy the store `source` to the new folder `target`. The copy goes to the temporary folder
 /// `history.panelscribe-move-<8 hexadecimal digits>` beside `target`, with a flush of each file and each
-/// folder. Then the temporary folder is renamed to `target`. The caller checked the layout of `source`.
+/// folder. Then the function renames the temporary folder to `target`. The caller checked the layout of
+/// `source`.
 pub fn copy_store(source: &Path, target: &Path, hook: StepHook<'_>) -> io::Result<()> {
     hook("copy")?;
     let parent = target
@@ -114,7 +115,7 @@ pub fn merge_store(source: &Path, target: &Path, hook: StepHook<'_>) -> io::Resu
             }
         }
     }
-    // Pack files: the `.pack` and `.rev` files first, the `.idx` file last. A pack is used only when
+    // Pack files: the `.pack` and `.rev` files first, the `.idx` file last. Git uses a pack only when
     // its index exists.
     let source_pack = source_objects.join("pack");
     let target_pack = target_objects.join("pack");
@@ -186,7 +187,7 @@ pub fn merge_store(source: &Path, target: &Path, hook: StepHook<'_>) -> io::Resu
 }
 
 /// Remove the left-overs of an interrupted copy: each folder `history.panelscribe-move-*` in `folder`.
-/// The function never follows a link: a link is removed as a link. `min_age` keeps newer left-overs.
+/// The function never follows a link: it removes a link as a link. `min_age` keeps newer left-overs.
 pub fn remove_move_leftovers(
     folder: &Path,
     now: crate::clock::Timestamp,

@@ -53,6 +53,19 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// with a normal file. It does not write to the target of the link.
 /// On Unix, the new file keeps the permissions of the old file.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    atomic_write_with(path, |file| file.write_all(bytes))
+}
+
+/// Write a file atomically with a function that writes the content into the temporary file. Use this
+/// function for content that does not fit into memory, for example a large blob of the history store.
+///
+/// If `write` gives an error, the function removes the temporary file. `path` does not change. Thus
+/// `write` can also check the content, for example its hash, and refuse it. The other rules are the
+/// rules of [`atomic_write`].
+pub fn atomic_write_with(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
     let file_name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the path has no file name"))?;
@@ -68,7 +81,7 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     };
 
     let (temp_path, file) = create_temp_file(folder)?;
-    let result = write_and_rename(file, &temp_path, path, bytes, folder);
+    let result = write_and_rename(file, &temp_path, path, write, folder);
     if result.is_err() {
         // Remove the temporary file. If the rename completed, the file does not exist. Ignore that error.
         let _ = fs::remove_file(&temp_path);
@@ -80,10 +93,10 @@ fn write_and_rename(
     mut file: File,
     temp_path: &Path,
     path: &Path,
-    bytes: &[u8],
+    write: impl FnOnce(&mut File) -> io::Result<()>,
     folder: &Path,
 ) -> io::Result<()> {
-    file.write_all(bytes)?;
+    write(&mut file)?;
     copy_permissions(path, &file)?;
     file.sync_all()?;
     drop(file);
@@ -300,6 +313,23 @@ mod tests {
         let path = dir.path().join(format!("{TEMP_FILE_PREFIX}x"));
         let error = atomic_write(&path, b"x").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn a_refused_stream_write_keeps_the_old_file_and_no_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("raw.bin");
+        fs::write(&path, b"old").unwrap();
+        let error = atomic_write_with(&path, |file| {
+            file.write_all(b"part of the new content")?;
+            Err(io::Error::new(io::ErrorKind::InvalidData, "bad hash"))
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(fs::read(&path).unwrap(), b"old");
+        assert!(temp_files_in(dir.path()).is_empty());
+        atomic_write_with(&path, |file| file.write_all(b"new")).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
     }
 
     #[test]

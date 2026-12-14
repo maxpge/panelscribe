@@ -13,7 +13,7 @@ pub const STORE_CONFIG: &str = "[core]\n\trepositoryformatversion = 0\n\tbare = 
 /// The content of `HEAD` in a new store. The branch does not exist.
 pub const STORE_HEAD: &str = "ref: refs/heads/main\n";
 
-/// The largest number of items that the check examines. A larger store is refused.
+/// The largest number of items that the check examines. The check refuses a larger store.
 const MAX_ITEMS: usize = 5_000_000;
 
 /// The reason why the check refuses a store.
@@ -53,7 +53,7 @@ fn kind_of(path: &Path) -> Result<Option<fs::FileType>, LayoutProblem> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => Ok(Some(metadata.file_type())),
         Err(error) if crate::paths::is_missing(&error) => Ok(None),
-        // An item that the check cannot read is not trusted.
+        // The check does not trust an item that it cannot read.
         Err(_) => Err(LayoutProblem::Forbidden(path.to_path_buf())),
     }
 }

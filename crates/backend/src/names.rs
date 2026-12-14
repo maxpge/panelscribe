@@ -12,7 +12,8 @@ pub const MAX_NAME_UTF16: usize = 255;
 /// This leaves space for the project folder path in the 260-character limit of many Windows programs.
 pub const MAX_RELATIVE_PATH_UTF16: usize = 200;
 
-/// The device names of Windows, in lowercase. The part of a name before the first dot is compared.
+/// The device names of Windows, in lowercase. The check compares the part of a name before the first
+/// dot.
 const DEVICE_NAMES: [&str; 32] = [
     "con", "prn", "aux", "nul", "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7",
     "com8", "com9", "lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
@@ -70,7 +71,7 @@ pub fn check_windows_name(name: &str) -> Option<NameProblem> {
 
 /// Check each part of a relative path, then the length of the full path.
 ///
-/// `/` and `\` separate the parts. Empty parts and `.` parts are ignored.
+/// `/` and `\` separate the parts. The function ignores empty parts and `.` parts.
 /// Gives the error of `docs/IPC.md`, Section 9.2, with `path` set to `relative`.
 pub fn check_windows_path(relative: &str) -> Result<(), AdapterError> {
     for part in relative.split(['/', '\\']) {

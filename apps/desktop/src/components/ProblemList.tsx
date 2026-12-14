@@ -2,9 +2,7 @@
 // and the problems of the session (conflict copies and a shared project ID).
 
 import type { Severity, ValidationIssue, ValidationReport } from '@panelscribe/core';
-import { useState } from 'react';
 import { PROJECT_ID_SHARED_CODE } from '../project/session-issues';
-import { errorText } from '../project/use-project';
 import { messageText, t, type TextKey } from '../text';
 
 const SEVERITY_KEYS: Record<Severity, TextKey> = {
@@ -14,8 +12,11 @@ const SEVERITY_KEYS: Record<Severity, TextKey> = {
 
 export interface ProblemListProps {
   report: ValidationReport;
-  /** Give a new project ID to the folder. With no function, the problem has no button. */
-  onAssignNewId?: (() => Promise<void>) | undefined;
+  /**
+   * Ask for a confirmation, then give a new project ID to the folder. With no function, the problem
+   * has no button.
+   */
+  onAssignNewId?: (() => void) | undefined;
 }
 
 export function ProblemList({ report, onAssignNewId }: ProblemListProps) {
@@ -47,36 +48,12 @@ export function ProblemList({ report, onAssignNewId }: ProblemListProps) {
   );
 }
 
-function AssignNewId({
-  issue,
-  onAssign,
-}: {
-  issue: ValidationIssue;
-  onAssign: () => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const assign = (): void => {
-    setBusy(true);
-    setError(null);
-    onAssign().then(
-      () => setBusy(false),
-      (reason: unknown) => {
-        setBusy(false);
-        setError(errorText(reason));
-      },
-    );
-  };
+function AssignNewId({ issue, onAssign }: { issue: ValidationIssue; onAssign: () => void }) {
   return (
     <span className="problem-action" data-path={issue.path}>
-      <button type="button" className="button button-small" disabled={busy} onClick={assign}>
+      <button type="button" className="button button-small" onClick={onAssign}>
         {t('problem.assign_new_id')}
       </button>
-      {error !== null && (
-        <span role="alert" className="alert">
-          {error}
-        </span>
-      )}
     </span>
   );
 }

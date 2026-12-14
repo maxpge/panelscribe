@@ -11,9 +11,10 @@ import type {
   TrashEntry,
   ValidationReport,
 } from '@panelscribe/core';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmDialog } from '../src/components/ConfirmDialog';
 import { HistoryPanel, type HistoryPanelProps } from '../src/components/HistoryPanel';
 import { Inspector, type InspectorTab } from '../src/components/Inspector';
 import { MilestoneDialog } from '../src/components/MilestoneDialog';
@@ -194,6 +195,54 @@ describe('RestoreDialog', () => {
   });
 });
 
+describe('ConfirmDialog', () => {
+  it('asks with the focus on Cancel, makes the change and closes', async () => {
+    const onConfirm = vi.fn(() => Promise.resolve());
+    const onClose = vi.fn();
+    render(
+      <ConfirmDialog
+        title={t('result.move_to_trash')}
+        text={t('result.move_to_trash_confirm', { id: 'growth' })}
+        confirmLabel={t('result.move_to_trash')}
+        onConfirm={onConfirm}
+        onClose={onClose}
+      />,
+    );
+    const dialog = screen.getByRole('alertdialog', { name: t('result.move_to_trash') });
+    expect(dialog.getAttribute('aria-describedby')).toBe(
+      within(dialog).getByText(t('result.move_to_trash_confirm', { id: 'growth' })).id,
+    );
+    expect(document.activeElement?.textContent).toBe(t('dialog.cancel'));
+    fireEvent.click(within(dialog).getByRole('button', { name: t('result.move_to_trash') }));
+    expect(onConfirm).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('stays open with the error of the backend, and Cancel closes it', async () => {
+    const error: AdapterError = {
+      code: 'project.read_only',
+      messageKey: 'error.project_read_only_locked',
+    };
+    const onClose = vi.fn();
+    render(
+      <ConfirmDialog
+        title={t('problem.assign_new_id')}
+        text={t('problem.assign_new_id_confirm')}
+        confirmLabel={t('problem.assign_new_id')}
+        onConfirm={() => Promise.reject(error)}
+        onClose={onClose}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: t('problem.assign_new_id') }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      t('error.project_read_only_locked'),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: t('dialog.cancel') }));
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
 describe('RecoveryDialog', () => {
   const edits: RecoveredEdit[] = [
     {
@@ -225,7 +274,14 @@ describe('RecoveryDialog', () => {
 
   it('shows each edit with Keep and Discard and the warning only for a changed file', () => {
     const handlers = actions();
-    render(<RecoveryDialog prompt={{ edits, interruptedChange: null }} canWrite {...handlers} />);
+    render(
+      <RecoveryDialog
+        prompt={{ edits, interruptedChange: null }}
+        canWrite
+        canRestore
+        {...handlers}
+      />,
+    );
     const dialog = screen.getByRole('dialog', { name: t('recovery.title') });
     const items = within(dialog).getAllByTestId('recovered-edit');
     expect(items.map((item) => item.dataset.path)).toEqual([
@@ -235,6 +291,11 @@ describe('RecoveryDialog', () => {
     expect(within(items[0]!).queryByText(t('recovery.disk_changed'))).toBeNull();
     expect(within(items[1]!).getByText(t('recovery.disk_changed'))).toBeTruthy();
     expect(within(items[0]!).getByText('key_message: new')).toBeTruthy();
+    expect(screen.queryByText(t('recovery.read_only'))).toBeNull();
+    // The preview is a region that the keyboard can reach, with the path as its name.
+    const preview = within(items[0]!).getByRole('region', { name: 'results/growth.md' });
+    expect(preview.tabIndex).toBe(0);
+    expect(screen.queryByText(t('recovery.preview_note'))).toBeNull();
 
     const keep = within(items[0]!).getByRole('button', { name: t('recovery.keep') });
     expect(keep.getAttribute('aria-describedby')).toBe(
@@ -246,7 +307,14 @@ describe('RecoveryDialog', () => {
 
   it('discards one edit, keeps all edits and closes with Esc', async () => {
     const handlers = actions();
-    render(<RecoveryDialog prompt={{ edits, interruptedChange: null }} canWrite {...handlers} />);
+    render(
+      <RecoveryDialog
+        prompt={{ edits, interruptedChange: null }}
+        canWrite
+        canRestore
+        {...handlers}
+      />,
+    );
     const items = screen.getAllByTestId('recovered-edit');
     fireEvent.click(within(items[1]!).getByRole('button', { name: t('recovery.discard') }));
     expect(handlers.onDiscard).toHaveBeenCalledWith(['0f1e2d3c4b5a6978']);
@@ -267,17 +335,45 @@ describe('RecoveryDialog', () => {
     expect(handlers.onClose).toHaveBeenCalled();
   });
 
-  it('disables Keep and Discard in a read-only session', () => {
+  it('disables Keep in a read-only session, tells the reason and permits Discard', () => {
+    const handlers = actions();
     render(
       <RecoveryDialog
         prompt={{ edits, interruptedChange: null }}
         canWrite={false}
+        canRestore={false}
+        {...handlers}
+      />,
+    );
+    const note = screen.getByText(t('recovery.read_only'));
+    for (const name of [t('recovery.keep'), t('recovery.keep_all')]) {
+      for (const button of screen.getAllByRole('button', { name })) {
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+        expect(button.getAttribute('aria-describedby')).toContain(note.id);
+      }
+    }
+    const discard = screen.getAllByRole('button', { name: t('recovery.discard') });
+    expect(discard.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true);
+    const discardAll = screen.getByRole('button', { name: t('recovery.discard_all') });
+    expect((discardAll as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(discardAll);
+    expect(handlers.onDiscard).toHaveBeenCalledWith(['a1b2c3d4e5f60718', '0f1e2d3c4b5a6978']);
+  });
+
+  it('tells the user when the preview has only the start of the edit', () => {
+    const preview = 'x'.repeat(300);
+    render(
+      <RecoveryDialog
+        prompt={{
+          edits: [{ ...edits[0]!, preview, size: 4000 }],
+          interruptedChange: null,
+        }}
+        canWrite
+        canRestore
         {...actions()}
       />,
     );
-    for (const button of screen.getAllByRole('button', { name: t('recovery.keep') })) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    expect(screen.getByText(t('recovery.preview_note'))).toBeTruthy();
   });
 
   it('shows an interrupted change first and restores its snapshot', () => {
@@ -294,6 +390,7 @@ describe('RecoveryDialog', () => {
           },
         }}
         canWrite
+        canRestore
         {...handlers}
       />,
     );
@@ -307,8 +404,36 @@ describe('RecoveryDialog', () => {
     expect(screen.queryByTestId('recovered-edit')).toBeNull();
     const restore = within(dialog).getByRole('button', { name: t('interrupted.restore') });
     expect(document.activeElement).toBe(restore);
+    expect(screen.queryByText(t('interrupted.read_only'))).toBeNull();
     fireEvent.click(restore);
     expect(handlers.onRestoreSnapshot).toHaveBeenCalledWith(snapshotId);
+  });
+
+  it('restores the snapshot of an interrupted format change in a session that needs it', () => {
+    const handlers = actions();
+    const snapshotId = '20261214-091000-000-0a0b0c0d';
+    const prompt = {
+      edits: [],
+      interruptedChange: {
+        kind: 'migration' as const,
+        startedAt: '2026-12-14T09:10:00.000Z',
+        snapshotId,
+      },
+    };
+    const { rerender } = render(
+      <RecoveryDialog prompt={prompt} canWrite={false} canRestore {...handlers} />,
+    );
+    const restore = screen.getByRole('button', { name: t('interrupted.restore') });
+    expect((restore as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(restore);
+    expect(handlers.onRestoreSnapshot).toHaveBeenCalledWith(snapshotId);
+
+    // A different read-only session cannot restore. The dialog tells the reason.
+    rerender(<RecoveryDialog prompt={prompt} canWrite={false} canRestore={false} {...handlers} />);
+    const note = screen.getByText(t('interrupted.read_only'));
+    const disabled = screen.getByRole('button', { name: t('interrupted.restore') });
+    expect((disabled as HTMLButtonElement).disabled).toBe(true);
+    expect(disabled.getAttribute('aria-describedby')).toBe(note.id);
   });
 
   it('keeps the files of an interrupted change with no snapshot', () => {
@@ -324,6 +449,7 @@ describe('RecoveryDialog', () => {
           },
         }}
         canWrite
+        canRestore
         {...handlers}
       />,
     );
@@ -529,9 +655,17 @@ describe('HistoryPanel', () => {
         .getAllByRole('listitem')
         .map((item) => item.querySelector('.snapshot-name')?.textContent),
     ).toEqual([t('history.kind.auto'), t('history.kind.before_restore')]);
-    const restore = screen.getByRole('button', {
-      name: t('history.restore_title', { time: formatDateTime('2026-12-13T09:30:00.123Z') }),
-    });
+    // Each Restore button has the name "Restore" and a description with the name and the time of
+    // its snapshot.
+    const restore = within(milestones).getByRole('button', { name: t('history.restore') });
+    expect(restore.getAttribute('aria-label')).toBeNull();
+    const described = (restore.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(described).toEqual(['Sent to PI', formatDateTime('2026-12-13T09:30:00.123Z')]);
+    expect(restore.title).toBe(
+      t('history.restore_title', { time: formatDateTime('2026-12-13T09:30:00.123Z') }),
+    );
     fireEvent.click(restore);
     expect(values.onRestore).toHaveBeenCalledWith(snapshots[1]);
     expect((await screen.findByTestId('history-size')).textContent).toBe(
@@ -616,11 +750,67 @@ describe('HistoryPanel', () => {
     expect(result.textContent).toContain(t('history.restored', { count: 3 }));
     expect(result.textContent).toContain(t('history.moved_to_trash', { count: 1 }));
     expect(result.textContent).toContain(t('history.not_restored.hash_only'));
-    expect(screen.getByTestId('restore-linked').textContent).toBe(
-      t('history.restore_linked', {
-        path: 'C:\\Users\\ada\\paper\\.panelscribe\\restored\\20261214-093501-000-77aa88bb',
-      }),
+    const linked = screen.getByTestId('restore-linked');
+    expect(linked.querySelector('p')?.textContent).toBe(t('history.restore_linked'));
+    expect(linked.querySelector('code')?.textContent).toBe(
+      'C:\\Users\\ada\\paper\\.panelscribe\\restored\\20261214-093501-000-77aa88bb',
     );
+  });
+
+  it('shows the folder outside the project for a project in a sync folder', () => {
+    const lastRestore: RestoreResult = {
+      restoredSnapshotId: snapshots[1]!.snapshotId,
+      beforeRestoreSnapshotId: snapshots[0]!.snapshotId,
+      writtenFileCount: 1,
+      movedToTrash: [],
+      linkedFiles: [
+        {
+          declaredIn: 'figures/growth/figure.yaml',
+          field: 'source.script',
+          link: '../../../analysis/fig2.R',
+          restoredPath: null,
+          absolutePath:
+            '/data/panelscribe/projects/p1/restored/20261214-093501-000-77aa88bb/0-fig2.R',
+        },
+      ],
+      notRestored: [],
+    };
+    render(<HistoryPanel {...props({ lastRestore })} />);
+    expect(screen.getByTestId('restore-linked').querySelector('code')?.textContent).toBe(
+      '/data/panelscribe/projects/p1/restored/20261214-093501-000-77aa88bb',
+    );
+  });
+
+  it('shows the error of the snapshot list, not the text for an empty list', () => {
+    render(<HistoryPanel {...props({ snapshots: [], snapshotsError: t('error.history_busy') })} />);
+    expect(screen.getByTestId('history-list-error').textContent).toBe(t('error.history_busy'));
+    expect(screen.queryByText(t('history.empty'))).toBeNull();
+  });
+
+  it('permits snapshots and restores in a session that needs a format change', () => {
+    render(
+      <HistoryPanel
+        {...props({
+          session: session({ access: 'read_only', readOnlyReason: 'format_needs_migration' }),
+        })}
+      />,
+    );
+    for (const name of [t('history.take_snapshot'), t('history.restore')]) {
+      for (const button of screen.getAllByRole('button', { name })) {
+        expect((button as HTMLButtonElement).disabled).toBe(false);
+      }
+    }
+    expect(
+      (
+        screen.getByRole('button', {
+          name: new RegExp(t('history.save_milestone')),
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    expect(
+      (screen.getByRole('button', { name: t('history.move_to_app_data') }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it('disables the changes in a read-only session and gives a message with no history store', () => {
@@ -770,8 +960,8 @@ describe('Inspector', () => {
 });
 
 describe('ProblemList with session problems', () => {
-  it('shows the button for a shared project ID and runs it', async () => {
-    const onAssign = vi.fn(() => Promise.resolve());
+  it('shows the button for a shared project ID, which asks for the confirmation', () => {
+    const onAssign = vi.fn();
     const issues = sessionIssues(session({ projectIdSharedWith: '/home/ada/paper-copy' }));
     render(<ProblemList report={report(issues)} onAssignNewId={onAssign} />);
     const item = screen.getByRole('listitem');
@@ -781,7 +971,6 @@ describe('ProblemList with session problems', () => {
     );
     fireEvent.click(within(item).getByRole('button', { name: t('problem.assign_new_id') }));
     expect(onAssign).toHaveBeenCalled();
-    await act(() => Promise.resolve());
   });
 
   it('shows no button with no function', () => {

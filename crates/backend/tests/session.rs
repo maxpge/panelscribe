@@ -535,6 +535,18 @@ fn a_project_in_a_cloud_folder_keeps_its_history_in_app_data() {
     let project = common::Project::new();
     fs::write(project.dir.path().join(".dropbox"), "").unwrap();
     project.write(".panelscribe-tmp-young", b"x");
+    // The sync program copied `entry.json` of a trash entry from a different computer, but not yet
+    // its content.
+    project.write(
+        ".panelscribe/trash/20261214-093000-124-00000000/entry.json",
+        b"{}",
+    );
+    fs::create_dir_all(
+        project
+            .root
+            .join(".panelscribe/trash/20261214-093000-124-00000000/content"),
+    )
+    .unwrap();
     let outside = tempfile::Builder::new().prefix("ps-").tempdir().unwrap();
     fs::write(outside.path().join("plot.png"), "png").unwrap();
     fs::create_dir_all(project.root.join("figures/plot")).unwrap();
@@ -558,12 +570,20 @@ fn a_project_in_a_cloud_folder_keeps_its_history_in_app_data() {
         .project_dir(info.project_id.as_deref().unwrap())
         .join("history");
     assert_eq!(PathBuf::from(&history.path), app_store);
-    // A young temporary file in a cloud folder can belong to a different computer. It stays.
+    // A young temporary file in a cloud folder can belong to a different computer. It stays. A young
+    // incomplete trash entry also stays.
     assert!(project.root.join(".panelscribe-tmp-young").exists());
+    assert!(
+        project
+            .root
+            .join(".panelscribe/trash/20261214-093000-124-00000000/entry.json")
+            .exists()
+    );
     let session = manager.session(&info.session_id).unwrap();
     let snapshot = session.take_snapshot(SnapshotKind::Auto, None).unwrap();
     assert_eq!(snapshot.snapshot.linked_file_count, 1);
-    // With the store in the project folder, a linked file outside the sync root is not stored.
+    // With the store in the project folder, the snapshot does not store a linked file outside the
+    // project folder.
     session
         .set_history_location(HistoryLocation::Project)
         .unwrap();

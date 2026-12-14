@@ -43,7 +43,10 @@ test.describe('history', () => {
     await showInspectorTab(page, text('inspector.history'));
     const milestones = page.getByRole('list', { name: text('history.milestones') });
     const item = milestones.getByRole('listitem').filter({ hasText: 'Sent to PI' });
-    await item.getByRole('button', { name: /^Restore the snapshot from/ }).click();
+    // The Restore button has a description with the name and the time of the snapshot.
+    const restoreButton = item.getByRole('button', { name: text('history.restore'), exact: true });
+    await expect(restoreButton).toHaveAccessibleDescription(/^Sent to PI /);
+    await restoreButton.click();
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText(text('history.restore_confirm'));
     await expect(confirm.getByRole('button', { name: text('history.cancel') })).toBeFocused();
@@ -72,7 +75,7 @@ test.describe('history', () => {
     const before = await readMockFile(page, 'results/x-up.md');
     await page
       .getByRole('list', { name: text('history.milestones') })
-      .getByRole('button', { name: /^Restore the snapshot from/ })
+      .getByRole('button', { name: text('history.restore'), exact: true })
       .click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeHidden();
@@ -103,7 +106,7 @@ test.describe('history', () => {
       .getByRole('list', { name: text('history.milestones') })
       .getByRole('listitem')
       .filter({ hasText: 'Old script' })
-      .getByRole('button', { name: /^Restore the snapshot from/ })
+      .getByRole('button', { name: text('history.restore'), exact: true })
       .click();
     await page
       .getByRole('alertdialog')
@@ -111,8 +114,10 @@ test.describe('history', () => {
       .click();
 
     const linked = page.getByTestId('restore-linked');
-    await expect(linked).toContainText('/mock/x-growth-paper/.panelscribe/restored/');
-    const folder = (await linked.textContent())?.match(/(\.panelscribe\/restored\/[^ ]+)\./)?.[1];
+    await expect(linked).toContainText(text('history.restore_linked'));
+    const path = linked.locator('code');
+    await expect(path).toContainText('/mock/x-growth-paper/.panelscribe/restored/');
+    const folder = (await path.textContent())?.match(/(\.panelscribe\/restored\/.+)$/)?.[1];
     expect(folder).toMatch(/^\.panelscribe\/restored\/\d{8}-\d{6}-\d{3}-[0-9a-f]{8}$/);
     const restored = await page.evaluate(
       (path) => window.__panelscribeMock?.readRestoredFile(path),

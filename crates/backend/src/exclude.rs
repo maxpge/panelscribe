@@ -52,10 +52,25 @@ pub fn is_system_name(name: &str) -> bool {
         .any(|pattern| glob_match_ignore_case(pattern, name))
 }
 
-/// True if the name is `.git`. The comparison ignores case and the dots and spaces at the end,
-/// because Windows ignores them.
+/// The code points that HFS+ ignores in a name. On HFS+, `.g\u{200c}it` is the folder `.git`. Git
+/// uses the same list (`is_hfs_dotgit` in `utf8.c`).
+const HFS_IGNORABLE: [char; 16] = [
+    '\u{200c}', '\u{200d}', '\u{200e}', '\u{200f}', '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}',
+    '\u{202e}', '\u{206a}', '\u{206b}', '\u{206c}', '\u{206d}', '\u{206e}', '\u{206f}', '\u{feff}',
+];
+
+/// The name without the code points that HFS+ ignores.
+pub fn without_hfs_ignorables(name: &str) -> String {
+    name.chars()
+        .filter(|character| !HFS_IGNORABLE.contains(character))
+        .collect()
+}
+
+/// True if the name is `.git`. The comparison ignores case and the code points that HFS+ ignores. It
+/// also ignores the dots and spaces at the end, because Windows ignores them.
 pub fn is_git_name(name: &str) -> bool {
-    name.trim_end_matches(['.', ' '])
+    without_hfs_ignorables(name)
+        .trim_end_matches(['.', ' '])
         .eq_ignore_ascii_case(".git")
 }
 
@@ -70,7 +85,7 @@ pub fn is_excluded(parts: &[&str]) -> bool {
     let Some(first) = parts.first() else {
         return false;
     };
-    if first
+    if without_hfs_ignorables(first)
         .trim_end_matches(['.', ' '])
         .eq_ignore_ascii_case(".panelscribe")
         || *first == "exports"
@@ -143,6 +158,24 @@ mod tests {
         }
         assert!(!excluded("a/.gitignore"));
         assert!(!excluded("a/git"));
+    }
+
+    /// HFS+ ignores some code points in names. Git refuses the same names.
+    #[test]
+    fn names_with_code_points_that_hfs_ignores_are_git_names() {
+        for name in [
+            ".g\u{200c}it",
+            "\u{200d}.git",
+            ".GI\u{feff}T",
+            ".git\u{206f}",
+            ".g\u{202e}it.",
+        ] {
+            assert!(is_git_name(name), "{name:?}");
+            assert!(excluded(&format!("sub/{name}/config")), "{name:?}");
+        }
+        assert!(excluded(".panel\u{200c}scribe/history"));
+        assert!(!is_git_name(".g\u{00e9}it"));
+        assert!(!is_git_name(".gi"));
     }
 
     #[test]

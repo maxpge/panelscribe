@@ -8,7 +8,7 @@
 //!
 //! Never take the gate while you hold the file-state lock. The watcher callback takes only leaf locks.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ use crate::hash::{ContentHash, hash_file};
 use crate::history::collect::BlobCache;
 use crate::history::linked::LinkPolicy;
 use crate::history::manifest::check_milestone_name;
-use crate::history::restore::{RestoreContext, restore_files};
+use crate::history::restore::{LinkedFolder, RestoreContext, restore_files};
 use crate::history::retention::{RetentionItem, plan_retention};
 use crate::history::transfer::{StepHook, copy_store, merge_store, remove_move_leftovers};
 use crate::history::{HASH_ONLY_ABOVE, HistoryError, HistoryStore, SnapshotInput, WARN_ABOVE};
@@ -56,7 +56,7 @@ use crate::watcher::{Expected, OwnWrites, ProjectWatcher, WatchBatch, WatcherCon
 /// The settings of the sessions. Tests use small values.
 #[derive(Clone, Debug)]
 pub struct SessionOptions {
-    /// Files larger than this limit are stored with only a hash (2 GiB).
+    /// A snapshot keeps only the hash of a file larger than this limit (2 GiB).
     pub hash_only_above: u64,
     /// Files larger than this limit go into `largeFiles` (50 MiB).
     pub warn_above: u64,
@@ -263,6 +263,7 @@ impl SessionManager {
     pub fn tick_all(&self) {
         let sessions: Vec<Arc<Session>> = lock(&self.sessions).values().cloned().collect();
         for session in sessions {
+            session.retry_watcher();
             session.tick();
         }
     }
@@ -307,6 +308,8 @@ pub struct Session {
     cache: Arc<BlobCache>,
     subscribers: Mutex<Vec<(String, Box<dyn EventSink>)>>,
     watcher: Mutex<Option<ProjectWatcher>>,
+    /// The error if the watcher could not start, and the time of the last attempt.
+    watcher_failed: Mutex<Option<(AdapterError, Instant)>>,
     lock_file: Mutex<Option<File>>,
     first_change: Mutex<Option<Timestamp>>,
     needs_first_snapshot: AtomicBool,
@@ -562,7 +565,7 @@ impl Session {
                     let _ = atomic_write(&gitignore, b"*\n");
                 }
                 let trash = Trash::new(&root);
-                let _ = trash.remove_incomplete_entries();
+                let _ = trash.remove_incomplete_entries(now, min_age);
                 // Step 11.
                 let root_for_hash = root.clone();
                 let disk_hash = move |relative: &str| -> Option<ContentHash> {
@@ -652,16 +655,54 @@ impl Session {
             cache: Arc::new(BlobCache::default()),
             subscribers: Mutex::new(Vec::new()),
             watcher: Mutex::new(None),
+            watcher_failed: Mutex::new(None),
             lock_file: Mutex::new(lock_file),
             first_change: Mutex::new(None),
             needs_first_snapshot: AtomicBool::new(needs_first_snapshot),
             closed: AtomicBool::new(false),
             step_hook: Mutex::new(None),
         });
-        if session.options.watch {
-            session.start_watcher()?;
+        if session.options.watch
+            && let Err(error) = session.start_watcher()
+        {
+            // For example the limit of inotify watches. The project opens without the watcher. Each
+            // new subscription gets `watcherFailed`, and `tick` tries the start again (Section 8).
+            log::warn!("watcher: the start failed: {error}");
+            *lock(&session.watcher_failed) = Some((error, Instant::now()));
         }
         Ok(session)
+    }
+
+    /// Try to start the watcher again after a failed start. The attempt comes
+    /// `WatcherConfig::retry_after` after the last failure. On success, send `rescan`, because the frontend
+    /// possibly did not see changes in the time without a watcher.
+    fn retry_watcher(self: &Arc<Self>) {
+        if self.closed.load(Ordering::SeqCst) {
+            return;
+        }
+        let due = lock(&self.watcher_failed)
+            .as_ref()
+            .is_some_and(|(_, last)| last.elapsed() >= self.options.watcher.retry_after);
+        if !due {
+            return;
+        }
+        match self.start_watcher() {
+            Ok(()) => {
+                *lock(&self.watcher_failed) = None;
+                self.cache.clear();
+                self.emit(ProjectEvent::Rescan {
+                    session_id: self.session_id(),
+                });
+            }
+            Err(error) => *lock(&self.watcher_failed) = Some((error, Instant::now())),
+        }
+    }
+
+    /// The error of a failed watcher start, if the session has no watcher.
+    pub fn watcher_error(&self) -> Option<AdapterError> {
+        lock(&self.watcher_failed)
+            .as_ref()
+            .map(|(error, _)| error.clone())
     }
 
     fn start_watcher(self: &Arc<Self>) -> Result<(), AdapterError> {
@@ -1120,13 +1161,7 @@ impl Session {
             .as_ref()
             .ok_or_else(|| AdapterError::history_damaged(&label))?;
         let project_id = lock(&self.info).project_id.clone().unwrap_or_default();
-        let sync_root = match (&self.cloud, history.location) {
-            (Some(cloud), HistoryLocation::Project) => Some(
-                fs::canonicalize(&cloud.sync_root)
-                    .unwrap_or_else(|_| PathBuf::from(&cloud.sync_root)),
-            ),
-            _ => None,
-        };
+        let shared_store = self.cloud.is_some() && history.location == HistoryLocation::Project;
         let input = SnapshotInput {
             root: &self.root,
             kind,
@@ -1138,7 +1173,7 @@ impl Session {
             dedupe,
             links: LinkPolicy {
                 root: self.root.clone(),
-                sync_root,
+                shared_store,
                 app_data: fs::canonicalize(self.app_data.root()).ok(),
                 max_size: self.options.hash_only_above,
             },
@@ -1239,6 +1274,25 @@ impl Session {
         // Steps 5 to 12.
         let unwatch = |relative: &str| self.watcher_unwatch(relative);
         let rewatch = |relative: &str| self.watcher_rewatch(relative);
+        let not_saved: HashSet<String> = before
+            .skipped_files
+            .iter()
+            .map(|file| file.path.clone())
+            .chain(
+                before
+                    .large_files
+                    .iter()
+                    .filter(|file| !file.stored)
+                    .map(|file| file.path.clone()),
+            )
+            .collect();
+        // In a cloud folder, the old linked files go to the local application data folder. The sync
+        // program would send them from the project folder to each person who shares the folder.
+        let linked_folder = if self.cloud.is_some() {
+            LinkedFolder::Local(project_dir.join("restored"))
+        } else {
+            LinkedFolder::Project
+        };
         let context = RestoreContext {
             root: &self.root,
             store: &store,
@@ -1248,6 +1302,8 @@ impl Session {
             case_sensitive: lock(&self.info).case_sensitive,
             windows_names: cfg!(windows),
             now,
+            not_saved: &not_saved,
+            linked_folder: &linked_folder,
             before_move: &unwatch,
             after_move: &rewatch,
         };
@@ -1452,14 +1508,17 @@ impl Session {
         }
         let mut history = self.lock_gate()?;
         let before = if history.store.is_some() {
-            Some(
-                self.snapshot_locked(&mut history, SnapshotKind::BeforeRestore, None, false)?
-                    .snapshot
-                    .snapshot_id,
-            )
+            Some(self.snapshot_locked(&mut history, SnapshotKind::BeforeRestore, None, false)?)
         } else {
             None
         };
+        // The files that the snapshot did not store (for example a cloud placeholder). Such a file
+        // goes to the trash before the write, as in step 8 of a restore.
+        let not_saved: HashSet<String> = before
+            .iter()
+            .flat_map(|result| result.skipped_files.iter().map(|file| file.path.clone()))
+            .collect();
+        let before = before.map(|result| result.snapshot.snapshot_id);
         let mut state = lock(&self.state);
         Session::check_edit_ids(&state, edit_ids)?;
         let mut written = Vec::new();
@@ -1470,6 +1529,10 @@ impl Session {
             let (path, _) = self.resolve_for_write(&edit.path)?;
             if fs::symlink_metadata(&path).is_err() {
                 check_windows_path(&edit.path)?;
+            } else if not_saved.contains(&edit.path) {
+                self.own.register(&edit.path, Expected::Absent, true);
+                self.trash
+                    .move_in(&edit.path, TrashReason::Restore, self.clock.now())?;
             }
             self.write_locked(
                 &mut state,
@@ -1619,6 +1682,13 @@ impl Session {
     /// Add a subscription. Gives its ID.
     pub fn subscribe(&self, sink: Box<dyn EventSink>) -> String {
         let id = new_session_id();
+        // A watcher that could not start at the open: the new subscription gets `watcherFailed`.
+        if let Some(error) = self.watcher_error() {
+            let _ = sink.send(&ProjectEvent::WatcherFailed {
+                session_id: self.session_id(),
+                error,
+            });
+        }
         lock(&self.subscribers).push((id.clone(), sink));
         id
     }
@@ -2205,7 +2275,7 @@ mod tests {
             session.create_folder("notes/a.md").unwrap_err().code,
             ErrorCode::PathExists
         );
-        // An existing part with a name that is not an ID is permitted.
+        // The check permits an existing part with a name that is not an ID.
         fs::create_dir(fixture.root.join("Old Data")).unwrap();
         session.create_folder("Old Data/new-part").unwrap();
     }
@@ -2738,6 +2808,88 @@ mod tests {
         }
         assert!(paths.contains("notes/other.md"), "{paths:?}");
         assert!(!paths.contains("notes/own.md"), "{paths:?}");
+        manager.close_all();
+    }
+
+    fn watcher_manager(fixture: &Fixture, limit: usize) -> SessionManager {
+        SessionManager::with_options(
+            AppData::new(fixture.app.clone()),
+            Arc::new(crate::clock::SystemClock),
+            CloudContext::empty(Platform::current()),
+            SessionOptions {
+                watch: true,
+                watcher: WatcherConfig {
+                    retry_after: Duration::ZERO,
+                    test_watch_limit: Some(limit),
+                    ..WatcherConfig::default()
+                },
+                ..options()
+            },
+        )
+    }
+
+    /// Section 8: the limit of watches gives `watcherFailed`. The open does not fail.
+    #[test]
+    fn a_failed_watcher_start_does_not_stop_the_open() {
+        let fixture = fixture();
+        let manager = watcher_manager(&fixture, 0);
+        let info = manager.open(&fixture.root).unwrap();
+        assert_eq!(info.access, ProjectAccess::ReadWrite);
+        let session = manager.session(&info.session_id).unwrap();
+        let sink = CollectingSink::default();
+        session.subscribe(Box::new(sink.clone()));
+        let events = sink.take();
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                ProjectEvent::WatcherFailed { error, .. } if error.code == ErrorCode::WatcherFailed
+            )),
+            "{events:?}"
+        );
+        // The file commands work without the watcher.
+        session
+            .write_file("notes/b.md", "b\n", WriteCondition::Absent)
+            .unwrap();
+        // A new attempt fails again with the same limit. The session stays open.
+        manager.tick_all();
+        assert!(session.watcher_error().is_some());
+        manager.close_all();
+    }
+
+    /// After a failed start, `tick_all` starts the watcher again when the cause no longer applies.
+    /// Then the session sends `rescan`. On macOS the watcher uses one watch, thus the limit of one watch does
+    /// not stop it.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn the_watcher_starts_again_when_the_cause_is_gone() {
+        let fixture = fixture();
+        // The root and the folder `notes` need two watches.
+        let manager = watcher_manager(&fixture, 1);
+        let session = open(&manager, &fixture);
+        assert!(session.watcher_error().is_some());
+        let sink = CollectingSink::default();
+        session.subscribe(Box::new(sink.clone()));
+        fs::remove_dir_all(fixture.root.join("notes")).unwrap();
+        manager.tick_all();
+        assert!(session.watcher_error().is_none());
+        let events = sink.take();
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, ProjectEvent::Rescan { .. })),
+            "{events:?}"
+        );
+        fs::write(fixture.root.join("other.md"), "other\n").unwrap();
+        let end = Instant::now() + Duration::from_secs(10);
+        let mut found = false;
+        while Instant::now() < end && !found {
+            std::thread::sleep(Duration::from_millis(50));
+            found = sink.take().iter().any(|event| {
+                matches!(event, ProjectEvent::FilesChanged { changes, .. }
+                    if changes.iter().any(|change| change.path == "other.md"))
+            });
+        }
+        assert!(found);
         manager.close_all();
     }
 }

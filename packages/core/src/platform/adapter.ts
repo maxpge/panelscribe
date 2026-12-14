@@ -229,9 +229,9 @@ export interface LinkedFileNotStored {
   /** The link as the YAML file gives it. */
   link: string;
   /**
-   * "outside_sync_root": the history store is in the project folder, the project is in a cloud folder and the
-   * linked file is outside the sync root of that cloud folder. The sync program would send the file to the other
-   * people of the shared folder.
+   * "outside_sync_root": the history store is in the project folder of a project in a cloud folder. The linked file
+   * is outside the project folder. The sync program would send the file to the other people of the shared folder.
+   * The name of the value stays for compatibility.
    */
   reason:
     'missing' | 'not_a_file' | 'not_permitted' | 'too_large' | 'read_failed' | 'outside_sync_root';
@@ -266,8 +266,12 @@ export interface RestoredLinkedFile {
   declaredIn: string;
   field: LinkField;
   link: string;
-  /** The relative path of the old file in the project, below ".panelscribe/restored/". */
-  restoredPath: string;
+  /**
+   * The relative path of the old file in the project, below ".panelscribe/restored/". Null for a
+   * project in a sync folder. Then the backend writes the old file to the application data folder,
+   * outside the project folder (FORMAT.md, Section 12.5).
+   */
+  restoredPath: string | null;
   /** The absolute path of the old file. The UI shows it to the user. */
   absolutePath: string;
 }
@@ -465,7 +469,7 @@ export interface PlatformAdapter {
     text: string,
     condition: WriteCondition,
   ): Promise<WriteResult>;
-  /** Add an edit to the recovery log. The editor calls this before the file is saved. */
+  /** Add an edit to the recovery log. The editor calls this before it saves the file. */
   recordEdit(
     sessionId: string,
     relativePath: string,

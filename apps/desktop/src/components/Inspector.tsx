@@ -25,7 +25,7 @@ export interface InspectorProps {
   /** The report of the open project, or null if no project is open. */
   report: ValidationReport | null;
   /** Give a new project ID to the folder. Only for a project ID that a different folder also uses. */
-  onAssignNewId?: (() => Promise<void>) | undefined;
+  onAssignNewId?: (() => void) | undefined;
   /** The content of the History tab, or null if no project is open. */
   history: ReactNode;
   /** The content of the Trash tab, or null if no project is open. */

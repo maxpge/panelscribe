@@ -11,8 +11,25 @@ use std::time::SystemTime;
 
 use panelscribe_backend::hash::ContentHash;
 
-/// Path → (size, modification time, hash) of each file, and each folder with no data.
-fn record(folder: &Path) -> BTreeMap<String, Option<(u64, SystemTime, ContentHash)>> {
+/// The permission bits of an item. On Unix, the full mode (this includes the execute bits). On
+/// Windows, only the read-only attribute, because Windows has no execute bit.
+fn mode(metadata: &fs::Metadata) -> u32 {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode()
+    }
+    #[cfg(not(unix))]
+    {
+        u32::from(metadata.permissions().readonly())
+    }
+}
+
+type Record = BTreeMap<String, (u32, Option<(u64, SystemTime, ContentHash)>)>;
+
+/// Path → (permission bits, size, modification time, hash) of each file, and path → permission bits
+/// of each folder.
+fn record(folder: &Path) -> Record {
     let mut result = BTreeMap::new();
     let mut pending = vec![folder.to_path_buf()];
     while let Some(path) = pending.pop() {
@@ -26,17 +43,20 @@ fn record(folder: &Path) -> BTreeMap<String, Option<(u64, SystemTime, ContentHas
                 .replace('\\', "/");
             let metadata = fs::symlink_metadata(item.path()).unwrap();
             if metadata.is_dir() {
-                result.insert(relative, None);
+                result.insert(relative, (mode(&metadata), None));
                 pending.push(item.path());
             } else {
                 let bytes = fs::read(item.path()).unwrap();
                 result.insert(
                     relative,
-                    Some((
-                        metadata.len(),
-                        metadata.modified().unwrap(),
-                        ContentHash::of_bytes(&bytes),
-                    )),
+                    (
+                        mode(&metadata),
+                        Some((
+                            metadata.len(),
+                            metadata.modified().unwrap(),
+                            ContentHash::of_bytes(&bytes),
+                        )),
+                    ),
                 );
             }
         }
@@ -117,6 +137,16 @@ fn make_user_repository(root: &Path, home: &Path) {
         "#!/bin/sh\ntouch hook-ran\n",
     )
     .unwrap();
+    // The test compares the permission bits too, so the user hook must be executable.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(
+            root.join(".git/hooks/post-checkout"),
+            fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+    }
 }
 
 /// The test home: a `.gitconfig` with `core.hooksPath`, `init.templateDir` and `core.fsmonitor`.

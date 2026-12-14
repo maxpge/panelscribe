@@ -48,7 +48,7 @@ test.describe('session', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('a shared project ID shows as a problem with a button that gives a new ID', async ({
+  test('a shared project ID shows as a problem with a button that gives a new ID after a question', async ({
     page,
   }) => {
     await openScenario(page, 'shared-id');
@@ -59,6 +59,11 @@ test.describe('session', () => {
       text('problem.project_id_shared', { path: '/mock/x-growth-paper-copy' }),
     );
     await inspector.getByRole('button', { name: text('problem.assign_new_id') }).click();
+    const confirm = page.getByRole('alertdialog', { name: text('problem.assign_new_id') });
+    await expect(confirm).toContainText(text('problem.assign_new_id_confirm'));
+    await expect(confirm.getByRole('button', { name: text('dialog.cancel') })).toBeFocused();
+    await confirm.getByRole('button', { name: text('problem.assign_new_id') }).click();
+    await expect(confirm).toBeHidden();
     await expect(inspector.getByText(text('problems.none'))).toBeVisible();
   });
 

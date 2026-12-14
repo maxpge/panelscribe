@@ -421,7 +421,7 @@ fn a_session_works_through_the_commands() {
     assert_eq!(closed["code"], "session.not_found");
 }
 
-/// The roots of the recent projects are permitted after a new start. `forget_recent_project` removes
+/// The backend permits the roots of the recent projects after a new start. `forget_recent_project` removes
 /// the root.
 #[test]
 fn recent_roots_are_permitted_roots() {

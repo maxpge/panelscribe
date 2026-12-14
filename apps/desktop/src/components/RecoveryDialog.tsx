@@ -19,8 +19,16 @@ const CHANGE_KIND_KEYS: Record<BulkChangeKind | 'restore', TextKey> = {
 
 export interface RecoveryDialogProps {
   prompt: RecoveryPrompt;
-  /** False in a read-only session. Then the dialog cannot keep edits or restore a snapshot. */
+  /**
+   * False in a read-only session. Then the dialog cannot keep edits. Discard stays possible, because
+   * it does not change the project files.
+   */
   canWrite: boolean;
+  /**
+   * True if the session can restore a snapshot: a read-write session, or a session that needs a
+   * format change (IPC.md, Section 7).
+   */
+  canRestore: boolean;
   onRestoreSnapshot: (snapshotId: string) => Promise<void>;
   onDismissInterrupted: () => Promise<void>;
   onKeep: (editIds: string[]) => Promise<void>;
@@ -31,6 +39,7 @@ export interface RecoveryDialogProps {
 export function RecoveryDialog({
   prompt,
   canWrite,
+  canRestore,
   onRestoreSnapshot,
   onDismissInterrupted,
   onKeep,
@@ -39,6 +48,7 @@ export function RecoveryDialog({
 }: RecoveryDialogProps) {
   const titleId = useId();
   const textId = useId();
+  const readOnlyId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,6 +90,11 @@ export function RecoveryDialog({
                 time: formatDateTime(snapshotIdTime(snapshotId) ?? change.startedAt),
               })}
         </p>
+        {snapshotId !== null && !canRestore && (
+          <p id={readOnlyId} className="note">
+            {t('interrupted.read_only')}
+          </p>
+        )}
         {errorAlert}
         <div className="modal-actions">
           <button
@@ -94,7 +109,8 @@ export function RecoveryDialog({
             <button
               type="button"
               className="button button-primary"
-              disabled={busy || !canWrite}
+              disabled={busy || !canRestore}
+              aria-describedby={canRestore ? undefined : readOnlyId}
               data-autofocus
               onClick={() => act(() => onRestoreSnapshot(snapshotId))}
             >
@@ -129,6 +145,11 @@ export function RecoveryDialog({
         </button>
       </div>
       <p id={textId}>{t('recovery.intro')}</p>
+      {!canWrite && (
+        <p id={readOnlyId} className="note">
+          {t('recovery.read_only')}
+        </p>
+      )}
       <ul className="recovery-list" aria-labelledby={titleId}>
         {prompt.edits.map((edit) => (
           <RecoveredEditItem
@@ -136,6 +157,7 @@ export function RecoveryDialog({
             edit={edit}
             busy={busy}
             canWrite={canWrite}
+            readOnlyId={canWrite ? undefined : readOnlyId}
             onKeep={() => act(() => onKeep([edit.editId]))}
             onDiscard={() => act(() => onDiscard([edit.editId]))}
           />
@@ -146,7 +168,7 @@ export function RecoveryDialog({
         <button
           type="button"
           className="button"
-          disabled={busy || !canWrite}
+          disabled={busy}
           onClick={() => act(() => onDiscard(allIds))}
         >
           {t('recovery.discard_all')}
@@ -155,6 +177,7 @@ export function RecoveryDialog({
           type="button"
           className="button button-primary"
           disabled={busy || !canWrite}
+          aria-describedby={canWrite ? undefined : readOnlyId}
           onClick={() => act(() => onKeep(allIds))}
         >
           {t('recovery.keep_all')}
@@ -164,16 +187,24 @@ export function RecoveryDialog({
   );
 }
 
+/** True if the preview has only the start of the edit. The size is in UTF-8 bytes. */
+function previewIsPart(edit: RecoveredEdit): boolean {
+  return new TextEncoder().encode(edit.preview).length < edit.size;
+}
+
 function RecoveredEditItem({
   edit,
   busy,
   canWrite,
+  readOnlyId,
   onKeep,
   onDiscard,
 }: {
   edit: RecoveredEdit;
   busy: boolean;
   canWrite: boolean;
+  /** The ID of the read-only message, if the dialog shows it. */
+  readOnlyId: string | undefined;
   onKeep: () => void;
   onDiscard: () => void;
 }) {
@@ -189,14 +220,18 @@ function RecoveredEditItem({
           {t('recovery.recorded_at', { time: formatDateTime(edit.recordedAt) })}
         </span>
       </div>
-      <pre className="recovery-preview">{edit.preview}</pre>
+      {/* A scroll area needs tabIndex: else WebKit gives it no keyboard focus. */}
+      <pre className="recovery-preview" tabIndex={0} role="region" aria-labelledby={pathId}>
+        {edit.preview}
+      </pre>
+      {previewIsPart(edit) && <p className="muted">{t('recovery.preview_note')}</p>}
       {changed && <p className="warning-text">{t('recovery.disk_changed')}</p>}
       <div className="actions">
         <button
           type="button"
           className="button"
           aria-describedby={pathId}
-          disabled={busy || !canWrite}
+          disabled={busy}
           onClick={onDiscard}
         >
           {t('recovery.discard')}
@@ -204,7 +239,7 @@ function RecoveredEditItem({
         <button
           type="button"
           className="button button-primary"
-          aria-describedby={pathId}
+          aria-describedby={readOnlyId === undefined ? pathId : `${pathId} ${readOnlyId}`}
           disabled={busy || !canWrite}
           onClick={onKeep}
         >

@@ -316,7 +316,7 @@ describe('mock restore', () => {
       /^\.panelscribe\/restored\/[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{8}\/0-fig2\.R$/,
     );
     expect(linked.absolutePath).toBe(`${MOCK_PROJECT_ROOT}/${linked.restoredPath}`);
-    expect(adapter.controls.readRestoredFile(linked.restoredPath)).toBe(old);
+    expect(adapter.controls.readRestoredFile(linked.restoredPath!)).toBe(old);
     expect(adapter.controls.readLinkedFile(MOCK_LINKED_SCRIPT)).toBe('# A new script\n');
   });
 
@@ -444,6 +444,40 @@ describe('mock scenarios', () => {
     expect(history).toMatchObject({ location: 'project', locationDecided: true });
   });
 
+  it('"cloud": a restore writes the old linked files outside the project folder', async () => {
+    const adapter = makeAdapter({ scenario: 'cloud' });
+    const { sessionId, projectId } = await adapter.openProject(MOCK_PROJECT_ROOT);
+    const old = adapter.controls.readLinkedFile(MOCK_LINKED_SCRIPT);
+    const milestone = await adapter.saveMilestone(sessionId, 'With the old script');
+    adapter.controls.writeLinkedFile(MOCK_LINKED_SCRIPT, '# A new script\n');
+    const result = await adapter.restoreSnapshot(sessionId, milestone.snapshot.snapshotId);
+    const linked = result.linkedFiles[0]!;
+    expect(linked.restoredPath).toBeNull();
+    expect(linked.absolutePath).toMatch(
+      new RegExp(
+        `^/mock/app-data/projects/${projectId}/restored/[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{8}/0-fig2\\.R$`,
+      ),
+    );
+    expect(linked.absolutePath.startsWith(`${MOCK_PROJECT_ROOT}/`)).toBe(false);
+    expect(adapter.controls.readRestoredFile(linked.absolutePath)).toBe(old);
+  });
+
+  it('"cloud": a history store in the project folder gets no linked file from outside', async () => {
+    const adapter = makeAdapter({ scenario: 'cloud' });
+    const { sessionId } = await adapter.openProject(MOCK_PROJECT_ROOT);
+    await adapter.setHistoryLocation(sessionId, 'project');
+    const result = await adapter.saveMilestone(sessionId, 'Shared store');
+    expect(result.snapshot.linkedFileCount).toBe(0);
+    expect(result.linkedFilesNotStored).toEqual([
+      {
+        declaredIn: 'figures/growth/figure.yaml',
+        field: 'source.script',
+        link: '../../../analysis/fig2.R',
+        reason: 'outside_sync_root',
+      },
+    ]);
+  });
+
   it('"too-new": opens read-only and refuses writes with the reason', async () => {
     const adapter = makeAdapter({ scenario: 'too-new' });
     const session = await adapter.openProject(MOCK_PROJECT_ROOT);
@@ -493,6 +527,20 @@ describe('mock scenarios', () => {
     expect(adapter.controls.readFile('panelscribe.yaml')).toContain('format_version: 2');
     const kinds = (await adapter.listSnapshots(session.sessionId)).map((item) => item.kind);
     expect(kinds).toContain('before-migration');
+  });
+
+  it('"needs-migration": the history commands work, the file commands do not (IPC.md, Section 7)', async () => {
+    const adapter = makeAdapter({ scenario: 'needs-migration' });
+    const { sessionId } = await adapter.openProject(MOCK_PROJECT_ROOT);
+    const write = await rejection(
+      adapter.writeProjectFile(sessionId, 'notes.md', 'x', { kind: 'absent' }),
+    );
+    expect(write.messageKey).toBe('error.project_read_only_needs_migration');
+    const snapshot = await adapter.takeSnapshot(sessionId, 'auto');
+    const milestone = await adapter.saveMilestone(sessionId, 'Before the change');
+    expect(snapshot.snapshot.kind).toBe('auto');
+    const result = await adapter.restoreSnapshot(sessionId, milestone.snapshot.snapshotId);
+    expect(result.restoredSnapshotId).toBe(milestone.snapshot.snapshotId);
   });
 
   it('"shared-id": gives the other folder and a new ID ends the sharing', async () => {

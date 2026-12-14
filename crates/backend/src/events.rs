@@ -8,7 +8,8 @@ pub use crate::types::ProjectEvent;
 
 /// A receiver of project events.
 pub trait EventSink: Send + Sync {
-    /// Send one event. Return false if the receiver is gone. Then the session removes the subscription.
+    /// Send one event. Return false if the receiver does not exist now. Then the session removes the
+    /// subscription.
     fn send(&self, event: &ProjectEvent) -> bool;
 }
 

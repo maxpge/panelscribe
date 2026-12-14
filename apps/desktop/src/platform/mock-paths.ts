@@ -27,7 +27,7 @@ function pathError(messageKey: string, path: string): AdapterError {
 
 /**
  * Apply the rules for reserved and hidden paths to the parts of a frontend path.
- * Return the error "path.reserved", or null if the path is permitted.
+ * Return the error "path.reserved", or null if the rules permit the path.
  */
 export function reservedPathError(relativePath: string): AdapterError | null {
   const parts = relativePath

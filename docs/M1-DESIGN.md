@@ -48,7 +48,7 @@ M1 adds these parts:
 | History store in `.panelscribe/history/` | The same. The location `app_data` is possible for all projects, not only for cloud folders. | The user can move the store in the Inspector. |
 | "It offers to keep the history in `<appdata>`." | In a cloud folder, the store is in `app_data` until the user answers the offer. This is also true if `.panelscribe/history/` exists. | A store that came through the sync folder can be from a different person. Two computers that write to one store can damage it. |
 | "Automatic snapshots: all for 1 day, then one each hour for 1 week." | The `before-*` kinds stay for 7 days. A snapshot that an interrupted change needs stays until the user answers (Section 6.2). | A `before-restore` snapshot is often the only copy of the state before a restore. |
-| "At each snapshot, the application writes each linked file into the store." | If the store is in a cloud folder, the backend does not store a linked file from outside the sync root (Section 5.4). | The sync program would copy private files, for example source data, to the other people of the shared folder. |
+| "At each snapshot, the application writes each linked file into the store." | If the store is in a cloud folder, the backend does not store a linked file from outside the project folder (Section 5.4). | The sync program would copy private files, for example source data, to the other people of the shared folder. |
 
 ## 3. Crates
 
@@ -329,7 +329,7 @@ pub struct SnapshotInput<'a> {
     pub hash_only_above: u64,   // 2 GiB; tests use a small value
     pub warn_above: u64,        // 50 MiB
     pub dedupe: bool,           // true only for "auto"
-    pub links: LinkPolicy,      // Section 5.4: root, sync root (rule 6), app data folder, size limit
+    pub links: LinkPolicy,      // Section 5.4: root, shared store (rule 6), app data folder, size limit
     pub cache: Option<&'a BlobCache>, // blob IDs of unchanged files (size, times, inode)
 }
 
@@ -533,7 +533,7 @@ Limit: `has_object` can find an object that an earlier process wrote and did not
 
 ### 5.3 Restore procedure
 
-1. Take the history gate and the file-state lock. A read-only session gives `project.read_only`.
+1. Take the history gate and the file-state lock. A read-only session gives `project.read_only`. A session with the reason `format_needs_migration` is the exception: it can restore the snapshot from before a format change.
 2. Load the snapshot: the tree, the manifest and all blob IDs. Read the trees without recursion. Check each tree entry. If a check fails, stop with `history.damaged`. No file changes.
    - The mode is `100644` or `100755` (a file) or `040000` (a tree). A symbolic link (`120000`), a submodule (`160000`) and all other modes fail.
    - The name is valid UTF-8 and not empty. It is not `.` or `..`. It contains no `/`, no `\` and no NUL character.
@@ -556,11 +556,19 @@ Limit: `has_object` can find an object that an earlier process wrote and did not
    - A folder where T needs a file: move the folder to the trash.
    - A symbolic link or a junction as a part of the parent path of a T entry: move the link to the trash. The rename moves only the link, not its target. Then make a real folder. Thus a write never goes through a link to a location outside the project.
 8. Write files. For each T entry, compare the Git blob ID of the disk file with the blob ID in the tree. If they are different, register the write in `OwnWrites` and write the blob with an atomic write. Make missing parent folders. Set the mode `0o755` or `0o644` on Unix.
+   - Possibly the `before-restore` snapshot of step 3 does not contain the content of the current item. Then move the item to the trash with the reason `restore` before the write.
+   - These items are a symbolic link, a special file and a cloud placeholder. They are also a file in `hashOnlyFiles` or `skipped` of that snapshot with a different size or blob ID.
+   - Without this move, the write would remove the only copy. A restore of the `before-restore` snapshot could not bring it back.
+   - Do not hash a cloud placeholder. A read would start a download. Move it to the trash.
+   - A blob larger than 64 MiB in a loose object goes through a stream. The backend inflates it in parts and writes it with the atomic write. It checks the SHA-1 ID during the write.
+   - If the ID is wrong, the target does not change and the restore stops with `history.damaged`. Thus a file near 2 GiB does not need 2 GiB of memory. A blob in a pack file uses the read in memory.
 9. Move files to the trash. For each C entry that is not in T, not in `hashOnlyFiles` and not in `skipped`, move it to the trash with the reason `restore`.
    - Before each move, read the folder list again. Move the file only if the list contains its exact name.
 10. Examine each path in `hashOnlyFiles`. If the disk file is missing or has a different hash, report it with `hash_only`.
 11. Remove the folders that became empty in step 9. Do not remove a folder that was empty before the restore.
 12. Write the stored linked files to `.panelscribe/restored/<restoreId>/` and write `restore.json` (FORMAT.md, Section 12.5).
+   - If the project is in a cloud folder, write them to `<appdata>/projects/<project_id>/restored/<restoreId>/` instead. Then `restoredPath` is `null` and `absolutePath` gives the location.
+   - Reason: a linked file from outside the project folder is possibly private. The sync program would send a file in the project folder to each person who shares the folder.
    - The name of a file is `<n>-<name>`. `name` is the last part of the link after a split at `/` and at `\`. If that part is empty, `.` or `..`, use `file`.
    - Apply the name rules of Section 10 on all systems. Replace each character that breaks a rule with `_`. Replace a dot or a space at the end with `_`.
 13. Remove `bulk-change.json`. Set the time of the first change to now. Send `historyChanged` with the reason `snapshot`.
@@ -581,11 +589,13 @@ For each field value:
 3. If the canonical path is in the project folder, it is a project file. Ignore it.
 4. If the target is not a regular file, record `not_a_file`. If it is a cloud placeholder (Section 5.1), record `read_failed`.
 5. Apply the security rules. If a rule refuses the target, record `not_permitted`.
-6. Apply this rule only to a store in the project folder of a project in a cloud folder. Record `outside_sync_root` for a target outside the sync root of that cloud folder.
+6. Apply this rule only to a store in the project folder of a project in a cloud folder. Record `outside_sync_root` for each target. Step 3 already ignored the targets in the project folder. The name of the reason stays for compatibility.
 7. If the size is larger than 2 GiB, record `too_large`. If the read fails, record `read_failed`.
 8. Else write the blob and add the entry `.panelscribe/linked/<n>`.
 
-Rule 6 has this reason. The sync program copies the history store to each person who shares the folder. Without rule 6, a private file from outside the shared folder would go to them, for example source data with patient data. A project from a co-author can also contain a link that the co-author chose. The default location in a cloud folder is `app_data` (Section 11.1). Thus rule 6 applies only after the user selected the project folder for the store.
+Rule 6 has this reason. The sync program copies the history store to each person who shares the folder. Without rule 6, a private file from outside the shared folder would go to them, for example source data with patient data. A project from a co-author can also contain a link that the co-author chose.
+
+The rule does not use the sync root. Possibly the user shares a different folder of the same sync account with different persons. The default location in a cloud folder is `app_data` (Section 11.1). Thus rule 6 applies only after the user selected the project folder for the store.
 
 Security rules. A project can come from a different person through a sync folder. A bad link could copy a secret file of the user into the history store. The backend refuses a target in these cases:
 
@@ -856,7 +866,7 @@ The backend also checks each ID argument from the frontend before it uses the ID
 - The handler removes paths that `is_excluded` refuses, and paths in `.panelscribe/`, `.git/` and `exports/`.
 - For each path, it reads the metadata (`symlink_metadata`) after the debounce:
   - A file that exists: hash it if it is 64 MiB or less and not a cloud placeholder (Section 5.1). The change is `created` if the session did not know the path, else `modified`.
-  - If a different program holds the file and the read fails, try again after 250 ms, then after 500 ms. Then send the change with `contentHash: null`. Do not wait for a later event, because a later event possibly does not come.
+  - If a different program holds the file and the read fails, try again after 250 ms, then after 500 ms. Then send the change with `contentHash: null`. Do not wait for a later event, because a later event possibly does not come. The watcher thread does not sleep for the retry. It keeps the path in a queue and continues with the other events. Thus many locked files do not delay the changes of other files.
   - A path that does not exist: the change is `removed`. For a known folder, also send `removed` for each known path in it.
   - A new folder: send `created` for the folder. Walk it and send `created` for each file in it. If it has more than 10,000 entries, send `rescan`.
 
@@ -873,7 +883,7 @@ The watcher also runs in a read-only session. In a session with the reason `proj
 - On a volume that ignores case, read the folder list. Use the exact name from the list. A case-only rename gives `removed` for the old name and `created` for the new name.
 - `OwnWrites`: the backend registers each own write before it writes. An entry stays for 5 s. A later event is the own write if the state on the disk is the expected state. Then the handler does not send it. The handler does not remove an entry after one event, because one write can cause many events.
 - A folder that the backend moves to the trash has a prefix entry. An event in that folder is an own write only if the path does not exist on the disk. Assume that a different program makes a new folder with the same name in the next 5 s and writes a file into it. That file still gives an event.
-- An event with the rescan flag, or an error from `notify`, gives `rescan`. If the watcher stops, the session sends `watcherFailed`.
+- An event with the rescan flag, or an error from `notify`, gives `rescan`. If the watcher stops, the session sends `watcherFailed`. A rescan flag with only paths in excluded folders (for example `.git` or `.panelscribe/history` on macOS) does not give `rescan`.
 - The handler sends one `filesChanged` event for each debounce batch. If the set of conflict copies changes, it also sends `conflictCopies`.
 - A change from a different program sets the time of the first change (Section 11.4).
 
@@ -894,9 +904,10 @@ The latency budget: less than 300 ms in the backend, less than 1 s from the disk
 `detect_cloud` is a pure function of the canonical root, a `CloudContext` and an `FsProbe`. Tests give their own `FsProbe`. The rules, in this order:
 
 1. Markers. For the root and each parent folder, from the root up:
-   - A file or a folder `.dropbox`: Dropbox. The sync root is this folder.
+   - A file `.dropbox`: Dropbox. The sync root is this folder. A folder `.dropbox` is not a marker: the Dropbox program keeps its configuration in `~/.dropbox/` on Linux and macOS. Rule 3 reads that folder.
    - A folder `.stfolder`: Syncthing.
    - A file `.sync_*.db`, `._sync_*.db` or `.owncloudsync.log`: Nextcloud.
+   - A file `.megaignore` (MEGA), a folder `.SynologyWorkingDirectory` (Synology Drive) or a folder `.seafile-data` (Seafile): `other`.
 2. macOS paths (home is `~`):
    - `~/Library/CloudStorage/<name>/`: Dropbox for `Dropbox*`, OneDrive for `OneDrive*`, Google Drive for `GoogleDrive*`, Box for `Box*`, else `other`.
    - `~/Library/Mobile Documents/<container>/`: iCloud Drive.
@@ -906,7 +917,7 @@ The latency budget: less than 300 ms in the backend, less than 1 s from the disk
 4. Windows environment variables `OneDrive`, `OneDriveConsumer` and `OneDriveCommercial`: OneDrive.
 5. Google Drive on Windows: the first folder below a drive root is `My Drive`, `Shared drives` or `Other computers`. Also `%USERPROFILE%\My Drive`.
 6. Linux: a path that contains `/gvfs/google-drive:`. Google Drive.
-7. Names in the home folder: `~/Dropbox`, `~/Dropbox (*)`, `~/OneDrive`, `~/OneDrive - *`, `~/Google Drive`, `~/My Drive`, `~/iCloudDrive`, `~/Nextcloud`, `~/Box`, `~/Box Sync`.
+7. Names in the home folder: `~/Dropbox`, `~/Dropbox (*)`, `~/OneDrive`, `~/OneDrive - *`, `~/Google Drive`, `~/My Drive`, `~/iCloudDrive`, `~/Nextcloud`, `~/Box`, `~/Box Sync`. These names give `other`: `~/pCloudDrive`, `~/pCloud Drive`, `~/MEGA`, `~/MEGAsync`, `~/Tresors` (Tresorit), `~/Proton Drive`, `~/Seafile`, `~/SynologyDrive` and `~/Insync`.
 
 The result has the provider and the sync root. The first rule that agrees gives the result. Compare paths after `canonicalize`, with the case rule of the volume.
 
@@ -937,7 +948,15 @@ The Rust agent puts these cases in `crates/backend/tests/data/cloud-cases.json`.
   { "os": "windows", "home": "C:\\Users\\Ada", "env": {}, "exists": [], "root": "G:\\My Drive\\x", "provider": "google_drive", "syncRoot": "G:\\My Drive" },
   { "os": "windows", "home": "C:\\Users\\Ada", "env": {}, "exists": [], "root": "C:\\Users\\Ada\\iCloudDrive\\x", "provider": "icloud_drive", "syncRoot": "C:\\Users\\Ada\\iCloudDrive" },
   { "os": "windows", "home": "C:\\Users\\Ada", "env": { "APPDATA": "C:\\Users\\Ada\\AppData\\Roaming" }, "exists": ["C:\\Users\\Ada\\AppData\\Roaming\\Dropbox\\info.json"], "files": { "C:\\Users\\Ada\\AppData\\Roaming\\Dropbox\\info.json": "{\"business\":{\"path\":\"D:\\\\Dropbox (Example)\"}}" }, "root": "D:\\Dropbox (Example)\\x", "provider": "dropbox", "syncRoot": "D:\\Dropbox (Example)" },
-  { "os": "windows", "home": "C:\\Users\\Ada", "env": {}, "exists": [], "root": "C:\\Users\\Ada\\Documents\\x", "provider": null, "syncRoot": null }
+  { "os": "windows", "home": "C:\\Users\\Ada", "env": {}, "exists": [], "root": "C:\\Users\\Ada\\Documents\\x", "provider": null, "syncRoot": null },
+  { "os": "linux", "home": "/home/ada", "env": {}, "exists": ["/home/ada/.dropbox/", "/home/ada/.dropbox/info.json"], "files": { "/home/ada/.dropbox/info.json": "{\"personal\":{\"path\":\"/home/ada/Dropbox\"}}" }, "root": "/home/ada/papers/x", "provider": null, "syncRoot": null },
+  { "os": "macos", "home": "/Users/ada", "env": {}, "exists": ["/Users/ada/.dropbox/"], "root": "/Users/ada/papers/x", "provider": null, "syncRoot": null },
+  { "os": "linux", "home": "/home/ada", "env": {}, "exists": ["/home/ada/work/.megaignore"], "root": "/home/ada/work/papers/x", "provider": "other", "syncRoot": "/home/ada/work" },
+  { "os": "windows", "home": "C:\\Users\\Ada", "env": {}, "exists": ["D:\\Drive\\.SynologyWorkingDirectory\\"], "root": "D:\\Drive\\papers\\x", "provider": "other", "syncRoot": "D:\\Drive" },
+  { "os": "linux", "home": "/home/ada", "env": {}, "exists": ["/home/ada/Seafile/.seafile-data/"], "root": "/home/ada/Seafile/lab/x", "provider": "other", "syncRoot": "/home/ada/Seafile" },
+  { "os": "linux", "home": "/home/ada", "env": {}, "exists": [], "root": "/home/ada/pCloudDrive/x", "provider": "other", "syncRoot": "/home/ada/pCloudDrive" },
+  { "os": "windows", "home": "C:\\Users\\Ada", "env": {}, "exists": [], "root": "C:\\Users\\Ada\\Proton Drive\\ada\\x", "provider": "other", "syncRoot": "C:\\Users\\Ada\\Proton Drive" },
+  { "os": "linux", "home": "/home/ada", "env": {}, "exists": [], "root": "/home/ada/Insync/ada@example.com/x", "provider": "other", "syncRoot": "/home/ada/Insync" }
 ]
 ```
 
@@ -1072,11 +1091,13 @@ The ID rule of M0 (`ids.rs`) does not contain `com0` and `lpt0`. Thus `com0` is 
 8. In a session with write access, check the links of `.panelscribe/` (Section 5.7). Remove each `.panelscribe-tmp-*` file in the project, at all levels, except in excluded folders. Do not remove `.panelscribe-case-*` files (Section 5.3). Remove the left-overs of Section 5.6.
    - In a cloud folder, remove only the left-overs that are older than 24 h. Use the age rule of Section 6.3. The sync program can show a temporary file of a different person who writes at this time. A removal would go back to that person and stop the write.
 9. Test the case rule (Section 5.5).
-10. Write `.panelscribe/.gitignore` if it is missing or different. Remove incomplete trash entries.
+10. Write `.panelscribe/.gitignore` if it is missing or different. Remove incomplete trash entries. In a cloud folder, remove only the incomplete entries that are older than 24 h. A sync program can send `entry.json` before the content of the entry.
 11. Open the recovery log. Read `bulk-change.json`.
 12. Open the history store (Section 5.7). If the layout check or the open fails, move the store to `history-damaged-<time>` in the same parent folder. Then make a new store. Set `damagedStoreMovedTo`.
 13. Add the root to `knownRoots` and to the recent projects.
 14. Scan for conflict copies. Start the watcher (Section 8). These two steps run in each session, also in a read-only session.
+   - If the watcher cannot start, for example because of the inotify watch limit, the open continues. The session sends `watcherFailed` to each subscriber.
+   - At a tick 60 s or more after the last failed start, the session tries to start the watcher again. After a start, it sends `rescan`.
 
 Steps 8 to 12 need `session.lock`. They run in each session that holds it: `read_write`, and the reasons `format_too_new` and `format_needs_migration`. A newer version of the application can write a store that this version does not know. Thus in a session with the reason `format_too_new`, step 12 does not change the store. If the layout check fails, that session lists no snapshots.
 
@@ -1099,7 +1120,7 @@ A copy of a project folder has the same `project_id`. The two folders then share
 
 A crash before step 4 leaves the old ID and the old log with the edits. A crash after step 4 leaves the new ID and the new log with the edits. Thus the backend keeps each pending edit.
 
-The history store stays with the old ID if its location is `app_data`. Thus the folder with the new ID starts with a new store. The folder with the old ID keeps the old store. The UI text of `problem.project_id_shared` tells the user to use the command in the copy.
+The history store stays with the old ID if its location is `app_data`. Thus the folder with the new ID starts with a new store. The folder with the old ID keeps the old store. The UI text of `problem.project_id_shared` tells the user to use the command if this folder is the copy. The button asks for a confirmation first (`problem.assign_new_id_confirm`). The question tells the user that snapshots in a history store on this computer stay with the old ID.
 
 `replace_project_id_line` accepts only one line at the start of the file content that agrees with `^project_id:[ \t]*(["']?)<uuid>\1[ \t]*(#.*)?$`. All other bytes stay the same.
 
@@ -1174,23 +1195,25 @@ return () => invoke('unsubscribe_project_events', { sessionId, subscriptionId })
 4. **Migration.** For `format_needs_migration`, the bar has the button `migration.start`. It runs `runMigration`.
 5. **Cloud offer.** If `cloud` is not null and `locationDecided` is false, a bar shows the offer with two buttons. It is not a modal dialog (requirement R6 of PLAN.md). The answer calls `setHistoryLocation`.
 6. **Recovery.** If `recoveredEditCount` is more than 0, a dialog shows the edits. Each edit has "Keep" and "Discard". If `diskHash` is not `baseHash`, the edit shows `recovery.disk_changed`.
-7. **Interrupted change.** If `interruptedChange` is not null, a dialog shows `interrupted.text`. The buttons call `restoreSnapshot(snapshotId)` or `dismissInterruptedChange`.
+   - The preview box can get the keyboard focus. If the preview has only the start of the edit, the dialog shows `recovery.preview_note`.
+   - In a read-only session, "Keep" is not available and the dialog shows `recovery.read_only`. "Discard" stays available, because it does not change the project files.
+7. **Interrupted change.** If `interruptedChange` is not null, a dialog shows `interrupted.text`. The buttons call `restoreSnapshot(snapshotId)` or `dismissInterruptedChange`. The restore is available in a read-write session and in a session with the reason `format_needs_migration` (IPC.md, Section 7). In other read-only sessions, the dialog shows `interrupted.read_only`.
 8. **External changes.** The app subscribes to the project events. For `filesChanged`, it loads the project again after 100 ms with no new event. The status bar shows `change.reloaded` for 3 s. For `rescan`, it loads the project again and shows `change.rescan`.
    - The app keeps a cache of the file texts and the folder lists that the last load read. A `filesChanged` event removes each changed path, and the list of its parent folder, from the cache. Then `validateProjectFolder` runs with a reader that uses the cache first. Thus a change of one file reads one file, not the full project. A full load of a project with 100 figures can take up to 2 s (PLAN.md, R7). That is more than the 1 s of acceptance criterion A2.
    - A `rescan` clears the cache.
 9. **Conflict copies.** The problem list shows each conflict copy as a warning.
 10. **History.** The Inspector tab "History" shows the milestones, then the snapshots, newest first. It has "Save milestone" (also Ctrl+Shift+S, or Cmd+Shift+S on macOS, and the command palette). Each snapshot has "Restore" with a confirmation dialog. After the restore, the app loads the project again and shows the result.
 11. **History store.** The History tab shows the size, the location and a button to move the store.
-12. **Trash.** A new Inspector tab "Trash" lists the trash entries with "Restore".
-13. **Status bar.** It shows the last milestone, for example `Last milestone: Sent to PI (14 Dec 2026)`.
-14. **Shared project ID.** If `projectIdSharedWith` is not null, the problem list shows `problem.project_id_shared` with the button `problem.assign_new_id`.
+12. **Trash.** A new Inspector tab "Trash" lists the trash entries with "Restore". The screen of a Result has "Move to the trash". The story still uses the Result, thus the button asks for a confirmation first (`result.move_to_trash_confirm`).
+13. **Status bar.** It shows the last milestone, for example `Last milestone: Sent to PI (Dec 14, 2026)`.
+14. **Shared project ID.** If `projectIdSharedWith` is not null, the problem list shows `problem.project_id_shared` with the button `problem.assign_new_id`. The button opens a confirmation dialog.
 15. **Watcher failure.** `watcherFailed` shows `error.watcher_failed` in a bar.
 
 Times use `Intl.DateTimeFormat` with the locale of the catalog (`en`).
 
 ### 13.2 Catalog keys (`packages/core/src/ui-text/en/app.json`)
 
-The TypeScript agent adds these keys. The error keys are already in `common.json`. A catalog key cannot contain a hyphen (`CATALOG_KEY_PATTERN`). Thus the key of a kind changes each `-` to `_`, for example `before-export` to `history.kind.before_export`.
+The catalog has these M1 keys. The error keys are already in `common.json`. A catalog key cannot contain a hyphen (`CATALOG_KEY_PATTERN`). Thus the key of a kind changes each `-` to `_`, for example `before-export` to `history.kind.before_export`.
 
 | Key | Text |
 |---|---|
@@ -1200,11 +1223,12 @@ The TypeScript agent adds these keys. The error keys are already in `common.json
 | `recent.forget` | Remove from the list |
 | `recent.forget_title` | Remove the project from this list. The folder does not change. |
 | `recent.missing` | The folder does not exist. |
+| `recent.last_opened` | Last opened: {time} |
 | `session.read_only` | Read-only |
 | `cloud.offer_title` | This project is in a sync folder of {provider}. |
 | `cloud.offer_text` | Sync programs can damage the history store. The application can keep the history store on this computer, outside the project folder. |
-| `cloud.offer_app_data` | Keep the history on this computer |
-| `cloud.offer_project` | Keep the history in the project folder |
+| `cloud.offer_app_data` | Keep the history store on this computer |
+| `cloud.offer_project` | Keep the history store in the project folder |
 | `provider.dropbox` | Dropbox |
 | `provider.onedrive` | OneDrive |
 | `provider.google_drive` | Google Drive |
@@ -1214,38 +1238,49 @@ The TypeScript agent adds these keys. The error keys are already in `common.json
 | `provider.syncthing` | Syncthing |
 | `provider.other` | a cloud service |
 | `recovery.title` | Recovered edits |
-| `recovery.intro` | The application stopped before it saved these edits. Keep an edit to write it to the file. Discard an edit to remove it. |
+| `recovery.intro` | The application stopped before it saved these edits. Keep an edit to write it to the file. Discard an edit to remove it. If you close this dialog, the application shows the edits again at the next open of the project. |
 | `recovery.keep` | Keep |
 | `recovery.discard` | Discard |
 | `recovery.keep_all` | Keep all |
 | `recovery.discard_all` | Discard all |
 | `recovery.recorded_at` | Recorded: {time} |
-| `recovery.disk_changed` | A different program changed this file after the edit. If you keep the edit, the application replaces that change. A snapshot keeps the current file first. |
+| `recovery.disk_changed` | A different program changed this file after the edit. If you keep the edit, the application replaces that change. Before it writes the edit, it saves the current files in the snapshot "Before restore". |
+| `recovery.read_only` | The project is read-only. The application cannot write the edits now. See the message at the top of the work area. |
+| `recovery.preview_note` | The box shows the first 300 characters of the edit. |
 | `interrupted.title` | A change did not complete |
 | `interrupted.text` | The application stopped during this change: {kind}. Some files possibly have only a part of the change. The snapshot from {time} has the state before the change. |
+| `interrupted.no_snapshot` | The application stopped during this change: {kind}. Some files possibly have only a part of the change. The application has no snapshot from before the change. |
 | `interrupted.restore` | Restore the snapshot |
 | `interrupted.keep` | Keep the files as they are |
 | `interrupted.kind.migration` | format change |
 | `interrupted.kind.bulk_rewrite` | change of many files |
 | `interrupted.kind.import` | import |
 | `interrupted.kind.restore` | restore |
+| `interrupted.read_only` | The project is read-only. The application cannot restore the snapshot now. See the message at the top of the work area. |
 | `migration.title` | This project has an old format |
-| `migration.text` | This project has format version {found}. This version of Panelscribe changes only projects with format version {supported}. The application makes a snapshot before the change. |
+| `migration.text` | This project uses format version {found}. This version of Panelscribe can change only projects with format version {supported}. The application makes a snapshot before the format change. |
 | `migration.start` | Change the format |
 | `migration.done` | The project now has format version {supported}. |
 | `migration.failed` | The format change did not complete. Restore the snapshot from before the change. |
+| `migration.not_available` | This version of Panelscribe cannot change format version {found}. Install a newer version of Panelscribe. |
 | `history.save_milestone` | Save milestone |
+| `history.take_snapshot` | Save a snapshot now |
 | `history.milestone_dialog_title` | Save a milestone |
 | `history.milestone_name_label` | Name |
 | `history.milestone_name_placeholder` | For example: Sent to PI |
 | `history.milestone_save` | Save |
 | `history.cancel` | Cancel |
+| `dialog.close` | Close |
+| `dialog.cancel` | Cancel |
 | `shortcut.milestone_mac` | Cmd+Shift+S |
 | `shortcut.milestone_other` | Ctrl+Shift+S |
 | `palette.save_milestone` | Save milestone |
+| `palette.show_history` | Show the history |
+| `palette.show_trash` | Show the trash |
 | `history.milestones` | Milestones |
 | `history.snapshots` | Snapshots |
 | `history.empty` | The history store has no snapshots. |
+| `history.not_available` | The history is not available for this project. See the message at the top of the work area. |
 | `history.kind.auto` | Automatic snapshot |
 | `history.kind.milestone` | Milestone |
 | `history.kind.before_export` | Before export |
@@ -1258,13 +1293,13 @@ The TypeScript agent adds these keys. The error keys are already in `common.json
 | `history.restore_title` | Restore the snapshot from {time} |
 | `history.restore_confirm` | The application first makes a snapshot of the current state. Then it changes the project files to the state of this snapshot. It moves files that are not in the snapshot to the trash. |
 | `history.restore_button` | Restore the snapshot |
-| `history.restored` | The application restored the snapshot. It changed {count} files. |
+| `history.restored` | The application restored the snapshot. Number of changed files: {count}. |
 | `history.moved_to_trash` | Files that the restore moved to the trash: {count} |
 | `history.not_restored` | The application did not restore these files: |
-| `history.not_restored.hash_only` | The history store has only the hash of this file. |
+| `history.not_restored.hash_only` | The file is larger than 2 GiB. The history store has only its hash, not its content. |
 | `history.not_restored.case_collision` | A different file in the snapshot has the same name with different uppercase and lowercase letters. |
 | `history.not_restored.name_not_permitted` | Windows does not accept this name. |
-| `history.restore_linked` | The application wrote the old linked files to the folder {path}. Your original files did not change. |
+| `history.restore_linked` | The application wrote the old linked files to this folder. Your original files did not change. |
 | `history.size` | Size of the history store: {size} |
 | `history.location_project` | The history store is in the project folder. |
 | `history.location_app_data` | The history store is on this computer, outside the project folder. |
@@ -1276,26 +1311,32 @@ The TypeScript agent adds these keys. The error keys are already in `common.json
 | `history.no_change` | The project did not change after the last snapshot. |
 | `statusbar.last_milestone` | Last milestone: {name} ({time}) |
 | `inspector.trash` | Trash |
+| `inspector.tabs_label` | Sections of the Inspector |
+| `inspector.no_project_data` | Open a project to see this information. |
 | `trash.empty` | The trash is empty. |
 | `trash.restore` | Restore |
 | `trash.deleted_at` | Deleted: {time} |
-| `trash.reason.delete` | You deleted this item. |
-| `trash.reason.restore` | A restore moved this item to the trash. |
+| `trash.reason.delete` | You deleted this file or folder. |
+| `trash.reason.restore` | A restore moved this file or folder to the trash. |
 | `trash.restored` | The application restored {path}. |
+| `trash.moved` | The application moved {path} to the trash. |
+| `result.move_to_trash` | Move to the trash |
+| `result.move_to_trash_confirm` | Move the file to the trash? The story uses the Result {id}. The check then shows an error. |
 | `change.reloaded` | The application loaded the changes from a different program. |
 | `change.rescan` | The project folder had many changes. The application loaded the full project again. |
-| `problem.conflict_copy` | The file {path} is a conflict copy of {original} from {provider}. Compare the two files. Then remove the file that you do not need. |
+| `problem.conflict_copy` | The file {path} is a conflict copy of {original} from {provider}. Compare the two files. Then delete the file that you do not need. |
 | `problem.conflict_copy_no_original` | The file {path} is possibly a conflict copy from {provider}. Examine the file. |
-| `problem.project_id_shared` | The folder {path} has the same project ID. The two folders share the recovery log and the history settings. Give this folder a new project ID. |
-| `problem.assign_new_id` | Give this folder a new ID |
+| `problem.project_id_shared` | The folder {path} has the same project ID as this folder. The two folders share the recovery log, the settings and a history store on this computer. If this folder is the copy, give it a new project ID. |
+| `problem.assign_new_id` | Give this folder a new project ID |
+| `problem.assign_new_id_confirm` | Give this folder a new project ID? Snapshots in a history store on this computer stay with the old ID. |
 | `problem.linked_file_not_kept` | The snapshot does not contain the linked file {link} from {path}. {reason} |
 | `linked_reason.missing` | The file does not exist. |
 | `linked_reason.not_a_file` | The link does not go to a file. |
 | `linked_reason.not_permitted` | For security, the application does not copy this file into the history store. |
 | `linked_reason.too_large` | The file is larger than 2 GiB. |
 | `linked_reason.read_failed` | The application cannot read the file. |
-| `linked_reason.outside_sync_root` | The history store is in a sync folder. The application does not copy files from outside that folder into it. |
-| `history.not_downloaded` | The sync program keeps {count} files only in the cloud. The snapshot does not contain them. |
+| `linked_reason.outside_sync_root` | The history store is in a sync folder. The application does not copy files from outside the project folder into it. To keep such files, move the history store to this computer. |
+| `history.not_downloaded` | The sync program keeps some files only in the cloud. The snapshot does not contain these files. Number of files: {count}. |
 
 The existing key `inspector.history` stays. The key `statusbar.save_title` stays until M3.
 
@@ -1306,12 +1347,12 @@ For `history.not_downloaded`, the UI counts the entries of `SnapshotResult.skipp
 The mock adapter keeps all M1 state in memory: sessions, files, snapshots, the trash and the recovery state.
 
 - `?mockScenario=<name>` in the URL selects a start state: `recovery`, `interrupted`, `cloud`, `too-new`, `needs-migration`, `conflict-copy`, `shared-id`, `read-only-locked`.
-- `window.__panelscribeMock` has `externalWrite(path, text)`, `externalDelete(path)` and `addConflictCopy(path, originalPath, provider)`. Each call sends the matching event after 50 ms.
+- `window.__panelscribeMock` has `externalWrite(path, text)`, `externalDelete(path)`, `addConflictCopy(path, originalPath, provider, pattern)`, `writeLinkedFile(absolutePath, text)`, `readFile(path)`, `readLinkedFile(absolutePath)` and `readRestoredFile(path)`. The first three functions send the matching event after 50 ms. `readRestoredFile` takes the `restoredPath` of a restored linked file, or its `absolutePath` in the scenario `cloud`.
 - The mock adapter exists only in the browser build. The Tauri build does not contain `__panelscribeMock`.
 
 ## 14. Test plan
 
-R is a Rust test (`cargo test --workspace`). T is a TypeScript test (Vitest or Playwright). CI runs all tests on macOS, Windows and Linux, except the Playwright WebKit tests (Linux only).
+R is a Rust test (`cargo test --workspace`). T is a TypeScript test (Vitest or Playwright). CI runs the Rust tests of the backend crate on macOS, Windows and Linux. The other tests run only on Linux: Vitest, Playwright in Chromium and WebKit, and the tests of the Tauri shell.
 
 | ID | Criterion | Test | Location |
 |---|---|---|---|
@@ -1338,7 +1379,7 @@ R is a Rust test (`cargo test --workspace`). T is a TypeScript test (Vitest or P
 | T4 | A4 | Mock: the restore result shows the folder of the restored linked files. | `apps/desktop/e2e/history.spec.ts` |
 | T5 | A2 | Send one `filesChanged` event for one file. Then the reload reads only that file and the list of its folder through the adapter. Count the adapter calls. | `apps/desktop/test/load-project.test.ts` |
 | T6 | A2 | Mock scenario `too-new`: an `externalWrite` of `panelscribe.yaml` with the supported version closes and opens the session. The read-only bar goes away. | `apps/desktop/e2e/external-change.spec.ts` |
-| R18 | A5 | Make a user repository in the project folder. Record the path, size, modification time and SHA-256 of each file in `.git`. Run `all-operations` with the Git variables of Section 7.4 and compare. Do the three runs of Section 7.4: normal, crafted store, links. | `crates/backend/tests/user_git_untouched.rs` |
+| R18 | A5 | Make a user repository in the project folder. Record the path, size, modification time, SHA-256 and permission bits (the full mode on Unix) of each item in `.git`. Run `all-operations` with the Git variables of Section 7.4 and compare. Do the three runs of Section 7.4: normal, crafted store, links. | `crates/backend/tests/user_git_untouched.rs` |
 | R19 | A5 | All file commands refuse `.git/config`, `.GIT/HEAD`, `sub/.git/x`, `.git./config`, `.git /config`, `GIT~1/config`, `.panelscribe/history/HEAD`, `.Panelscribe/x` and `PANELS~1/x` with `path.reserved`. With a link `notes` → `.git`, they refuse `notes/config`. They refuse `.vscode/tasks.json` with `error.path_hidden`. | `project_fs.rs` unit tests, `crates/backend/tests/frontend_paths.rs` |
 | R20 | A5 | A snapshot contains no `.git` folder and no `.git` file (a submodule link). | `crates/backend/tests/restore.rs` |
 | R21 | A5 | The watcher sends no event for a change in `.git`. On Linux, the inotify watches do not include `.git/` and `.panelscribe/` at the root (read the watches through `/proc/self/fdinfo`). A `.git` folder below a folder at the root is in the recursive watch of that folder; the handler removes its events. | `crates/backend/tests/watcher.rs` |
@@ -1416,7 +1457,7 @@ After the integration, the lead takes new native Linux screenshots with `xvfb-ru
 - UNVERIFIED: the iCloud rule for Desktop and Documents. Examine it on macOS 26 with "Desktop & Documents Folders" on.
 - The first snapshot of a large project on macOS can take some seconds (`F_FULLFSYNC` for each object). Measure it on the macOS CI system with the fixture of 100 figures. If it takes more than 10 s, change step 2 of Section 5.2. Use `fsync` for the objects and one `F_FULLFSYNC` at the end.
 - The trash has no size limit in M1.
-- Two copies of a project folder share the history store if the location is `app_data`. The problem `problem.project_id_shared` tells the user.
+- Two copies of a project folder share the history store if the location is `app_data`. The problem `problem.project_id_shared` tells the user that the two folders share a history store on this computer.
 - `F_FULLFSYNC` and `FlushFileBuffers` protect against power loss only if the disk obeys them. The tests cannot cut the power.
 - A project folder in a sync folder that two computers open at the same time has no lock between the computers. `session.lock` is local. With the default location `app_data`, each computer has its own store. Conflict copies show as problems.
 - A project can contain a large data folder. M1 stores each file of 2 GiB or less. A folder of raw data can make the history store very large. The "keep by hash only" setting (Section 1.2) is the solution. Until then, the warning `history.large_file` is the only protection.

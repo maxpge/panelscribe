@@ -42,7 +42,7 @@ const DEVICE_NAMES: ReadonlySet<string> = new Set([
   'CONOUT$',
 ]);
 
-/** The characters that Windows does not accept in a name. The control characters U+0000 to U+001F are also not accepted. */
+/** The characters that Windows does not accept in a name. Windows also does not accept the control characters U+0000 to U+001F. */
 const INVALID_CHARACTERS = '<>:"/\\|?*';
 
 function isInvalidCharacter(character: string): boolean {

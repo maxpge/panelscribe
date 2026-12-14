@@ -43,6 +43,7 @@ export function Navigator({ hasProject, story, count, view, onSelect }: Navigato
                   {story.map((entry, position) => {
                     const resultView: View = { kind: 'result', id: entry.id };
                     const status = entry.result?.frontMatter.status;
+                    const title = entry.result?.frontMatter.title ?? entry.id;
                     return (
                       <li key={entry.id}>
                         <button
@@ -52,8 +53,9 @@ export function Navigator({ hasProject, story, count, view, onSelect }: Navigato
                           onClick={() => onSelect(resultView)}
                         >
                           <span className="nav-number">{position + 1}</span>
-                          <span className="nav-label">
-                            {entry.result?.frontMatter.title ?? entry.id}
+                          {/* The label can end with an ellipsis. The tooltip shows the full title. */}
+                          <span className="nav-label" title={title}>
+                            {title}
                           </span>
                           {status !== undefined && <StatusDot status={status} />}
                         </button>

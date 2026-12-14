@@ -319,7 +319,7 @@ With this profile, 2 Extended Data figures and 2 Supplementary figures become Fi
 | `panel.duplicate_id` | error | Each panel ID is unique in its figure. |
 | `panel.box_outside`, `panel.box_empty` | error | Each panel box is inside the figure and has a size. |
 | `path.absolute` | warning | Paths are relative. |
-| `name.windows` | warning | Windows accepts the name of each file and folder in the listed folders. The check refuses device names such as `CON` and `COM1`, the characters `<>:"/\|?*`, control characters and a dot or a space at the end. A name has a maximum of 255 UTF-16 units, and a relative path has a maximum of 200. The check ignores the files of the operating system and of sync programs (Section 12.4). |
+| `name.windows` | warning | Windows accepts the name of each file and folder in the listed folders. The check reports device names such as `CON` and `COM1`, the characters `<>:"/\|?*`, control characters and a dot or a space at the end. A name has a maximum of 255 UTF-16 units, and a relative path has a maximum of 200. The check ignores the files of the operating system and of sync programs (Section 12.4). |
 | `file.missing` | warning | A linked file inside the project exists. |
 | `lock.reserved_prefix` | warning | A citation key does not start with a reserved prefix. |
 | `citation_key.invalid` | error | Each citation key agrees with the Pandoc rule. |
@@ -596,7 +596,9 @@ For security, the backend does not store a linked file in these cases (reason `n
 
 A linked file larger than 2 GiB has the reason `too_large`.
 
-Assume that the history store is in the project folder and that the project is in a cloud folder. Then the backend does not store a linked file from outside the sync root of that folder (reason `outside_sync_root`). The sync program would send the file to each person who shares the folder.
+Assume that the history store is in the project folder and that the project is in a cloud folder. Then the backend does not store a linked file from outside the project folder (reason `outside_sync_root`). The sync program would send the file to each person who shares the folder.
+
+Possibly the user shares a different folder of the same sync account with different persons. Thus this rule uses the project folder, not the sync root. To keep such files, move the history store to the application data folder. The name of the reason stays for compatibility.
 
 ### 12.3 Trash
 
@@ -618,7 +620,7 @@ Each trash entry is one folder `.panelscribe/trash/<entryId>/`:
 - `kind` is `file` or `folder`. `reason` is `delete` or `restore`.
 - The deleted file or folder is in `content/<name>`, with the last part of `originalPath` as the name.
 - The backend writes `entry.json` first. Then it renames the item into `content/`. The rename is the step that moves the item. Both paths are on the same volume, thus the rename is atomic.
-- An entry folder with `entry.json` and no item in `content/` is from an interrupted operation. The backend removes such a folder when it opens the project.
+- An entry folder with `entry.json` and no item in `content/` is from an interrupted operation. The backend removes such a folder when it opens the project. In a cloud folder, it removes such a folder only if `entry.json` and the folder are older than 24 hours. A sync program can send `entry.json` before the content. A removal at that time would go back to the other computers and remove the deleted file there.
 - An entry folder with no `entry.json` causes a warning. The backend does not change it.
 - Before a restore from the trash, the backend checks `originalPath`. It uses the rules of `docs/IPC.md`, Section 1.1, for `.git` and `.panelscribe`, and the Windows name rules. An entry that breaks a rule is not an entry. An entry folder or a `content/<name>` that is a link is also not an entry.
 - The trash is in the project folder, also if the history store is in the application data folder.
@@ -644,7 +646,9 @@ In the table, `*` is zero or more characters and `\r` is the carriage return cha
 
 ### 12.5 Restored linked files
 
-A restore never writes to a path outside the project folder. For each stored linked file, it writes the old version to `.panelscribe/restored/<restoreId>/<n>-<name>`. `n` is the position in the list. `name` is the last part of the link.
+A restore never writes to the path of a linked file. For each stored linked file, it writes the old version to `.panelscribe/restored/<restoreId>/<n>-<name>`. `n` is the number of the entry `.panelscribe/linked/<n>` in the snapshot. `name` is the last part of the link.
+
+If the project is in a cloud folder, the backend writes the old versions to `<appdata>/projects/<project_id>/restored/<restoreId>/` (Section 13) instead. A linked file from outside the project folder is possibly private. A sync program would send a file in the project folder to each person who shares the folder. The folder has the same content as the folder in the project.
 
 ```json
 {
@@ -686,6 +690,7 @@ The application data folder is on the local disk of the computer. The backend ge
    |- recovery.log
    |- bulk-change.json              # only during a change of many files
    |- history/                      # the history store, if its location is "app_data"
+   |- restored/<restoreId>/         # old linked files of a restore in a cloud folder (Section 12.5)
    |- history.panelscribe-move-*/   # the copy of an interrupted location change
    +- history-damaged-<time>/       # a damaged history store that the backend moved
 ```
@@ -764,6 +769,7 @@ The first frame is a header. Then each frame is a record:
 - `id` is 16 random hexadecimal digits in lowercase. `baseHash` is `null` if the file did not exist.
 - The backend appends a frame with one write. After each frame, it flushes the data to the disk (`sync_data`). A `saved` frame also needs the flush. Without it, a power loss can remove the `saved` frame of a newer text. Then the next open offers the older text of the last `edit` frame.
 - The reader stops at the first frame that is not complete or has a bad CRC. It ignores the remaining bytes.
+- If an append fails (for example because the disk is full), the backend cuts the log back to its length before the append. If that also fails, the backend writes a new log atomically with the valid frames before the next append. Thus a part of a frame does not hide the later frames.
 - An edit is pending if these two conditions are true:
   - No later `saved` or `discarded` frame has the same root and path.
   - The text hash is not the hash of the file on the disk.

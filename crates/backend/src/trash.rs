@@ -11,6 +11,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -207,7 +208,16 @@ impl Trash {
 
     /// Remove the entry folders of interrupted moves: `entry.json` exists and `content/` has no item.
     /// An entry folder with no `entry.json` stays. Returns the number of removed folders.
-    pub fn remove_incomplete_entries(&self) -> io::Result<usize> {
+    ///
+    /// `min_age` keeps newer entries. In a cloud folder, the sync program can copy `entry.json` of a
+    /// different computer before `content/<name>`. A removal at that time would go back to all
+    /// computers and remove the item in the trash. Thus a project in a cloud folder gives the age of
+    /// 24 h, as for the other left-overs (`docs/M1-DESIGN.md`, Section 11.1, step 8).
+    pub fn remove_incomplete_entries(
+        &self,
+        now: Timestamp,
+        min_age: Duration,
+    ) -> io::Result<usize> {
         let mut removed = 0;
         for id in self.entry_ids() {
             let entry_dir = self.dir.join(&id);
@@ -215,8 +225,22 @@ impl Trash {
                 continue;
             }
             let entry_file = entry_dir.join("entry.json");
-            if fs::symlink_metadata(&entry_file).is_err() {
+            let Ok(entry_metadata) = fs::symlink_metadata(&entry_file) else {
                 continue;
+            };
+            if !min_age.is_zero() {
+                let newest = [Some(entry_metadata), fs::symlink_metadata(&entry_dir).ok()]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|metadata| crate::history::prune::arrival_time(&metadata))
+                    .max();
+                let old_enough = newest.is_some_and(|time| {
+                    let time = Timestamp::from_system_time(time);
+                    time < now && now.since(time) > min_age
+                });
+                if !old_enough {
+                    continue;
+                }
             }
             let content = entry_dir.join("content");
             let empty = match fs::read_dir(&content) {
@@ -496,11 +520,34 @@ mod tests {
         // No entry.json: the backend does not change it.
         let unknown = trash.dir().join("20261214-093000-125-00000000");
         fs::create_dir_all(&unknown).unwrap();
-        assert_eq!(trash.remove_incomplete_entries().unwrap(), 1);
+        assert_eq!(
+            trash
+                .remove_incomplete_entries(NOW, Duration::ZERO)
+                .unwrap(),
+            1
+        );
         assert!(!incomplete.exists());
         assert!(unknown.exists());
         assert_eq!(trash.list().unwrap().len(), 1);
         assert_eq!(trash.list().unwrap()[0].entry_id, entry.entry_id);
+    }
+
+    /// In a cloud folder, `entry.json` can arrive before `content/<name>`. A young incomplete entry
+    /// stays. An entry older than the minimum age goes away.
+    #[test]
+    fn a_young_incomplete_entry_stays_with_a_minimum_age() {
+        let (_dir, root) = project();
+        let trash = Trash::new(&root);
+        let incomplete = trash.dir().join("20261214-093000-124-00000000");
+        fs::create_dir_all(incomplete.join("content")).unwrap();
+        fs::write(incomplete.join("entry.json"), "{}").unwrap();
+        let now = Timestamp::from_system_time(std::time::SystemTime::now());
+        let day = Duration::from_secs(24 * 3600);
+        assert_eq!(trash.remove_incomplete_entries(now, day).unwrap(), 0);
+        assert!(incomplete.exists());
+        let later = now.plus(day + Duration::from_secs(60));
+        assert_eq!(trash.remove_incomplete_entries(later, day).unwrap(), 1);
+        assert!(!incomplete.exists());
     }
 
     #[test]
