@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "items": {
+    "eve2020": {
+      "uri": "http://zotero.org/users/123456/items/EVIL2020",
+      "csl": {
+        "id": "eve2020",
+        "type": "article-journal",
+        "title": "<img src=x onerror=window.__pwned=29> A title with HTML",
+        "author": [{ "family": "<script>window.__pwned=34</script>", "given": "Eve" }],
+        "issued": { "date-parts": [[2020]] }
+      }
+    },
+    "__proto__": {
+      "uri": "http://zotero.org/users/123456/items/PROTO",
+      "csl": { "id": "__proto__", "type": "article-journal", "title": "Prototype" }
+    }
+  }
+}

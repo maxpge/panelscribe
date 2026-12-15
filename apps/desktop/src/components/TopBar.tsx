@@ -1,5 +1,6 @@
 // The top bar: project name, journal profile, Zotero status, word count and the command palette button.
 
+import { formatCount } from '../format';
 import { t } from '../text';
 
 export interface TopBarProps {
@@ -14,6 +15,8 @@ export interface TopBarProps {
   inspectorId: string;
   /** The text of the palette shortcut, for example "Ctrl+K". */
   shortcut: string;
+  /** The word count of the open file, or null if no file is open or the count is not known. */
+  words?: number | null;
   onToggleInspector: () => void;
   onOpenPalette: () => void;
 }
@@ -25,6 +28,7 @@ export function TopBar({
   inspectorOpen,
   inspectorId,
   shortcut,
+  words = null,
   onToggleInspector,
   onOpenPalette,
 }: TopBarProps) {
@@ -50,8 +54,10 @@ export function TopBar({
         <span className="tag" title={t('topbar.zotero_title')}>
           {t('topbar.zotero_not_connected')}
         </span>
-        <span className="tag" title={t('topbar.words_title')}>
-          {t('topbar.words_placeholder')}
+        <span className="tag" title={t('topbar.words_title')} data-testid="topbar-words">
+          {words === null
+            ? t('topbar.words_placeholder')
+            : t('topbar.words', { count: formatCount(words) })}
         </span>
         <button
           type="button"

@@ -251,6 +251,7 @@ mod tests {
                     ..LinkPolicy::default()
                 },
                 cache: None,
+                replace: None,
             })
             .unwrap()
             .snapshot

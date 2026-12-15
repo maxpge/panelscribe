@@ -73,13 +73,34 @@ export type MigrationState =
   | { status: 'not_available' }
   | { status: 'failed'; snapshotId: string };
 
+/**
+ * The editor of the open project (docs/M3-DESIGN.md Sections 7.4 and 7.7). M1 writes of the backend send
+ * no change event. Thus the project controller tells the editor before and after each write.
+ */
+export interface EditorBridge {
+  /** Save each dirty file. The project controller calls it before a write of M1. */
+  beforeWrite(): Promise<void>;
+  /** Read the open files again after a write of M1. */
+  afterWrite(paths: readonly string[] | 'all'): Promise<void>;
+  /**
+   * Save each dirty file before the close of a session. Give false to stop the close (the user wants to
+   * go to a file with unsaved changes).
+   */
+  beforeClose(sessionId: string): Promise<boolean>;
+  /** Stop the work of the editor for a session. The project controller calls it before closeProject. */
+  dispose(sessionId: string): void;
+}
+
 /** Give the text of an error from the adapter. */
 export function errorText(error: unknown): string {
   if (isAdapterError(error)) return messageText(error.messageKey, error.params);
   return t('start.open_failed_unknown');
 }
 
-export function useProject(adapter: DesktopAdapter) {
+export function useProject(
+  adapter: DesktopAdapter,
+  editor: { readonly current: EditorBridge | null } = { current: null },
+) {
   const [state, setState] = useState<ProjectState>({ status: 'none' });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [recovery, setRecovery] = useState<RecoveryPrompt | null>(null);
@@ -91,6 +112,10 @@ export function useProject(adapter: DesktopAdapter) {
   const [migration, setMigration] = useState<MigrationState>({ status: 'idle' });
 
   const sessionRef = useRef<SessionInfo | null>(null);
+  const recoveryRef = useRef<RecoveryPrompt | null>(null);
+  useEffect(() => {
+    recoveryRef.current = recovery;
+  }, [recovery]);
   const cacheRef = useRef(new ProjectCache());
   const noticeSerial = useRef(0);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -195,14 +220,20 @@ export function useProject(adapter: DesktopAdapter) {
    */
   const openRoot = useCallback(
     async (root: string, quiet = false): Promise<boolean> => {
+      const previous = sessionRef.current;
+      // Save the open files first. The user can stop the close (Section 7.7).
+      if (previous !== null && editor.current !== null) {
+        if (!(await editor.current.beforeClose(previous.sessionId))) return false;
+        if (sessionRef.current !== previous) return false;
+      }
       if (!quiet) setState({ status: 'opening' });
       setWatcherError(null);
       setLastSave(null);
       setLastRestore(null);
       setMigration({ status: 'idle' });
-      const previous = sessionRef.current;
       sessionRef.current = null;
       if (previous !== null) {
+        editor.current?.dispose(previous.sessionId);
         try {
           await adapter.closeProject(previous.sessionId);
         } catch {
@@ -228,7 +259,7 @@ export function useProject(adapter: DesktopAdapter) {
         return false;
       }
     },
-    [adapter, checkRecovery, listSnapshots],
+    [adapter, checkRecovery, editor, listSnapshots],
   );
 
   /** Show the folder dialog and open the selected folder. Return true if a project is open after the dialog. */
@@ -368,7 +399,9 @@ export function useProject(adapter: DesktopAdapter) {
   const restoreSnapshot = useCallback(
     async (snapshotId: string) => {
       const session = requireSession();
+      await editor.current?.beforeWrite();
       const result = await adapter.restoreSnapshot(session.sessionId, snapshotId);
+      void editor.current?.afterWrite('all');
       setLastRestore(result);
       setLastSave(null);
       setRecovery((current) =>
@@ -381,13 +414,15 @@ export function useProject(adapter: DesktopAdapter) {
       showNotice('history.restored', { count: result.writtenFileCount });
       await Promise.all([reloadProject(true), refreshSnapshots()]);
     },
-    [adapter, commitSession, refreshSnapshots, reloadProject, requireSession, showNotice],
+    [adapter, commitSession, editor, refreshSnapshots, reloadProject, requireSession, showNotice],
   );
 
   const deleteToTrash = useCallback(
     async (path: string) => {
       const session = requireSession();
+      await editor.current?.beforeWrite();
       const entry = await adapter.deleteToTrash(session.sessionId, path);
+      void editor.current?.afterWrite([path]);
       setTrashVersion((version) => version + 1);
       showNotice('trash.moved', { path: entry.originalPath });
       cacheRef.current.invalidate([
@@ -395,18 +430,20 @@ export function useProject(adapter: DesktopAdapter) {
       ]);
       await reloadProject(false);
     },
-    [adapter, reloadProject, requireSession, showNotice],
+    [adapter, editor, reloadProject, requireSession, showNotice],
   );
 
   const restoreFromTrash = useCallback(
     async (entryId: string) => {
       const session = requireSession();
+      await editor.current?.beforeWrite();
       const result = await adapter.restoreFromTrash(session.sessionId, entryId);
+      void editor.current?.afterWrite([result.restoredPath]);
       setTrashVersion((version) => version + 1);
       showNotice('trash.restored', { path: result.restoredPath });
       await reloadProject(true);
     },
-    [adapter, reloadProject, requireSession, showNotice],
+    [adapter, editor, reloadProject, requireSession, showNotice],
   );
 
   const setHistoryLocation = useCallback(
@@ -421,6 +458,11 @@ export function useProject(adapter: DesktopAdapter) {
 
   const assignNewProjectId = useCallback(async () => {
     const session = requireSession();
+    // The backend closes the session and opens the project again with a new session.
+    if (editor.current !== null) {
+      if (!(await editor.current.beforeClose(session.sessionId))) return;
+      editor.current.dispose(session.sessionId);
+    }
     const next = await adapter.assignNewProjectId(session.sessionId);
     sessionRef.current = next;
     cacheRef.current.clear();
@@ -430,7 +472,7 @@ export function useProject(adapter: DesktopAdapter) {
     ]);
     if (sessionRef.current?.sessionId !== next.sessionId) return;
     setState({ status: 'open', data: { session: next, project, ...listing } });
-  }, [adapter, listSnapshots, requireSession]);
+  }, [adapter, editor, listSnapshots, requireSession]);
 
   /** Remove edits from the recovery prompt. Close the prompt when it is empty. */
   const dropEdits = useCallback((editIds: readonly string[]) => {
@@ -446,11 +488,16 @@ export function useProject(adapter: DesktopAdapter) {
   const keepEdits = useCallback(
     async (editIds: string[]) => {
       const session = requireSession();
+      const paths = (recoveryRef.current?.edits ?? [])
+        .filter((edit) => editIds.includes(edit.editId))
+        .map((edit) => edit.path);
+      await editor.current?.beforeWrite();
       await adapter.keepRecoveredEdits(session.sessionId, editIds);
+      void editor.current?.afterWrite(paths.length === 0 ? 'all' : paths);
       dropEdits(editIds);
       await Promise.all([reloadProject(true), refreshSnapshots()]);
     },
-    [adapter, dropEdits, refreshSnapshots, reloadProject, requireSession],
+    [adapter, dropEdits, editor, refreshSnapshots, reloadProject, requireSession],
   );
 
   const discardEdits = useCallback(

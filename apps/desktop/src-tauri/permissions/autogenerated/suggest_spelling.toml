@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suggest-spelling"
+description = "Enables the suggest_spelling command without any pre-configured scope."
+commands.allow = ["suggest_spelling"]
+
+[[permission]]
+identifier = "deny-suggest-spelling"
+description = "Denies the suggest_spelling command without any pre-configured scope."
+commands.deny = ["suggest_spelling"]

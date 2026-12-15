@@ -22,6 +22,7 @@ use crate::bulk::{BulkChangeRecord, read_bulk, remove_bulk, write_bulk};
 use crate::clock::{Clock, Timestamp, is_time_id};
 use crate::cloud::{CloudContext, RealFs, detect_cloud};
 use crate::conflicts::{ConflictContext, scan_conflict_copies};
+use crate::editor_state::{EditorState, editor_state_bytes, read_editor_state, write_editor_state};
 use crate::errors::{AdapterError, ErrorCode, message_keys};
 use crate::events::EventSink;
 use crate::exclude::is_excluded;
@@ -32,14 +33,16 @@ use crate::history::manifest::check_milestone_name;
 use crate::history::restore::{LinkedFolder, RestoreContext, restore_files};
 use crate::history::retention::{RetentionItem, plan_retention};
 use crate::history::transfer::{StepHook, copy_store, merge_store, remove_move_leftovers};
-use crate::history::{HASH_ONLY_ABOVE, HistoryError, HistoryStore, SnapshotInput, WARN_ABOVE};
+use crate::history::{
+    HASH_ONLY_ABOVE, HistoryError, HistoryStore, ReplacedFile, SnapshotInput, WARN_ABOVE,
+};
 use crate::names::check_windows_path;
 use crate::project_fs::{
     MAX_TEXT_BYTES, canonical_root, check_not_reserved, display_path, ensure_real_folder,
     normalize_relative, read_text_file, resolve_frontend_item, resolve_frontend_path,
 };
 use crate::project_head::{
-    FormatGate, PROJECT_FILE, SUPPORTED_FORMAT_VERSION, format_gate, new_project_id,
+    FormatGate, PROJECT_FILE, SUPPORTED_FORMAT_VERSION, format_gate, is_project_id, new_project_id,
     read_head_fields, replace_project_id_line,
 };
 use crate::recovery::{PendingEdit, RecoveryLog, is_edit_id};
@@ -327,6 +330,25 @@ impl std::fmt::Debug for Session {
             .field("root", &self.root)
             .finish_non_exhaustive()
     }
+}
+
+/// The path rule of `take_snapshot_with_text`: a Markdown file directly in `sections/` or `results/`
+/// (`docs/M3-DESIGN.md`, Section 15.1). Return the normal path. A path that the snapshot walk
+/// excludes is also refused.
+fn editor_text_path(relative: &str) -> Result<String, AdapterError> {
+    check_not_reserved(relative)?;
+    let normal = normalize_relative(relative)?;
+    let parts: Vec<&str> = normal.split('/').collect();
+    let valid = match parts.as_slice() {
+        [folder, name] => {
+            matches!(*folder, "sections" | "results") && name.len() > 3 && name.ends_with(".md")
+        }
+        _ => false,
+    };
+    if !valid || is_excluded(&parts) {
+        return Err(AdapterError::input_invalid("relativePath"));
+    }
+    Ok(normal)
 }
 
 /// Take `session.lock` with `try_lock`. Try again each 100 ms until `wait` ends. Windows releases the
@@ -1149,6 +1171,19 @@ impl Session {
         name: Option<&str>,
         dedupe: bool,
     ) -> Result<SnapshotResult, AdapterError> {
+        self.snapshot_locked_with(history, kind, name, dedupe, None)
+    }
+
+    /// The internal snapshot function with a file that has given bytes (`docs/M3-DESIGN.md`,
+    /// Section 15.1). The caller gives its gate guard.
+    fn snapshot_locked_with(
+        &self,
+        history: &mut HistoryState,
+        kind: SnapshotKind,
+        name: Option<&str>,
+        dedupe: bool,
+        replace: Option<ReplacedFile<'_>>,
+    ) -> Result<SnapshotResult, AdapterError> {
         let label = self.store_label(history);
         let store = history
             .store
@@ -1172,6 +1207,7 @@ impl Session {
                 max_size: self.options.hash_only_above,
             },
             cache: Some(&self.cache),
+            replace,
         };
         // Clear the time of the first change before the walk (Section 11.4). A write or a watcher
         // event during the snapshot then sets a new time, and a later snapshot stores that change. A
@@ -1218,6 +1254,93 @@ impl Session {
             name.as_deref(),
             kind == SnapshotKind::Auto,
         )
+    }
+
+    /// Take a snapshot of the kind `before-save` or `before-load` in which `relative` has the given
+    /// text (`docs/M3-DESIGN.md`, Section 15.1). The file on the disk does not change. The path must
+    /// be a Markdown file in `sections/` or `results/`. It can be absent on the disk. The snapshot has
+    /// no dedupe.
+    ///
+    /// Errors: `input.invalid` for a different kind (field `kind`), a text larger than 64 MiB (field
+    /// `text`) or a different path (field `relativePath`); the `path.*` errors of the path rules;
+    /// `io.failed` with the key `error.not_a_file` if the path or a parent on the disk is of a
+    /// different type; the errors of `take_snapshot`.
+    pub fn take_snapshot_with_text(
+        &self,
+        relative: &str,
+        text: &str,
+        kind: SnapshotKind,
+    ) -> Result<SnapshotResult, AdapterError> {
+        self.check_history_access()?;
+        if !matches!(kind, SnapshotKind::BeforeSave | SnapshotKind::BeforeLoad) {
+            return Err(AdapterError::input_invalid("kind"));
+        }
+        if text.len() as u64 > MAX_TEXT_BYTES {
+            return Err(AdapterError::input_invalid("text"));
+        }
+        let normal = editor_text_path(relative)?;
+        // A folder in place of the file, or a file in place of a parent folder, gives a tree with two
+        // entries of the same name.
+        let parts: Vec<&str> = normal.split('/').collect();
+        for end in 1..=parts.len() {
+            let prefix = parts[..end].join("/");
+            if let Ok(metadata) = fs::symlink_metadata(self.root.join(&prefix)) {
+                let wrong = if end == parts.len() {
+                    metadata.is_dir()
+                } else {
+                    metadata.is_file()
+                };
+                if wrong {
+                    return Err(AdapterError::not_a_file(&prefix));
+                }
+            }
+        }
+        let mut history = self.lock_gate()?;
+        let replace = ReplacedFile {
+            path: &normal,
+            bytes: text.as_bytes(),
+        };
+        self.snapshot_locked_with(&mut history, kind, None, false, Some(replace))
+    }
+
+    /// The folder of `editor-state.json`: the folder of the project in the application data folder.
+    /// `None` if the project has no valid project ID.
+    fn editor_state_folder(&self) -> Option<&Path> {
+        let valid = lock(&self.info)
+            .project_id
+            .as_deref()
+            .is_some_and(is_project_id);
+        if valid {
+            self.project_dir.as_deref()
+        } else {
+            None
+        }
+    }
+
+    /// Read `editor-state.json` of the project (`docs/M3-DESIGN.md`, Section 11). A project with no
+    /// valid project ID gives the empty state.
+    pub fn read_editor_state(&self) -> Result<EditorState, AdapterError> {
+        self.check_open()?;
+        match self.editor_state_folder() {
+            Some(folder) => read_editor_state(folder),
+            None => Ok(EditorState::empty()),
+        }
+    }
+
+    /// Write `editor-state.json` of the project. A read-only session can also write it, because the
+    /// file is not in the project folder. For a project with no valid project ID, the function checks
+    /// the state and writes nothing.
+    ///
+    /// Errors: `input.invalid` with the field `state` for an invalid state or a state larger than
+    /// 256 KiB; `io.failed`.
+    pub fn write_editor_state(&self, state: serde_json::Value) -> Result<(), AdapterError> {
+        self.check_open()?;
+        let state =
+            EditorState::from_value(state).ok_or_else(|| AdapterError::input_invalid("state"))?;
+        match self.editor_state_folder() {
+            Some(folder) => write_editor_state(folder, &state),
+            None => editor_state_bytes(&state).map(|_| ()),
+        }
     }
 
     /// The snapshots, newest first.

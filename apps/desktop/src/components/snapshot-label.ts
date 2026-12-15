@@ -12,6 +12,8 @@ export const SNAPSHOT_KIND_KEYS: Record<SnapshotKind, TextKey> = {
   'before-migration': 'history.kind.before_migration',
   'before-bulk-rewrite': 'history.kind.before_bulk_rewrite',
   'before-restore': 'history.kind.before_restore',
+  'before-save': 'history.kind.before_save',
+  'before-load': 'history.kind.before_load',
 };
 
 /** Give the name of a milestone, or the text of the kind for a different snapshot. */

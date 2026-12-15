@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use panelscribe_backend::AppInfo;
+use panelscribe_backend::editor_state::EditorState;
 use panelscribe_backend::errors::AdapterError;
 use panelscribe_backend::types::{
     ConflictCopy, HistorySize, ProjectEvent, RecentProject, RecoveryState, RestoreResult,
@@ -60,6 +61,7 @@ fn each_example_round_trips() {
         "ProjectEvent",
         "ConflictCopy",
         "AdapterError",
+        "EditorState",
     ];
     assert_eq!(
         blocks.len(),
@@ -89,6 +91,11 @@ fn each_example_round_trips() {
             "ProjectEvent" => round_trip::<ProjectEvent>(name, block),
             "ConflictCopy" => round_trip::<ConflictCopy>(name, block),
             "AdapterError" => round_trip::<AdapterError>(name, block),
+            "EditorState" => {
+                round_trip::<EditorState>(name, block);
+                let value: Value = serde_json::from_str(block).unwrap();
+                assert!(EditorState::from_value(value).is_some(), "{name}");
+            }
             _ => unreachable!(),
         }
     }

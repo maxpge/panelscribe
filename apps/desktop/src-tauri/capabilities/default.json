@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions of the main window. The frontend can call only the Panelscribe commands of docs/IPC.md. It has no core, event, fs, shell or dialog permission. A channel for project events needs no permission. docs/SECURITY.md gives the reason for each permission.",
+  "description": "Permissions of the main window. The frontend can call only the Panelscribe commands of docs/IPC.md. It has no core, event, fs, shell or dialog permission. A channel for project events or app events needs no permission. docs/SECURITY.md gives the reason for each permission.",
   "windows": ["main"],
   "permissions": [
     "allow-get-app-info",
@@ -33,6 +33,15 @@
     "allow-begin-bulk-change",
     "allow-end-bulk-change",
     "allow-subscribe-project-events",
-    "allow-unsubscribe-project-events"
+    "allow-unsubscribe-project-events",
+    "allow-take-snapshot-with-text",
+    "allow-check-spelling",
+    "allow-suggest-spelling",
+    "allow-read-editor-state",
+    "allow-write-editor-state",
+    "allow-open-external-link",
+    "allow-subscribe-app-events",
+    "allow-unsubscribe-app-events",
+    "allow-confirm-close"
   ]
 }

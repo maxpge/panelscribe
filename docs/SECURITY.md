@@ -69,7 +69,7 @@ If you must have a policy during development, configure the Vite server to send 
 |---|---|---|
 | `app.withGlobalTauri` | `false` | The page gets no global `window.__TAURI__` object. The frontend imports `@tauri-apps/api`. |
 | `app.security.assetProtocol.enable` | `false` | M0 shows no figure files. M4 turns on the asset protocol with a scope for figure files. |
-| `app.security.freezePrototype` | `false` | A frozen `Object.prototype` can stop libraries. We can examine this option again in M3. |
+| `app.security.freezePrototype` | `true` (from M3) | A key `__proto__` or `constructor` in a JSON or YAML file cannot change `Object.prototype` (prototype pollution). The editor, KaTeX, React and the M1 screens operate with a frozen `Object.prototype` (M3-DESIGN Section 13.2). `apps/desktop/src/freeze.ts`, the first import of `main.tsx`, also freezes `Object.prototype` in the browser build. Thus each e2e test runs with the freeze. |
 
 ## 3. Capabilities
 
@@ -108,6 +108,15 @@ It applies only to the window `main` and only to the local application content.
 | `allow-end-bulk-change` | `end_bulk_change` | End such a change. |
 | `allow-subscribe-project-events` | `subscribe_project_events` | Receive the changes of other programs through a channel. |
 | `allow-unsubscribe-project-events` | `unsubscribe_project_events` | End a subscription. |
+| `allow-take-snapshot-with-text` | `take_snapshot_with_text` | Before the editor saves or loads a file, keep the text in a snapshot (M3). |
+| `allow-check-spelling` | `check_spelling` | Find the unknown words of the open file (M3). The command reads no file. |
+| `allow-suggest-spelling` | `suggest_spelling` | Show the suggestions for an unknown word (M3). |
+| `allow-read-editor-state` | `read_editor_state` | Open each file at the last place (M3). The file is in the application data folder. |
+| `allow-write-editor-state` | `write_editor_state` | Keep the last place and the spelling language (M3). |
+| `allow-open-external-link` | `open_external_link` | Open a link of the text with the default program of the system (M3, Section 9.2). The user must confirm the full URL first. |
+| `allow-subscribe-app-events` | `subscribe_app_events` | Receive the close request of the window through a channel (M3). |
+| `allow-unsubscribe-app-events` | `unsubscribe_app_events` | End this subscription. |
+| `allow-confirm-close` | `confirm_close` | Close the window, or keep it open, after the editor saved its files (M3). |
 
 The frontend has no other permission. It has no `core:` permission, so it cannot change windows, listen to events or read paths.
 Add a permission only if a feature needs it. Give the reason in this table.
@@ -308,3 +317,49 @@ The integration tests in `crates/backend/tests/` check these rules on Linux, mac
 - `frontend_paths.rs`, `trash.rs` and `restore.rs` check the reserved paths, the crafted trash entries and the crafted trees.
 - `linked_files.rs` checks the rules of Section 8.5.
 - `store_fsck.rs` runs `git fsck --strict` on a store.
+
+## 9. Section editor (M3)
+
+Milestone M3 adds the section editor. The editor shows the text of project files as live DOM. Thus a co-author can put harmful content into a file. `docs/M3-DESIGN.md`, Section 13, gives all rules (S1 to S17). This section gives a summary.
+
+### 9.1 Text from files
+
+- The CSP of Section 2.1 does not change (S1). KaTeX loads its CSS and its fonts from the application.
+- No HTML text from a file or from a paste becomes live DOM (S2). The code of `apps/desktop/src` does not use `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `createContextualFragment`, `setHTMLUnsafe` or `dangerouslySetInnerHTML`. ESLint rules (`no-restricted-properties` and `no-restricted-syntax` in `eslint.config.js`) stop them.
+- A raw HTML node of a file shows as text. It is never DOM.
+- A file never sets a DOM `id`, `name`, `style` or event attribute (S5). Only the render rules of the editor write DOM attributes. A span class becomes `md-<class>`, thus a file cannot use the classes of the application.
+- The editor schema has no image node (S7). M3 shows no image from a file.
+- KaTeX uses `trust: false` (S8). Thus `\href`, `\url`, `\includegraphics` and the HTML commands give no link, no image and no class.
+- The editor never loads JSON or HTML through `setContent`, `insertContent`, `insertContentAt` or the editor option `content` (S16). All documents and slices come from `nodeFromJson` and `checkNode`. An ESLint rule (`no-restricted-syntax`) stops these calls in `apps/desktop/src/editor`.
+- A paste of HTML uses only the parse rules of the editor (S6). Only the internal clipboard with the token of the last copy can paste a raw node or an anchor (S17).
+- The editor element has `spellcheck="false"` (S13). No text goes to a spelling service of the system or of the WebView.
+- Problem messages from files show as React text (S15).
+
+### 9.2 Links and navigation
+
+- A link never opens by a click (S3). The command "Open the link" shows the full URL in a dialog. The user must confirm.
+- `open_external_link` accepts only `http`, `https` and `mailto` URLs of 2,048 characters or less. An `http` or `https` URL must have a host. The backend refuses a URL with a user name or a password, because the text before `@` can hide the real host.
+- The backend parses the URL with the `url` crate and opens the parsed URL with the `open` crate (`open::that_detached`). It never gives the original text to the system. A host with Unicode characters becomes its `xn--` form.
+- The internal plugin `panelscribe-navigation` stops each navigation of a webview to an address outside the application (S4). The permitted addresses are `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost` and, in a debug build only, the origin of the Vite server. The function `is_app_address` in `crates/backend/src/links.rs` has the rule and its unit tests.
+
+### 9.3 Spell check and editor state
+
+- The dictionaries are in the Rust backend (`crates/backend/dictionaries/`). The spell check sends no text to the network or to a service of the system.
+- `check_spelling` and `suggest_spelling` read no file. Limits: 10,000 words in one call and 64 characters for each word (S11).
+- The project dictionary `dictionary.txt` is a project file. The front end uses only the first 512 KiB and the first 10,000 words of the file.
+- `editor-state.json` is in the application data folder, not in the project folder. The backend refuses a state that is not valid. It reads 256 KiB or less and keeps 500 files or fewer. A path key must be a normal relative path.
+
+### 9.4 Build rules
+
+- `app.security.freezePrototype` is `true` (S9, Section 2.3). `apps/desktop/src/freeze.ts` is the first import of `main.tsx`, thus the browser build also freezes `Object.prototype`.
+- The Vite alias in `apps/desktop/vite.config.ts` makes the app and the Markdown worker use `decode-named-character-reference/index.js` (S12). The browser file of that package sets `innerHTML` of an element.
+- The Markdown worker is an ES module (`worker.format: 'es'`). The worker gets and gives only plain data (S10).
+- The screens import only types from `apps/desktop/src/editor/`. Only `import('./editor/SectionEditor')` and `import('./editor/sessions')` load editor code. An ESLint rule (`@typescript-eslint/no-restricted-imports` and `no-restricted-syntax`) stops other imports. Thus Tiptap, ProseMirror and KaTeX are not in the main chunk.
+
+### 9.5 Tests
+
+- `apps/desktop/test/security.test.ts` checks the CSP copies, `freezePrototype` and the first import of `main.tsx`.
+- It also checks the Vite alias, the worker format and the ESLint rules of S2, S16 and the editor imports.
+- The Rust unit tests of `crates/backend/src/links.rs` check the URL rules of S3 and S4.
+- `crates/backend/tests/editor_backend.rs` checks the spell check limits and the editor state rules.
+- The e2e test of the hostile project (`docs/M3-DESIGN.md`, Section 13.3) opens files with harmful content. No script runs, no request leaves the application and `Object.prototype` stays frozen.

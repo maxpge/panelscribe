@@ -1,0 +1,12 @@
+id: hostile
+kind: main
+parent: null
+file: hostile.svg
+source_data: []
+status: draft
+todo:
+  - { text: "<img src=x onerror=window.__pwned=27>", done: false }
+panels:
+  - { id: a }
+__proto__:
+  polluted: yes

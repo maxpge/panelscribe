@@ -33,6 +33,10 @@ import {
   parseTableYaml,
   type ParseResult,
 } from '../parse/files.js';
+import {
+  PROJECT_DICTIONARY_FILE,
+  projectDictionaryIssues,
+} from '../spelling/project-dictionary.js';
 import { makeIssue, type ValidationIssue } from './issues.js';
 import type { ProjectReader } from './reader.js';
 import {
@@ -313,10 +317,17 @@ export async function validateProjectFolder(reader: ProjectReader): Promise<Vali
     parseProfileYaml,
   );
 
-  // 7. Checks between files.
+  // 7. The project dictionary (optional, M3; FORMAT.md Section 4.8).
+  if (await checker.exists(PROJECT_DICTIONARY_FILE)) {
+    const dictionaryText = await checker.read(PROJECT_DICTIONARY_FILE);
+    if (typeof dictionaryText === 'string')
+      checker.issues.push(...projectDictionaryIssues(dictionaryText));
+  }
+
+  // 8. Checks between files.
   checkLinks(checker, index);
 
-  // 8. Names that Windows does not accept, in each folder that the check listed.
+  // 9. Names that Windows does not accept, in each folder that the check listed.
   checkWindowsNames(checker);
 
   return makeReport(checker.issues, index);

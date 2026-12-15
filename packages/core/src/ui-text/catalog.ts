@@ -3,9 +3,10 @@
 import app from './en/app.json' with { type: 'json' };
 import cli from './en/cli.json' with { type: 'json' };
 import common from './en/common.json' with { type: 'json' };
+import editor from './en/editor.json' with { type: 'json' };
 
-/** The catalog files. The order is the merge order. */
-export const CATALOG_FILES = ['common', 'app', 'cli'] as const;
+/** The catalog files. The order is the merge order. M3 adds "editor" (docs/M3-DESIGN.md Section 17.1). */
+export const CATALOG_FILES = ['common', 'app', 'editor', 'cli'] as const;
 export type CatalogFileName = (typeof CATALOG_FILES)[number];
 
 /** A valid catalog key: two or more dotted parts of lowercase letters, digits and "_". */
@@ -84,9 +85,9 @@ export function mergeCatalogs(files: Partial<Record<CatalogFileName, unknown>>):
   return { messages, sources, problems, duplicates };
 }
 
-/** Load the English catalog: en/common.json, en/app.json and en/cli.json. */
+/** Load the English catalog: en/common.json, en/app.json, en/editor.json and en/cli.json. */
 export function loadCatalog(): Catalog {
-  return mergeCatalogs({ common, app, cli });
+  return mergeCatalogs({ common, app, editor, cli });
 }
 
 /** Return the placeholder names in a text, in order, with no repeated names. */

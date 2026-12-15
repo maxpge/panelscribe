@@ -88,6 +88,10 @@ error_codes! {
     WatcherFailed => "watcher.failed", "error.watcher_failed";
     /// Only the adapter stubs of the frontend use this code.
     AppNotImplemented => "app.not_implemented", "error.not_implemented";
+    /// An argument is not in its limits. New in M3.
+    InputInvalid => "input.invalid", "error.input_invalid";
+    /// The URL is not an `http`, `https` or `mailto` URL, or it is too long. New in M3.
+    LinkInvalid => "link.invalid", "error.link_invalid";
 }
 
 impl fmt::Display for ErrorCode {
@@ -139,9 +143,11 @@ pub mod message_keys {
     pub const MILESTONE_NAME_TOO_LONG: &str = "error.milestone_name_too_long";
     /// `history.name_invalid`: the name has a line break or a control character.
     pub const MILESTONE_NAME_INVALID_CHARACTER: &str = "error.milestone_name_invalid_character";
+    /// `io.failed`: the system cannot open the URL. New in M3.
+    pub const LINK_OPEN_FAILED: &str = "error.link_open_failed";
 
     /// All specific message keys.
-    pub const ALL: [&str; 20] = [
+    pub const ALL: [&str; 21] = [
         DIALOG_FAILED,
         PATH_NOT_UNICODE,
         ROOT_NOT_SELECTED,
@@ -162,6 +168,7 @@ pub mod message_keys {
         MILESTONE_NAME_EMPTY,
         MILESTONE_NAME_TOO_LONG,
         MILESTONE_NAME_INVALID_CHARACTER,
+        LINK_OPEN_FAILED,
     ];
 }
 
@@ -428,6 +435,24 @@ impl AdapterError {
         )
     }
 
+    /// An argument is not in its limits. `field` is the name of the argument.
+    pub fn input_invalid(field: &str) -> Self {
+        AdapterError::new(ErrorCode::InputInvalid).with_param("field", field)
+    }
+
+    /// The URL is not permitted. The parameter `url` has the first 200 characters of the URL.
+    pub fn link_invalid(url: &str) -> Self {
+        let start: String = url.chars().take(200).collect();
+        AdapterError::new(ErrorCode::LinkInvalid).with_param("url", start)
+    }
+
+    /// The system cannot open the URL. The code is `io.failed`.
+    pub fn link_open_failed(url: &str) -> Self {
+        let start: String = url.chars().take(200).collect();
+        AdapterError::with_message_key(ErrorCode::IoFailed, message_keys::LINK_OPEN_FAILED)
+            .with_param("url", start)
+    }
+
     /// Map an input or output error to the error of `docs/M1-DESIGN.md`, Section 4.4.
     /// `path` is the relative path for the message. Never give a path of the application data folder.
     pub fn from_io(error: &std::io::Error, path: &str) -> Self {
@@ -503,7 +528,7 @@ mod tests {
 
     #[test]
     fn each_code_has_the_dotted_json_form() {
-        assert_eq!(ErrorCode::ALL.len(), 26);
+        assert_eq!(ErrorCode::ALL.len(), 28);
         for &code in ErrorCode::ALL {
             let text = serde_json::to_string(&code).unwrap();
             assert_eq!(text, format!("\"{}\"", code.as_str()));
@@ -589,12 +614,37 @@ mod tests {
                 "io.failed",
                 "error.file_too_large",
             ),
+            (
+                AdapterError::input_invalid("words"),
+                "input.invalid",
+                "error.input_invalid",
+            ),
+            (
+                AdapterError::link_invalid("file:///etc"),
+                "link.invalid",
+                "error.link_invalid",
+            ),
+            (
+                AdapterError::link_open_failed("https://example.org"),
+                "io.failed",
+                "error.link_open_failed",
+            ),
         ];
         for (error, code, key) in cases {
             assert_eq!(error.code.as_str(), code);
             assert_eq!(error.message_key, key);
         }
         assert!(AdapterError::dialog_failed().params.is_empty());
+        let long = "x".repeat(300);
+        for error in [
+            AdapterError::link_invalid(&long),
+            AdapterError::link_open_failed(&long),
+        ] {
+            assert_eq!(
+                error.params.get("url"),
+                Some(&ParamValue::from("x".repeat(200).as_str()))
+            );
+        }
         assert_eq!(
             AdapterError::file_too_large("big.md", 64)
                 .params
@@ -646,6 +696,9 @@ mod tests {
             AdapterError::file_too_large("a", 1),
             AdapterError::io_failed("a"),
             AdapterError::outside_project("a"),
+            AdapterError::input_invalid("words"),
+            AdapterError::link_invalid("javascript:x"),
+            AdapterError::link_open_failed("https://example.org"),
         ] {
             let message = &map[&error.message_key];
             for part in message.split('{').skip(1) {

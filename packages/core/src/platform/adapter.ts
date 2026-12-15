@@ -190,7 +190,11 @@ export type SnapshotKind =
   | 'before-import'
   | 'before-migration'
   | 'before-bulk-rewrite'
-  | 'before-restore';
+  | 'before-restore'
+  /** M3: the text on the disk before the editor writes a different text (docs/M3-DESIGN.md Section 7.5, 7.6). */
+  | 'before-save'
+  /** M3: the text of the user before the editor loads a new version from the disk (docs/M3-DESIGN.md Section 7.5). */
+  | 'before-load';
 
 /** The kinds that takeSnapshot() accepts. The other kinds come from saveMilestone(), beginBulkChange() and the backend. */
 export type ManualSnapshotKind = 'auto' | 'before-export';

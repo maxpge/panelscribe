@@ -1,8 +1,8 @@
 # IPC contract (M1)
 
 The frontend calls the Rust backend only through these Tauri commands.
-The TypeScript side is `PlatformAdapter` in `packages/core/src/platform/adapter.ts`.
-Keep both files in agreement. [`M1-DESIGN.md`](M1-DESIGN.md) gives the behaviour behind each command.
+The TypeScript side is `PlatformAdapter` in `packages/core/src/platform/adapter.ts`. The editor commands of M3 (Section 11) are in `DesktopAdapter` in `apps/desktop/src/platform/types.ts`.
+Keep the files in agreement. [`M1-DESIGN.md`](M1-DESIGN.md) gives the behaviour behind each command.
 
 All names on the IPC border use camelCase in JSON. Enumeration values use the exact spelling of this document.
 
@@ -28,7 +28,7 @@ The comparison ignores the case of the letters, because macOS and Windows ignore
 Before the comparison, the backend removes the dots and the spaces at the end of each part, because Windows ignores them (`.git.` is `.git`).
 The rules also refuse the Windows short names `git~<digits>` (at all levels) and `panels~<digits>` (first part).
 Then the backend applies the same rules to the canonical path. Thus a symbolic link or a junction in the project, for example `notes` to `.git`, does not go around the rules.
-The rules apply to `read_project_file`, `list_project_dir`, `read_project_text`, `write_project_file`, `record_edit`, `create_project_folder` and `delete_to_trash`.
+The rules apply to `read_project_file`, `list_project_dir`, `read_project_text`, `write_project_file`, `record_edit`, `create_project_folder`, `delete_to_trash` and `take_snapshot_with_text`.
 A list of the project root shows the names `.git`, `.panelscribe` and the other hidden names. It does not show their content.
 `M1-DESIGN.md`, Section 7.5, gives the full procedure.
 
@@ -220,7 +220,9 @@ If the last part exists, the error is `path.exists`. On a file system that ignor
 | `get_history_size` | `{ "sessionId" }` | `HistorySize` |
 | `set_history_location` | `{ "sessionId", "location": "project" or "app_data" }` | `HistoryInfo` |
 
-The snapshot kinds are `auto`, `milestone`, `before-export`, `before-import`, `before-migration`, `before-bulk-rewrite` and `before-restore`.
+The snapshot kinds are `auto`, `milestone`, `before-export`, `before-import`, `before-migration`, `before-bulk-rewrite`, `before-restore`, `before-save` and `before-load`.
+The kinds `before-save` and `before-load` are new in M3. Only `take_snapshot_with_text` (Section 11) makes them.
+The retention keeps each `before-*` snapshot for 7 days.
 
 ```json
 {
@@ -424,6 +426,8 @@ The frontend uses the code for decisions and the message key for the text. A new
 | `bulk.not_active` | No change of many files is active. New in M1. |
 | `watcher.failed` | The watcher cannot start or stopped. New in M1. |
 | `app.not_implemented` | Only the M1 adapter stubs use this code. New in M1. |
+| `input.invalid` | An argument is not in its limits (Section 11). New in M3. |
+| `link.invalid` | The URL is not an `http`, `https` or `mailto` URL of 2,048 characters or less, or it has a user name or a password. New in M3. |
 
 ### 9.2 Message keys
 
@@ -472,11 +476,89 @@ The frontend uses the code for decisions and the message key for the text. A new
 | `bulk.not_active` | `error.bulk_change_not_active` | none | The default key of the code. |
 | `watcher.failed` | `error.watcher_failed` | none | The default key of the code. |
 | `app.not_implemented` | `error.not_implemented` | `operation` | The default key of the code. |
+| `input.invalid` | `error.input_invalid` | `field` | The default key of the code. `field` is the name of the argument, for example `words`. |
+| `link.invalid` | `error.link_invalid` | `url` (the first 200 characters) | The default key of the code. |
+| `io.failed` | `error.link_open_failed` | `url` (the first 200 characters) | The system cannot open the URL (`open_external_link`). |
 
 ## 10. Rules
 
 - The frontend has no access to the Tauri fs plugin and no access to the shell plugin.
-- The frontend has no `core:event` permission. Events come only through the channel of `subscribe_project_events`.
+- The frontend has no `core:event` permission. Events come only through the channels of `subscribe_project_events` and `subscribe_app_events`.
 - The Rust backend starts sidecars only with fixed argument lists.
 - The folder dialog runs in Rust (`select_project_folder`). The frontend has no dialog permission.
 - Each command has its own `allow-<command>` permission in `apps/desktop/src-tauri/capabilities/default.json`.
+- The main window goes only to the addresses of the application (`docs/M3-DESIGN.md`, rule S4). A navigation plugin of the backend refuses each other address.
+
+## 11. Editor commands
+
+The section editor of M3 uses these commands (`docs/M3-DESIGN.md`, Section 15.1).
+
+| Command | Arguments (JSON) | Result (JSON) | Errors |
+|---|---|---|---|
+| `take_snapshot_with_text` | `{ "sessionId", "relativePath", "text": string, "kind": "before-save" or "before-load" }` | `SnapshotResult` | `path.*`, `session.not_found`, `project.read_only`, `history.*`, `input.invalid` |
+| `check_spelling` | `{ "language": "en-US" or "en-GB", "words": string[] }` | `{ "unknown": number[] }` | `input.invalid` |
+| `suggest_spelling` | `{ "language", "word": string }` | `{ "suggestions": string[] }` | `input.invalid` |
+| `read_editor_state` | `{ "sessionId" }` | `EditorState` | `session.not_found`, `io.failed` |
+| `write_editor_state` | `{ "sessionId", "state": EditorState }` | `null` | `session.not_found`, `input.invalid`, `io.failed` |
+| `open_external_link` | `{ "url": string }` | `null` | `link.invalid`, `io.failed` |
+| `subscribe_app_events` | `{ "onEvent": Channel }` | `{ "subscriptionId": string }` | none |
+| `unsubscribe_app_events` | `{ "subscriptionId" }` | `null` | none |
+| `confirm_close` | `{ "close": boolean }` | `null` | none |
+
+### 11.1 Snapshot with a given text
+
+- `take_snapshot_with_text` makes a snapshot of the given kind. The snapshot has the files of the project, but `relativePath` has the given text. The file on the disk does not change.
+- The snapshot has no dedupe. Each call makes a new snapshot.
+- The path must be a Markdown file directly in `sections/` or `results/`, for example `sections/introduction.md`. It can be absent on the disk, for example a file that a different program removed. A different path gives `input.invalid` with the field `relativePath`. The rules of Section 1.1 come first.
+- The snapshot never reads the path from the disk. If the snapshot walk skips the path (for example a symbolic link), `skippedFiles` does not contain it.
+- A folder at the path, or a file at the place of its parent folder, gives `io.failed` with the key `error.not_a_file`.
+- A different `kind` gives `input.invalid` with the field `kind`. A text larger than 64 MiB gives `input.invalid` with the field `text`.
+- The command needs write access to the history, as `take_snapshot`.
+
+### 11.2 Spell check
+
+- `check_spelling` gives the indexes of the unknown words, in increasing order. `suggest_spelling` gives 6 suggestions or fewer.
+- The commands need no session. They do not read project files. The backend does not know the project dictionary.
+- The backend changes U+2019 to an apostrophe before the check. An unknown word with accents is correct if the dictionary knows its form without accents.
+- Limits: a maximum of 10,000 words in one call (field `words`) and 64 characters for each word (field `words` or `word`). An unknown language gives `input.invalid` with the field `language`.
+- `suggest_spelling` runs on a blocking thread. One call takes 5 to 35 ms.
+
+### 11.3 Editor state
+
+`EditorState` is the content of `editor-state.json` in `<appdata>/projects/<projectId>/` ([`FORMAT.md`](FORMAT.md), Section 13.6). The file is never in the project folder.
+
+```json
+{
+  "formatVersion": 1,
+  "spellingLanguage": "en-GB",
+  "files": {
+    "sections/introduction.md": {
+      "block": 12,
+      "offset": 40,
+      "blockHash": "9f2c01ab",
+      "at": "2026-12-14T09:30:00.123Z"
+    }
+  }
+}
+```
+
+- `read_editor_state` gives the empty state if the file does not exist, is not valid or is larger than 256 KiB. In the empty state, `files` is empty and `spellingLanguage` is `null`.
+- `write_editor_state` checks the state. An invalid state gives `input.invalid` with the field `state`. With more than 500 files, the backend removes the entries with the oldest `at` first. A state larger than 256 KiB after this step gives `input.invalid` with the field `state`.
+- A path key must be a normal relative path with `/` separators. `block` and `offset` are integers from 0 to 2^53 − 1. `blockHash` has 8 lowercase hexadecimal digits. `at` is an ISO 8601 UTC time that ends with `Z`.
+- A read-only session can read and write the state, because the file is not in the project folder. For a project with no valid `project_id`, the backend gives the empty state and writes nothing.
+
+### 11.4 Links
+
+- `open_external_link` accepts only `http`, `https` and `mailto` URLs of 2,048 UTF-16 code units or less. An `http` or `https` URL must have a host. The backend refuses a URL with a user name or a password. Other URLs give `link.invalid`.
+- The backend parses the URL with the rules of the URL standard (the `url` crate). It opens the parsed URL, not the given text, with the default program of the system. A host with Unicode characters becomes its `xn--` form.
+- If the system cannot open the URL, the error is `io.failed` with the key `error.link_open_failed`.
+
+### 11.5 App events and the close of the window
+
+The app event is `{ "type": "closeRequested" }`. It comes through the channel of `subscribe_app_events`.
+
+- If a front end subscribed, the backend stops a close of the main window and sends `closeRequested`. The front end saves its files and calls `confirm_close`.
+- `confirm_close` with `{ "close": true }` closes the window. With `{ "close": false }`, the window stays open.
+- If no answer comes in 10 s, the window closes. A second close request during the wait closes the window at once.
+- With no subscriber, the window closes at once, as in M1.
+- `confirm_close` without a close request does nothing. `unsubscribe_app_events` with an unknown ID does nothing.

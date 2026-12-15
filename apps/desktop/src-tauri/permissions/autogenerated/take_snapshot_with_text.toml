@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-take-snapshot-with-text"
+description = "Enables the take_snapshot_with_text command without any pre-configured scope."
+commands.allow = ["take_snapshot_with_text"]
+
+[[permission]]
+identifier = "deny-take-snapshot-with-text"
+description = "Denies the take_snapshot_with_text command without any pre-configured scope."
+commands.deny = ["take_snapshot_with_text"]

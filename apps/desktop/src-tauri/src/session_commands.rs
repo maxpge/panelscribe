@@ -26,7 +26,7 @@ use crate::project_roots::ProjectRoots;
 pub type Manager = Arc<SessionManager>;
 
 /// Run `work` on a blocking thread of the async runtime.
-async fn blocking<T, F>(work: F) -> Result<T, AdapterError>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, AdapterError>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, AdapterError> + Send + 'static,
@@ -37,7 +37,7 @@ where
 }
 
 /// Run `work` with the session `session_id` on a blocking thread.
-async fn with_session<T, F>(
+pub(crate) async fn with_session<T, F>(
     manager: &State<'_, Manager>,
     session_id: String,
     work: F,

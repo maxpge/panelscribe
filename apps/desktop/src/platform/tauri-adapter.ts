@@ -21,7 +21,7 @@ import type {
   WriteResult,
 } from '@panelscribe/core';
 import { Channel, invoke } from '@tauri-apps/api/core';
-import type { DesktopAdapter } from './types';
+import type { AppEvent, DesktopAdapter, EditorStateFile } from './types';
 
 /** The names of the Tauri commands. Keep them in agreement with docs/IPC.md. */
 export const TAURI_COMMANDS = {
@@ -55,6 +55,16 @@ export const TAURI_COMMANDS = {
   endBulkChange: 'end_bulk_change',
   subscribeProjectEvents: 'subscribe_project_events',
   unsubscribeProjectEvents: 'unsubscribe_project_events',
+  // M3 (docs/IPC.md, Section "Editor commands").
+  takeSnapshotWithText: 'take_snapshot_with_text',
+  checkSpelling: 'check_spelling',
+  suggestSpelling: 'suggest_spelling',
+  readEditorState: 'read_editor_state',
+  writeEditorState: 'write_editor_state',
+  openExternalLink: 'open_external_link',
+  subscribeAppEvents: 'subscribe_app_events',
+  unsubscribeAppEvents: 'unsubscribe_app_events',
+  confirmClose: 'confirm_close',
 } as const;
 
 const C = TAURI_COMMANDS;
@@ -130,5 +140,34 @@ export function createTauriAdapter(): DesktopAdapter {
       );
       return () => invokeVoid(C.unsubscribeProjectEvents, { sessionId, subscriptionId });
     },
+
+    takeSnapshotWithText: (sessionId, relativePath, text, kind) =>
+      invoke<SnapshotResult>(C.takeSnapshotWithText, { sessionId, relativePath, text, kind }),
+    async checkSpelling(language, words) {
+      const { unknown } = await invoke<{ unknown: number[] }>(C.checkSpelling, {
+        language,
+        words,
+      });
+      return unknown;
+    },
+    async suggestSpelling(language, word) {
+      const { suggestions } = await invoke<{ suggestions: string[] }>(C.suggestSpelling, {
+        language,
+        word,
+      });
+      return suggestions;
+    },
+    readEditorState: (sessionId) => invoke<EditorStateFile>(C.readEditorState, { sessionId }),
+    writeEditorState: (sessionId, state) => invokeVoid(C.writeEditorState, { sessionId, state }),
+    openExternalLink: (url) => invokeVoid(C.openExternalLink, { url }),
+    /** The window events also come through a channel (docs/IPC.md, Section "Editor commands"). */
+    async subscribeAppEvents(onEvent) {
+      const channel = new Channel<AppEvent>(onEvent);
+      const { subscriptionId } = await invoke<{ subscriptionId: string }>(C.subscribeAppEvents, {
+        onEvent: channel,
+      });
+      return () => invokeVoid(C.unsubscribeAppEvents, { subscriptionId });
+    },
+    confirmClose: (close) => invokeVoid(C.confirmClose, { close }),
   };
 }

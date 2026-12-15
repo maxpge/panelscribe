@@ -1,27 +1,38 @@
-// The screen of a navigator item that has no content in M0. "Results" shows the story.
+// The section screen: the outline, the text and the context panel "In this section"
+// (docs/M3-DESIGN.md Section 5.1).
 
 import { useId } from 'react';
-import { t } from '../text';
-import { sectionLabel, type SectionView } from '../views';
-import type { StoryEntry } from '../project/load-project';
-import { StoryList } from './StoryList';
+import { sectionFilePath } from '../views';
+import { EditorArea, type EditorAreaProps } from './EditorArea';
 
-export interface SectionScreenProps {
-  id: SectionView;
-  story: StoryEntry[];
-  onOpenResult: (id: string) => void;
+export interface SectionScreenProps extends Omit<
+  EditorAreaProps,
+  'layout' | 'name' | 'file' | 'todo'
+> {
+  sessionId: string;
+  /** The section ID of panelscribe.yaml, for example "methods". */
+  id: string;
+  /** The navigator label of the section, or the ID for an unknown ID. */
+  title: string;
 }
 
-export function SectionScreen({ id, story, onOpenResult }: SectionScreenProps) {
+export function SectionScreen({ sessionId, id, title, ...area }: SectionScreenProps) {
   const titleId = useId();
   return (
-    <section className="section-screen" aria-labelledby={titleId}>
-      <h1 id={titleId}>{t(sectionLabel(id))}</h1>
-      {id === 'results' ? (
-        <StoryList story={story} headingLevel={2} onOpenResult={onOpenResult} />
-      ) : (
-        <p className="note">{t('view.not_available')}</p>
-      )}
+    <section
+      className="section-editor-screen"
+      aria-labelledby={titleId}
+      data-testid="section-screen"
+    >
+      <h1 id={titleId} className="section-editor-title">
+        {title}
+      </h1>
+      <EditorArea
+        {...area}
+        layout="screen"
+        name={title}
+        file={{ sessionId, relativePath: sectionFilePath(id), kind: 'section' }}
+      />
     </section>
   );
 }

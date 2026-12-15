@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-editor-state"
+description = "Enables the read_editor_state command without any pre-configured scope."
+commands.allow = ["read_editor_state"]
+
+[[permission]]
+identifier = "deny-read-editor-state"
+description = "Denies the read_editor_state command without any pre-configured scope."
+commands.deny = ["read_editor_state"]

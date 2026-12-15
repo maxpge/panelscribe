@@ -65,7 +65,14 @@ export function withSessionIssues(
   report: ValidationReport,
   session: SessionInfo,
 ): ValidationReport {
-  const extra = sessionIssues(session);
+  return withIssues(report, sessionIssues(session));
+}
+
+/** Add problems to a report, for example the problems of the editor. The issues stay sorted by path. */
+export function withIssues(
+  report: ValidationReport,
+  extra: readonly ValidationIssue[],
+): ValidationReport {
   if (extra.length === 0) return report;
   const issues = [...report.issues, ...extra]
     .map((item, position) => ({ item, position }))
@@ -73,5 +80,12 @@ export function withSessionIssues(
       a.item.path < b.item.path ? -1 : a.item.path > b.item.path ? 1 : a.position - b.position,
     )
     .map(({ item }) => item);
-  return { ...report, warningCount: report.warningCount + extra.length, issues };
+  const errors = extra.filter((item) => item.severity === 'error').length;
+  return {
+    ...report,
+    ok: report.ok && errors === 0,
+    errorCount: report.errorCount + errors,
+    warningCount: report.warningCount + extra.length - errors,
+    issues,
+  };
 }

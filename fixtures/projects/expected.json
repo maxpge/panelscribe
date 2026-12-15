@@ -4,6 +4,11 @@
     "errors": 0,
     "warnings": 0
   },
+  "hostile": {
+    "description": "A valid project with hostile input for the script injection test (docs/M3-DESIGN.md Section 13.3): HTML, event attributes, javascript: URLs and __proto__ keys. The two warnings are the __proto__ keys of panelscribe.yaml and figure.yaml.",
+    "errors": 0,
+    "warnings": 2
+  },
   "invalid-yaml-syntax": {
     "description": "panelscribe.yaml has a YAML syntax error (a list with no closing bracket).",
     "errors": 1,
