@@ -99,7 +99,13 @@ export function Inspector({
   }
 
   return (
-    <aside id={id} className="inspector" aria-labelledby={titleId} hidden={!open}>
+    <aside
+      id={id}
+      className="inspector"
+      aria-labelledby={titleId}
+      hidden={!open}
+      data-region="inspector"
+    >
       <div className="inspector-head">
         <h2 id={titleId}>{t('inspector.label')}</h2>
         <button

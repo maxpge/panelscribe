@@ -1,7 +1,8 @@
-// The screen of one Result. In M0, it shows the data of the Result file. The Figure Workspace comes later.
+// The screen of one Result: the data of the front matter, then the pane "Text" with the editor of the body
+// (docs/M3-DESIGN.md Section 5.2). The figure and the legend come later.
 
 import { resultPath } from '@panelscribe/core';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { t } from '../text';
 import type { StoryEntry } from '../project/load-project';
 import { StatusBadge } from './StatusDot';
@@ -14,10 +15,13 @@ export interface ResultViewProps {
   canWrite: boolean;
   /** Ask for a confirmation, then move the Result file to the trash of the project. */
   onMoveToTrash: (path: string) => void;
+  /** The editor of the body (layout 'pane'), or null if the Result file cannot be read. */
+  textPane?: ReactNode;
 }
 
-export function ResultView({ entry, number, canWrite, onMoveToTrash }: ResultViewProps) {
+export function ResultView({ entry, number, canWrite, onMoveToTrash, textPane }: ResultViewProps) {
   const titleId = useId();
+  const textId = useId();
   const data = entry.result?.frontMatter;
   const file = resultPath(entry.id);
 
@@ -46,6 +50,12 @@ export function ResultView({ entry, number, canWrite, onMoveToTrash }: ResultVie
             </dd>
           </div>
         </dl>
+      )}
+      {textPane !== undefined && textPane !== null && (
+        <section className="result-text" aria-labelledby={textId} data-testid="result-text">
+          <h2 id={textId}>{t('result.text')}</h2>
+          {textPane}
+        </section>
       )}
       <p className="note">{t('result.workspace_not_available')}</p>
       {data !== undefined && (

@@ -2,6 +2,7 @@ import type { AdapterError, ProjectEvent } from '@panelscribe/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasTauriInternals, selectAdapter } from '../src/platform/select-adapter';
 import { TAURI_COMMANDS, createTauriAdapter } from '../src/platform/tauri-adapter';
+import { emptyEditorState, type AppEvent } from '../src/platform/types';
 
 // Vitest moves vi.hoisted() and vi.mock() above the imports.
 const tauri = vi.hoisted(() => {
@@ -55,6 +56,15 @@ const IPC_COMMANDS = [
   'end_bulk_change',
   'subscribe_project_events',
   'unsubscribe_project_events',
+  'take_snapshot_with_text',
+  'check_spelling',
+  'suggest_spelling',
+  'read_editor_state',
+  'write_editor_state',
+  'open_external_link',
+  'subscribe_app_events',
+  'unsubscribe_app_events',
+  'confirm_close',
 ];
 
 describe('createTauriAdapter', () => {
@@ -220,6 +230,71 @@ describe('createTauriAdapter', () => {
     expect(invoke.mock.calls).toEqual([
       ['unsubscribe_project_events', { sessionId: 'session-1', subscriptionId: 'sub-7' }],
     ]);
+  });
+
+  it('calls each editor command of M3 with the camelCase arguments of docs/IPC.md', async () => {
+    const adapter = createTauriAdapter();
+    const state = emptyEditorState();
+    const calls: [() => Promise<unknown>, unknown, string, Record<string, unknown>, unknown][] = [
+      [
+        () => adapter.takeSnapshotWithText('s', 'sections/a.md', 'Text.\n', 'before-load'),
+        { created: true },
+        'take_snapshot_with_text',
+        { sessionId: 's', relativePath: 'sections/a.md', text: 'Text.\n', kind: 'before-load' },
+        { created: true },
+      ],
+      [
+        () => adapter.checkSpelling('en-GB', ['teh', 'cell']),
+        { unknown: [0] },
+        'check_spelling',
+        { language: 'en-GB', words: ['teh', 'cell'] },
+        [0],
+      ],
+      [
+        () => adapter.suggestSpelling('en-US', 'teh'),
+        { suggestions: ['the', 'tech'] },
+        'suggest_spelling',
+        { language: 'en-US', word: 'teh' },
+        ['the', 'tech'],
+      ],
+      [() => adapter.readEditorState('s'), state, 'read_editor_state', { sessionId: 's' }, state],
+      [
+        () => adapter.writeEditorState('s', state),
+        null,
+        'write_editor_state',
+        { sessionId: 's', state },
+        undefined,
+      ],
+      [
+        () => adapter.openExternalLink('https://example.org'),
+        null,
+        'open_external_link',
+        { url: 'https://example.org' },
+        undefined,
+      ],
+      [() => adapter.confirmClose(false), null, 'confirm_close', { close: false }, undefined],
+    ];
+    for (const [call, response, command, args, result] of calls) {
+      invoke.mockReset();
+      invoke.mockResolvedValueOnce(response);
+      expect(await call(), command).toEqual(result);
+      expect(invoke.mock.calls, command).toEqual([[command, args]]);
+    }
+  });
+
+  it('sends a channel to subscribe_app_events and ends the subscription', async () => {
+    const adapter = createTauriAdapter();
+    const received: AppEvent[] = [];
+    invoke.mockResolvedValueOnce({ subscriptionId: 'app-1' });
+    const unsubscribe = await adapter.subscribeAppEvents((event) => received.push(event));
+    const channel = tauri.FakeChannel.made[0]!;
+    expect(invoke.mock.calls).toEqual([['subscribe_app_events', { onEvent: channel }]]);
+    channel.deliver({ type: 'closeRequested' });
+    expect(received).toEqual([{ type: 'closeRequested' }]);
+    invoke.mockReset();
+    invoke.mockResolvedValueOnce(null);
+    await unsubscribe();
+    expect(invoke.mock.calls).toEqual([['unsubscribe_app_events', { subscriptionId: 'app-1' }]]);
   });
 
   it('passes an AdapterError from Rust to the caller with no change', async () => {

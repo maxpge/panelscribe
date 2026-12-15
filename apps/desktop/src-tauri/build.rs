@@ -44,6 +44,16 @@ const COMMANDS: &[&str] = &[
     // M1: events.
     "subscribe_project_events",
     "unsubscribe_project_events",
+    // M3: editor commands.
+    "take_snapshot_with_text",
+    "check_spelling",
+    "suggest_spelling",
+    "read_editor_state",
+    "write_editor_state",
+    "open_external_link",
+    "subscribe_app_events",
+    "unsubscribe_app_events",
+    "confirm_close",
 ];
 
 fn main() {

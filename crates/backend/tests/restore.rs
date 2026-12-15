@@ -664,6 +664,7 @@ fn store_input<'a>(root: &'a Path, cache: &'a BlobCache) -> SnapshotInput<'a> {
             ..LinkPolicy::default()
         },
         cache: Some(cache),
+        replace: None,
     }
 }
 

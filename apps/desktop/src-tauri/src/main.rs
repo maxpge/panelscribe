@@ -4,7 +4,9 @@
 // On Windows, a release build does not open a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_events;
 mod commands;
+mod editor_commands;
 #[cfg(test)]
 mod ipc_tests;
 #[cfg(target_os = "linux")]
@@ -20,7 +22,10 @@ use panelscribe_backend::appdata::AppData;
 use panelscribe_backend::clock::SystemClock;
 use panelscribe_backend::cloud::CloudContext;
 use panelscribe_backend::session::SessionManager;
-use tauri::{Manager, RunEvent, Runtime};
+use tauri::{Manager, RunEvent, Runtime, WindowEvent};
+
+use app_events::{AppEvents, CloseDecision};
+use editor_commands::LinkOpener;
 
 /// The time between two calls of `tick` (`docs/M1-DESIGN.md`, Section 11.4).
 const TICK_INTERVAL: Duration = Duration::from_secs(60);
@@ -46,9 +51,24 @@ fn main() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build());
-    let app = add_commands(builder, AppDataLocation::System, true)
-        .build(tauri::generate_context!())
-        .expect("the Tauri application did not start");
+    let context = tauri::generate_context!();
+    // Rule S4: the window goes only to the addresses of the application. Only a debug build loads the
+    // front end from the Vite server.
+    let dev_url = if cfg!(debug_assertions) {
+        context.config().build.dev_url.clone()
+    } else {
+        None
+    };
+    let builder = builder.plugin(editor_commands::navigation_plugin(dev_url));
+    let app = add_commands(
+        builder,
+        AppDataLocation::System,
+        true,
+        LinkOpener::system(),
+        AppEvents::default(),
+    )
+    .build(context)
+    .expect("the Tauri application did not start");
     app.run(|app, event| {
         if let RunEvent::Exit = event {
             // A final snapshot for each changed project, then the locks go.
@@ -57,21 +77,28 @@ fn main() {
     });
 }
 
-/// Add the dialog plugin, the state and the IPC commands. The IPC tests use the same function.
+/// Add the dialog plugin, the state, the close rule and the IPC commands. The IPC tests use the same
+/// function.
 ///
 /// `tick` starts the thread that calls `tick_all` each 60 s. The IPC tests do not start it.
 /// Tauri runs `setup` when the event loop starts. The IPC tests do not run the event loop, so a fixed
-/// folder gives the state immediately.
+/// folder gives the state immediately. `opener` opens the URLs of `open_external_link`. `events` holds
+/// the subscriptions of `subscribe_app_events`.
 fn add_commands<R: Runtime>(
     builder: tauri::Builder<R>,
     location: AppDataLocation,
     tick: bool,
+    opener: LinkOpener,
+    events: AppEvents,
 ) -> tauri::Builder<R> {
     let roots = project_roots::ProjectRoots::default();
     let builder = builder
         // Only Rust uses the dialog plugin. The frontend has no dialog permission.
         .plugin(tauri_plugin_dialog::init())
         .manage(roots.clone())
+        .manage(opener)
+        .manage(events)
+        .on_window_event(on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             commands::select_project_folder,
@@ -103,6 +130,15 @@ fn add_commands<R: Runtime>(
             session_commands::end_bulk_change,
             session_commands::subscribe_project_events,
             session_commands::unsubscribe_project_events,
+            editor_commands::take_snapshot_with_text,
+            editor_commands::check_spelling,
+            editor_commands::suggest_spelling,
+            editor_commands::read_editor_state,
+            editor_commands::write_editor_state,
+            editor_commands::open_external_link,
+            editor_commands::subscribe_app_events,
+            editor_commands::unsubscribe_app_events,
+            editor_commands::confirm_close,
         ]);
     match location {
         AppDataLocation::Fixed(folder) => builder.manage(new_manager(folder, &roots, tick)),
@@ -111,6 +147,36 @@ fn add_commands<R: Runtime>(
             app.manage(new_manager(folder, &roots, tick));
             Ok(())
         }),
+    }
+}
+
+/// The close rule of the main window (`docs/M3-DESIGN.md`, Section 7.7). If a front end subscribed
+/// to the app events, the close waits for `confirm_close`, for a maximum of 10 s.
+fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
+    let WindowEvent::CloseRequested { api, .. } = event else {
+        return;
+    };
+    if window.label() != "main" {
+        return;
+    }
+    let events = window.state::<AppEvents>().inner().clone();
+    if let CloseDecision::Wait { request } = events.close_requested() {
+        api.prevent_close();
+        let timer_window = window.clone();
+        let timer = std::thread::Builder::new()
+            .name("panelscribe-close".to_owned())
+            .spawn(move || {
+                std::thread::sleep(events.timeout());
+                if events.time_out(request) {
+                    // The close sends a new close request. The rule lets it pass.
+                    let _ = timer_window.close();
+                }
+            });
+        if timer.is_err() {
+            // Without the timer, the window must not wait for an answer that does not come. The
+            // second close request closes the window at once.
+            let _ = window.close();
+        }
     }
 }
 

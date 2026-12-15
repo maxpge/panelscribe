@@ -238,11 +238,15 @@ pub enum SnapshotKind {
     BeforeBulkRewrite,
     /// Before a restore.
     BeforeRestore,
+    /// Before the editor saves a file that is not canonical (`docs/M3-DESIGN.md`, Section 7.6).
+    BeforeSave,
+    /// Before the editor loads a new version of a file from the disk (`docs/M3-DESIGN.md`, Section 7.5).
+    BeforeLoad,
 }
 
 impl SnapshotKind {
     /// All kinds.
-    pub const ALL: [SnapshotKind; 7] = [
+    pub const ALL: [SnapshotKind; 9] = [
         SnapshotKind::Auto,
         SnapshotKind::Milestone,
         SnapshotKind::BeforeExport,
@@ -250,6 +254,8 @@ impl SnapshotKind {
         SnapshotKind::BeforeMigration,
         SnapshotKind::BeforeBulkRewrite,
         SnapshotKind::BeforeRestore,
+        SnapshotKind::BeforeSave,
+        SnapshotKind::BeforeLoad,
     ];
 
     /// The text of the kind, for example `before-restore`.
@@ -262,6 +268,8 @@ impl SnapshotKind {
             SnapshotKind::BeforeMigration => "before-migration",
             SnapshotKind::BeforeBulkRewrite => "before-bulk-rewrite",
             SnapshotKind::BeforeRestore => "before-restore",
+            SnapshotKind::BeforeSave => "before-save",
+            SnapshotKind::BeforeLoad => "before-load",
         }
     }
 
@@ -790,6 +798,10 @@ mod tests {
         }
         assert_eq!(SnapshotKind::parse("before"), None);
         assert!(SnapshotKind::BeforeRestore.is_before());
+        assert!(SnapshotKind::BeforeSave.is_before());
+        assert!(SnapshotKind::BeforeLoad.is_before());
+        assert_eq!(json!(SnapshotKind::BeforeSave), json!("before-save"));
+        assert_eq!(json!(SnapshotKind::BeforeLoad), json!("before-load"));
         assert!(!SnapshotKind::Milestone.is_before());
     }
 }

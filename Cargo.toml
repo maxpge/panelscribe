@@ -33,6 +33,10 @@ uuid = { version = "=1.29.3", features = ["v4"] }
 jiff = "=1.1.1"
 unicode-normalization = "=0.1.26"
 log = "=0.4.35"
+# M3: section editor (docs/M3-DESIGN.md, Section 15.4).
+spellbook = "=0.4.2"
+url = "=2.5.9"
+open = "=5.4.5"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -66,4 +70,8 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.sha1dc]
+opt-level = 3
+
+# The spell check tests check 20,000 words with a time limit (docs/M3-DESIGN.md, Section 15.4).
+[profile.dev.package.spellbook]
 opt-level = 3

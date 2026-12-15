@@ -74,3 +74,14 @@ export {
 } from './migrate/index.js';
 export type { MigrationFileChange, MigrationFiles, MigrationStep } from './migrate/index.js';
 export * from './markdown/index.js';
+// M3: the core loader of ProseMirror JSON (docs/M3-DESIGN.md Section 15.5). The editor loads each
+// document and each slice with these functions, never with the recursive Node.fromJSON.
+export { checkNode, nodeFromJson } from './markdown/prosemirror/load.js';
+// M3: the manuscript functions of the editor (docs/M3-DESIGN.md Sections 5.6, 8 and 15.5).
+export * from './manuscript/word-count.js';
+export * from './manuscript/outline.js';
+export * from './manuscript/export-changes.js';
+export { writeMarkdownFileUnchecked } from './manuscript/write-unchecked.js';
+// M3: the project dictionary (docs/FORMAT.md, dictionary.txt).
+export * from './spelling/project-dictionary.js';
+export * from './spelling/science-words.js';

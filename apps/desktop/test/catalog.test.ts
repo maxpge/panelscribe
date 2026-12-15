@@ -2,7 +2,9 @@
 import { checkText } from '@panelscribe/core';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { catalog } from '../src/text';
+import { textCatalog } from '../src/text';
+// The editor chunks add en/editor.json to the catalog. The test checks the full catalog.
+import '../src/text/editor';
 import { DESKTOP_ROOT, REPO_ROOT, listFiles, readJson, readText } from './helpers';
 
 const APP_JSON = join(REPO_ROOT, 'packages/core/src/ui-text/en/app.json');
@@ -13,6 +15,8 @@ const source = listFiles(join(DESKTOP_ROOT, 'src'))
   .join('\n');
 /** Each quoted string in the source that has the form of a catalog key. */
 const quoted = new Set([...source.matchAll(/'([a-z0-9_]+(?:\.[a-z0-9_]+)+)'/g)].map((m) => m[1]));
+
+const catalog = textCatalog();
 
 describe('the text catalog of the desktop user interface', () => {
   it('merges en/common.json and en/app.json with no problems', () => {

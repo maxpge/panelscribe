@@ -1,6 +1,6 @@
 # Panelscribe project format
 
-**Format version:** 1. **Status:** milestone M2b.
+**Format version:** 1. **Status:** milestone M3.
 
 This document describes the files of a Panelscribe project. It is the reference for the application, the CLI and the tests. The JSON Schemas in [`packages/core/schemas/`](../packages/core/schemas/) give the same rules in a form that a computer can read. If this document and a schema do not agree, the schema is correct. Report the difference as a bug.
 
@@ -29,6 +29,7 @@ x-growth-paper/
 |- tables/<id>/legend.md
 |- references/references.lock.json   # the reference lock file (Section 4.6)
 |- profiles/<id>/profile.yaml    # optional: a journal profile in the project (Section 4.7)
+|- dictionary.txt                # optional: the project dictionary (Section 4.8)
 |- supplement/notes.md           # Supplementary Notes (later milestone)
 |- exports/                      # output files; not part of the format
 +- .panelscribe/                 # application data; not part of the format
@@ -284,6 +285,26 @@ counters:
 
 With this profile, 2 Extended Data figures and 2 Supplementary figures become Figure S1 to Figure S4. A profile for Nature has 3 figure streams, for example `fig` (main), `ed-fig` (extended) and `supp-fig` (supplementary).
 
+### 4.8 `dictionary.txt` (M3)
+
+The project dictionary. The spell check accepts each word of this file in each spelling language ([`M3-DESIGN.md`](M3-DESIGN.md), Section 10.4). The file is optional. The co-authors share it with the project.
+
+```text
+# The words of the X growth paper
+organoid
+Panelscribe
+xenografted
+```
+
+- The file is UTF-8 with no byte order mark. Lines end with LF. The reader also accepts CRLF.
+- Each line has one word. A word has 1 to 64 characters and no white space. The reader removes the white space at the start and at the end of a line.
+- A line that starts with `#` is a comment. The reader ignores comments and empty lines.
+- The reader normalizes each word to NFC. It changes each U+2019 to an apostrophe (U+0027), because the spell check makes the same change in the text.
+- A word matches the same word, the word with a capital first letter, and the word in capital letters. Thus `organoid` matches `organoid`, `Organoid` and `ORGANOID`. `Panelscribe` matches `Panelscribe` and `PANELSCRIBE`, but not `panelscribe`.
+- The application adds a word as a new line before the first word that comes after it in UTF-16 code unit order. If no word comes after it, the new line goes at the end. The application does not move or remove other lines. It does not add a word that is already in the file. The file ends with LF.
+- The file has a maximum of 10,000 words and 512 KiB. The reader ignores the words after the limit.
+- If two co-authors change the file at the same time, a sync program can make a conflict copy. To merge the two files, keep all lines of both files. A duplicate word does no harm.
+
 ## 5. Rules between files
 
 `validateProjectFolder()` in `@panelscribe/core` does these checks. The CLI command `panelscribe validate` uses the same function. Each problem has a code, a severity, a path and a message key. The messages are in `packages/core/src/ui-text/en/common.json`.
@@ -324,6 +345,7 @@ With this profile, 2 Extended Data figures and 2 Supplementary figures become Fi
 | `lock.reserved_prefix` | warning | A citation key does not start with a reserved prefix. |
 | `citation_key.invalid` | error | Each citation key agrees with the Pandoc rule. |
 | `profile.*` | error | A complete profile has a stream for each kind and a label for each stream and counter. |
+| `dictionary.invalid_entry` | warning | Each word in `dictionary.txt` has 1 to 64 characters and no white space. The file has a maximum of 10,000 words and 512 KiB (Section 4.8). The parameter `line` gives the line number. |
 
 If a file has errors, the check does not use its data for the rules between files. This prevents a chain of problems from one error.
 
@@ -586,7 +608,7 @@ Panelscribe-Linked: 1
 | Trailer | Value |
 |---|---|
 | `Panelscribe-Format` | `1` |
-| `Panelscribe-Kind` | `auto`, `milestone`, `before-export`, `before-import`, `before-migration`, `before-bulk-rewrite` or `before-restore` |
+| `Panelscribe-Kind` | `auto`, `milestone`, `before-export`, `before-import`, `before-migration`, `before-bulk-rewrite`, `before-restore`, `before-save` or `before-load`. The editor makes `before-save` before the first save of a file that is not in canonical form, and before "Keep my version" of a conflict. It makes `before-load` before "Load the new version" (M3). A version of Panelscribe before M3 does not know these two kinds. It does not show such a snapshot, and it does not remove it (`crates/backend/src/history/mod.rs`, `list`). |
 | `Panelscribe-Name` | The milestone name, with no line break. Only milestones have this trailer. |
 | `Panelscribe-Time` | The snapshot time with milliseconds (UTC). |
 | `Panelscribe-Project` | The `project_id` at the time of the snapshot. |
@@ -764,6 +786,7 @@ The application data folder is on the local disk of the computer. The backend ge
    |- settings.json
    |- session.lock
    |- recovery.log
+   |- editor-state.json             # the last places of the cursor and the spelling language (M3)
    |- bulk-change.json              # only during a change of many files
    |- history/                      # the history store, if its location is "app_data"
    |- restored/<restoreId>/         # old linked files of a restore in a cloud folder (Section 12.5)
@@ -868,3 +891,33 @@ The first frame is a header. Then each frame is a record:
 
 `kind` is `migration`, `bulk-rewrite`, `import` or `restore`. The backend writes the file before a change of many files and removes it after the change. If the file exists when a project opens, the change did not end. Then the application tells the user and gives the snapshot from before the change.
 The retention keeps the snapshot of `snapshotId` while the file exists.
+
+### 13.6 `editor-state.json` (M3)
+
+```json
+{
+  "formatVersion": 1,
+  "spellingLanguage": "en-GB",
+  "files": {
+    "sections/introduction.md": {
+      "block": 12,
+      "offset": 40,
+      "blockHash": "9f2c01ab",
+      "at": "2026-12-14T09:30:00.123Z"
+    }
+  }
+}
+```
+
+The editor keeps the last place of the cursor in each file and the spelling language here ([`M3-DESIGN.md`](M3-DESIGN.md), Section 11). The file is on the computer only. It contains no text of the manuscript.
+
+| Field | Meaning |
+|---|---|
+| `spellingLanguage` | `en-US`, `en-GB` or `null`. With `null`, the application uses the language of the system. |
+| `files` | One entry for each file, with the path relative to the project root as the key. Paths use `/`. |
+| `block` | The index of the top-level block of the text, from 0. |
+| `offset` | The text offset in the block. |
+| `blockHash` | The FNV-1a hash (32 bits) of the first 200 UTF-16 code units of the text of the block, as 8 lowercase hexadecimal digits. The hash input is the UTF-8 bytes of these code units. The UTF-8 encoder changes a single surrogate at the end to U+FFFD. |
+| `at` | The time of the last change of the place (UTC). |
+
+`files` has a maximum of 500 entries. The backend removes the entries with the oldest `at` first. The file has a maximum of 256 KiB. If the file is not valid, the backend uses an empty state and replaces the file at the next write.

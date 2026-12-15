@@ -15,6 +15,18 @@ export const text = createTranslator(
   mergeCatalogs({ common: readCatalogFile('common'), app: readCatalogFile('app') }),
 );
 
+/**
+ * The text of the editor (en/editor.json). The editor chunks add these keys at run time
+ * (apps/desktop/src/text/editor.ts). The e2e tests of the editor use this translator.
+ */
+export const editorText = createTranslator(
+  mergeCatalogs({
+    common: readCatalogFile('common'),
+    app: readCatalogFile('app'),
+    editor: readCatalogFile('editor'),
+  }),
+);
+
 /** The values of the example project in fixtures/projects/minimal. */
 export const EXAMPLE = {
   folder: 'x-growth-paper',
@@ -34,6 +46,18 @@ export interface PageMockControls {
   readLinkedFile(absolutePath: string): string | null;
   readFile(path: string): string | null;
   readRestoredFile(relativePath: string): string | null;
+  /** Read a file of a snapshot (M3: the before-save and before-load snapshots of a conflict). */
+  readSnapshotFile(snapshotId: string, path: string): string | null;
+  /** The next calls of a method fail (M3: the "Cannot save" paths). */
+  failNext(method: string, count?: number, error?: unknown): void;
+  /** The user closes the window (M3: Section 7.7). */
+  requestClose(): void;
+  /** The state of the window: the close requests, the answers and the closed flag. */
+  windowState(): { closeRequests: number; answers: boolean[]; closed: boolean };
+  /** The URLs that openExternalLink() opened, in order. */
+  openedLinks(): string[];
+  /** The calls of recordEdit(), takeSnapshotWithText() and writeProjectFile(), in order. */
+  writeCalls(): { method: string; path: string; length: number }[];
 }
 
 declare global {
@@ -136,4 +160,68 @@ export async function showInspectorTab(page: Page, tab: string): Promise<void> {
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
   await page.getByRole('tab', { name: tab }).click();
   await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Editor helpers (M3, docs/M3-DESIGN.md Sections 16.2)
+// ---------------------------------------------------------------------------------------------
+
+/** Open the example project and wait for the editor sessions to be ready. */
+export async function openEditorProject(page: Page, scenario?: string): Promise<void> {
+  await page.goto(scenario === undefined ? '/' : `/?mockScenario=${scenario}`);
+  await expect(page.getByRole('banner')).toBeVisible();
+  await page.getByRole('button', { name: text('start.open'), exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: EXAMPLE.title })).toBeVisible();
+}
+
+/** Open a section screen from the navigator. The button also shows the word count, so no exact match. */
+export async function openSection(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('navigation', { name: text('nav.label') })
+    .getByRole('button', { name })
+    .first()
+    .click();
+  await expect(page.getByTestId('section-screen')).toBeVisible();
+}
+
+/** Open a Result from the navigator results list (the n-th result, counted from 1). */
+export async function openResultByNumber(page: Page, number: number): Promise<void> {
+  await page
+    .getByRole('navigation', { name: text('nav.label') })
+    .locator('.nav-result')
+    .nth(number - 1)
+    .click();
+  await expect(page.getByTestId('result-text')).toBeVisible();
+}
+
+/** The editor text element. */
+export function editorBox(page: Page): ReturnType<Page['locator']> {
+  return page.locator('.ps-editor');
+}
+
+/** Wait until the editor of a section is ready and give it the focus. The cursor goes to the end. */
+export async function focusEditorEnd(page: Page): Promise<void> {
+  const editor = editorBox(page);
+  await expect(editor).toBeVisible();
+  await editor.click();
+  await page.keyboard.press('Control+End');
+}
+
+/** Read a project file from the mock adapter, or null if it does not exist. */
+export async function readMockFileOrNull(page: Page, path: string): Promise<string | null> {
+  return page.evaluate((file) => window.__panelscribeMock?.readFile(file) ?? null, path);
+}
+
+/** Simulate a different program that removes a project file. */
+export async function externalDelete(page: Page, path: string): Promise<void> {
+  await page.evaluate((file) => window.__panelscribeMock?.externalDelete(file), path);
+}
+
+/** The state of the editor window (M3: Section 7.7). */
+export async function windowState(
+  page: Page,
+): Promise<{ closeRequests: number; answers: boolean[]; closed: boolean }> {
+  const state = await page.evaluate(() => window.__panelscribeMock?.windowState());
+  if (state === undefined) throw new Error('The mock adapter has no window state.');
+  return state;
 }

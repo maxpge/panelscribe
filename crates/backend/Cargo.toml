@@ -20,6 +20,8 @@ uuid.workspace = true
 jiff.workspace = true
 unicode-normalization.workspace = true
 log.workspace = true
+spellbook.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

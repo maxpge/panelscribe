@@ -106,6 +106,7 @@ describe('createMockAdapter', () => {
     // The list of the root shows the folder .panelscribe of the history store (docs/IPC.md, Section 1.1).
     expect(await list(MOCK_PROJECT_ROOT, '')).toEqual([
       '.panelscribe',
+      'dictionary.txt',
       'figures',
       'panelscribe.yaml',
       'references',

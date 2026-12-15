@@ -1,0 +1,12 @@
+format_version: 1
+project_id: 7d1c5b2e-4a3f-4c8d-9e6b-2f0a1c3d5e7f
+title: "Hostile <script>window.__pwned = 30</script> paper <img src=x onerror=window.__pwned=31>"
+authors:
+  - name: "Eve <b onmouseover=window.__pwned=32>Example</b>"
+    affiliations:
+      - "<iframe src=javascript:window.__pwned=33></iframe>"
+profile: nature
+sections: [introduction, results, discussion]
+story: [hostile]
+__proto__:
+  polluted: yes

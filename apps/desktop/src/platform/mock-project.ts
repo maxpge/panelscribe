@@ -8,14 +8,14 @@ export type MockFile = { kind: 'text'; text: string } | { kind: 'binary'; url: s
 const FIXTURE_PREFIX = '../../../../fixtures/projects/minimal/';
 
 const textFiles = import.meta.glob<string>(
-  '../../../../fixtures/projects/minimal/**/*.{yaml,yml,md,json,csv}',
+  '../../../../fixtures/projects/minimal/**/*.{yaml,yml,md,json,csv,txt}',
   { query: '?raw', import: 'default', eager: true },
 );
 
 const binaryFiles = import.meta.glob<string>(
   [
     '../../../../fixtures/projects/minimal/**/*',
-    '!../../../../fixtures/projects/minimal/**/*.{yaml,yml,md,json,csv}',
+    '!../../../../fixtures/projects/minimal/**/*.{yaml,yml,md,json,csv,txt}',
   ],
   { query: '?url', import: 'default', eager: true },
 );

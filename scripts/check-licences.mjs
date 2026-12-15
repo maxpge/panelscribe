@@ -5,12 +5,17 @@
 // - npm: the production packages of all workspaces ("npm ls --omit=dev --all --json --long").
 // - Rust: the normal and build dependencies of the Cargo workspace ("cargo metadata").
 //   Dev-dependencies are not in the installers. Thus the check ignores them.
+// - Data files: the dictionaries of the spell check in crates/backend/dictionaries/. The table of
+//   the README in that folder gives the source, the version and the SHA-256 of each file. The check
+//   compares the SHA-256 values, because a change of a dictionary needs a decision of the lead
+//   (docs/M3-DESIGN.md, Section 10.6).
 //
 // The script stops with exit code 1 if a licence is not on the allowlist and no override applies.
 // Use --write-notices to write THIRD_PARTY_NOTICES.md.
 // This check is not legal advice.
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +26,7 @@ const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OVERRIDES_FILE = join(REPO_ROOT, 'scripts', 'licence-overrides.json');
 const NOTICES_FILE = join(REPO_ROOT, 'THIRD_PARTY_NOTICES.md');
 const SIDECARS_FILE = join(REPO_ROOT, 'sidecars.json');
+const DICTIONARY_FOLDER = 'crates/backend/dictionaries';
 
 const HELP = `Usage: node scripts/check-licences.mjs [options]
 
@@ -37,6 +43,7 @@ Options:
  *   licence: string | null, override: Override | null, workspace: boolean }} Dependency
  * @typedef {{ name: string, versions: string[], declared: string, licence: string, reason: string,
  *   source: string }} Override
+ * @typedef {{ path: string, source: string, version: string, sha256: string }} DataFile
  */
 
 /**
@@ -189,6 +196,41 @@ function readOverrides() {
   return overrides;
 }
 
+/**
+ * Read the data files from the table of the README of the dictionary folder. Compare the SHA-256 of
+ * each file with the table.
+ * @returns {{ files: DataFile[], problems: string[] }}
+ */
+function dataFiles() {
+  const folder = join(REPO_ROOT, DICTIONARY_FOLDER);
+  const readme = join(folder, 'README.md');
+  /** @type {DataFile[]} */
+  const files = [];
+  /** @type {string[]} */
+  const problems = [];
+  if (!existsSync(readme)) return { files, problems };
+  for (const line of readFileSync(readme, 'utf8').split('\n')) {
+    const match = /^\| `([^`]+)` \| (.+?) \| ([^|]+?) \| `([0-9a-f]{64})` \|$/.exec(line);
+    if (match === null) continue;
+    const [, name, source, version, sha256] = /** @type {string[]} */ (match);
+    const path = `${DICTIONARY_FOLDER}/${name}`;
+    files.push({ path, source, version, sha256 });
+    const file = join(folder, name);
+    if (!existsSync(file)) {
+      problems.push(`${path}: The file does not exist. The README of the folder lists it.`);
+      continue;
+    }
+    const actual = createHash('sha256').update(readFileSync(file)).digest('hex');
+    if (actual !== sha256) {
+      problems.push(
+        `${path}: The SHA-256 is not the value of the README. A change of a dictionary file needs a decision of the lead.`,
+      );
+    }
+  }
+  if (files.length === 0) problems.push(`${DICTIONARY_FOLDER}/README.md: The table has no files.`);
+  return { files, problems };
+}
+
 /** @param {string} text */
 const cell = (text) => text.replace(/\|/g, '\\|');
 
@@ -203,8 +245,9 @@ const sentenceLines = (text) => text.split(/(?<=\.)\s+(?=[A-Z])/);
  * @param {Dependency[]} npm
  * @param {Dependency[] | null} cargo
  * @param {{ npm: Override[], cargo: Override[] }} overrides
+ * @param {DataFile[]} data
  */
-function noticesText(npm, cargo, overrides) {
+function noticesText(npm, cargo, overrides, data) {
   const sidecars = JSON.parse(readFileSync(SIDECARS_FILE, 'utf8'));
   const pandoc = sidecars.pandoc ?? {};
   const typst = sidecars.typst ?? {};
@@ -307,6 +350,32 @@ function noticesText(npm, cargo, overrides) {
     'MIT, BSD and Apache-2.0 need the copyright notice and the licence text in each copy. **Task for M9:** add a file with the full licence texts of all packages in sections 2 and 3 to each installer.',
     '',
   );
+  if (data.length > 0) {
+    const licenceFiles = data.filter((file) => /\/LICENSE[^/]*\.txt$/.test(file.path));
+    lines.push(
+      '## 6. Data files',
+      '',
+      'The Rust backend contains the dictionaries of the spell check (`crates/backend/dictionaries/`). The files are copies with no change. The licence check compares the SHA-256 of each file with this table.',
+      '',
+      '| File | Source | Version | SHA-256 |',
+      '|---|---|---|---|',
+      ...data.map(
+        (file) =>
+          `| \`${file.path}\` | ${cell(file.source)} | ${cell(file.version)} | \`${file.sha256}\` |`,
+      ),
+      '',
+      '- The dictionaries are the SCOWL dictionaries en_US and en_GB-ise of 2020-12-07 (SCOWL size 60).',
+      '- The npm field `license` of the packages is `(MIT AND BSD)`. This is not a valid SPDX expression. The licence files give the copyright notices and the conditions of SCOWL, Ispell, the UK English word list (UKACD) and WordNet.',
+      '- The notices and the full licence texts must stay with each copy. The UKACD notice must show prominently. The About screen of Panelscribe shows it.',
+      '- The Ispell licence asks for a mark on modified versions. Thus the files stay unchanged.',
+      '- **Task for M9.** Add the licence files to each installer.',
+      '',
+    );
+    for (const file of licenceFiles) {
+      const text = readFileSync(join(REPO_ROOT, file.path), 'utf8').replace(/\s+$/, '');
+      lines.push(`### ${file.path.split('/').pop()}`, '', '```text', text, '```', '');
+    }
+  }
   return lines.join('\n');
 }
 
@@ -376,13 +445,15 @@ function main() {
     }
   }
   const unused = [...overrides.npm, ...overrides.cargo].filter((entry) => !used.has(entry));
+  const data = dataFiles();
+  problems.push(...data.problems);
 
   if (values['write-notices']) {
-    writeFileSync(NOTICES_FILE, noticesText(npm, cargo, overrides));
+    writeFileSync(NOTICES_FILE, noticesText(npm, cargo, overrides, data.files));
     notes.push(`The script wrote ${NOTICES_FILE}.`);
   } else if (
     !existsSync(NOTICES_FILE) ||
-    readFileSync(NOTICES_FILE, 'utf8') !== noticesText(npm, cargo, overrides)
+    readFileSync(NOTICES_FILE, 'utf8') !== noticesText(npm, cargo, overrides, data.files)
   ) {
     notes.push(
       'THIRD_PARTY_NOTICES.md does not agree with the dependencies. Run "node scripts/check-licences.mjs --write-notices".',
@@ -396,6 +467,7 @@ function main() {
           ok: problems.length === 0,
           npmCount: npm.length,
           cargoCount: cargo?.length ?? null,
+          dataFileCount: data.files.length,
           licences: Object.fromEntries([...counts].sort((a, b) => b[1] - a[1])),
           overridesUsed: [...used].map((entry) => entry.name),
           overridesNotUsed: unused.map((entry) => entry.name),
@@ -411,6 +483,7 @@ function main() {
 
   console.log(`npm: ${npm.length} production packages.`);
   if (cargo !== null) console.log(`Cargo: ${cargo.length} crates (normal and build dependencies).`);
+  console.log(`Data files: ${data.files.length} files in ${DICTIONARY_FOLDER}.`);
   console.log('');
   console.log('Licences:');
   for (const [licence, count] of [...counts].sort(

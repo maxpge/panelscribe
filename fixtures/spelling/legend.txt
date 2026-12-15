@@ -1,0 +1,17 @@
+Figure 2. Tumour growth needs X.
+
+Panel a shows the tumour volume over 21 days after the induction in Kras and Trp53 mutant mice with X (control, black) and with no X (knockout, red). Each line shows the mean of 8 mice per group, and the error bars show the standard error of the mean. Tumours were measured every 3 days with calipers, and the volume was calculated as length times width squared divided by 2. We used a two-way analysis of variance with repeated measures, followed by a correction for multiple comparisons.
+
+Panel b shows the tumour weight at day 21. Each dot is one tumour. The horizontal lines show the median and the interquartile range. We used a two-sided Mann–Whitney test.
+
+Panel c shows the Kaplan–Meier survival curves of the mice of panel a. The tick marks show censored mice. We used a log-rank test. The numbers of mice at risk are under the curves.
+
+Panel d shows representative sections of tumours stained with haematoxylin and eosin and with antibodies against Ki67 and cleaved caspase-3. The scale bars are 100 µm. The insets show the boxed regions at a higher magnification. The arrowheads point to apoptotic cells.
+
+Panel e shows the quantification of the Ki67-positive nuclei and of the cleaved caspase-3-positive cells in ten fields of each tumur. Each dot is one tumour. The bars show the mean plus or minus the standard deviation. We used an unpaired two-sided t-test with a correction for unequal variance.
+
+Panel f shows immunoblots of lysates of three cell lines that express a control short hairpin RNA or one of two short hairpin RNAs against X. The membranes were probed for X, phospho-ERK, total ERK and actin as a loading control. The molecular weight markers are on the left.
+
+Panel g shows the oxygen consumption rate of the cells of panel f in a mitochondrial stress test. The cells received the inhibitors at the times that the arrows show. The membrane potential of the mitochondira was measured in parallel wells.
+
+Panel h shows the volume of subcutaneous xenografts of the second model, with ten mice per group. The source data for all panels are in the Source Data file. The investigators were blinded to the group allocation during the measurments and the analysis. The mice were assigned to the groups at random, and the analysis included all the mice that completed the treatment.

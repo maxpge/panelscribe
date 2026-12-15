@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-subscribe-app-events"
+description = "Enables the subscribe_app_events command without any pre-configured scope."
+commands.allow = ["subscribe_app_events"]
+
+[[permission]]
+identifier = "deny-subscribe-app-events"
+description = "Denies the subscribe_app_events command without any pre-configured scope."
+commands.deny = ["subscribe_app_events"]

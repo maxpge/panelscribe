@@ -1,0 +1,2 @@
+group,"<img src=x onerror=window.__pwned=21>",__proto__
+control,8,<script>window.__pwned=22</script>

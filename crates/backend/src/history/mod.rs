@@ -182,6 +182,18 @@ pub struct SnapshotInput<'a> {
     pub links: LinkPolicy,
     /// The blob cache of the session.
     pub cache: Option<&'a BlobCache>,
+    /// A file that the snapshot stores with given bytes (`docs/M3-DESIGN.md`, Section 15.1). The
+    /// snapshot never reads this path from the disk. The path can be absent on the disk.
+    pub replace: Option<ReplacedFile<'a>>,
+}
+
+/// A project file with given bytes for a snapshot.
+#[derive(Debug, Clone, Copy)]
+pub struct ReplacedFile<'a> {
+    /// The normalized relative path with `/` separators.
+    pub path: &'a str,
+    /// The bytes that the snapshot stores for the path.
+    pub bytes: &'a [u8],
 }
 
 /// The history store.
@@ -315,7 +327,17 @@ impl HistoryStore {
         // The project files that the snapshot stores: the path, the execute bit and the read check.
         let mut read_files: Vec<(String, bool, usize)> = Vec::new();
 
+        // The replaced file is not read from the disk. A skip of the path on the disk does not apply.
+        let replaced_path = input.replace.map(|replace| replace.path);
+        let mut replaced_executable = false;
+        if let Some(replaced) = replaced_path {
+            skipped.retain(|file| file.path != replaced);
+        }
         for item in walk.files() {
+            if replaced_path == Some(item.relative.as_str()) {
+                replaced_executable = is_executable(&item.metadata);
+                continue;
+            }
             let path = input.root.join(&item.relative);
             if is_cloud_placeholder(&item.metadata) {
                 skipped.push(SkippedFile {
@@ -404,6 +426,24 @@ impl HistoryStore {
                 TreeFile {
                     blob: stored.blob,
                     executable,
+                },
+            ));
+        }
+        if let Some(replace) = input.replace {
+            let blob = writer.write_blob(replace.bytes)?;
+            let size = replace.bytes.len() as u64;
+            if size > input.warn_above {
+                large_files.push(LargeFile {
+                    path: replace.path.to_owned(),
+                    size,
+                    stored: true,
+                });
+            }
+            files.push((
+                replace.path.to_owned(),
+                TreeFile {
+                    blob,
+                    executable: replaced_executable,
                 },
             ));
         }
@@ -1611,6 +1651,7 @@ mod tests {
                 ..LinkPolicy::default()
             },
             cache: None,
+            replace: None,
         }
     }
 

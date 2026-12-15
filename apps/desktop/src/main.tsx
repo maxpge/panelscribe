@@ -1,5 +1,7 @@
 // The entry point of the user interface.
 
+// This import must stay the first import (rule S9).
+import './freeze';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

@@ -56,9 +56,17 @@ import {
   parentPath,
   reservedPathError,
 } from './mock-paths';
-import { MOCK_PROJECT_FILES, type MockFile } from './mock-project';
+import type { MockFile } from './mock-project';
+import { scenarioFiles } from './mock-scenarios';
+import { createMockSpelling } from './mock-spelling';
 import { sha256Text, utf8Length } from './sha256';
-import type { DesktopAdapter } from './types';
+import {
+  emptyEditorState,
+  type AppEvent,
+  type DesktopAdapter,
+  type EditorStateFile,
+  type TextSnapshotKind,
+} from './types';
 
 export { normalizeProjectPath } from './mock-paths';
 
@@ -83,6 +91,13 @@ export const MOCK_SCENARIOS = [
   'conflict-copy',
   'shared-id',
   'read-only-locked',
+  // M3 (docs/M3-DESIGN.md Section 16.3, mock-scenarios.ts).
+  'rich',
+  'large',
+  'limits',
+  'hostile',
+  'manylabels',
+  'spellcheck',
 ] as const;
 export type MockScenario = (typeof MOCK_SCENARIOS)[number];
 
@@ -111,7 +126,82 @@ export interface MockAdapterOptions {
   random?: () => number;
   /** The time from a simulated change to its event, in milliseconds. The default is 50. */
   eventDelayMs?: number;
+  /**
+   * The storage for editor-state.json. A reload of the page keeps the state (docs/M3-DESIGN.md Section 11).
+   * The default is window.sessionStorage if it exists. Null keeps the state in memory only.
+   */
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** The time after a close request with no answer before the window closes. The default is 10,000 ms. */
+  closeTimeoutMs?: number;
 }
+
+/** The mock spell check knows the words of the project files of this length or less. */
+const SPELLING_SOURCE_LIMIT = 1024 * 1024;
+
+/** The maximum size of editor-state.json in bytes (FORMAT.md, Section 13.6). */
+export const MAX_EDITOR_STATE_BYTES = 256 * 1024;
+/** The maximum number of files in editor-state.json. The oldest entries go first. */
+export const MAX_EDITOR_STATE_FILES = 500;
+/** The maximum length of a URL for openExternalLink() (docs/M3-DESIGN.md rule S3). */
+export const MAX_LINK_LENGTH = 2048;
+
+const BLOCK_HASH_PATTERN = /^[0-9a-f]{8}$/;
+
+/**
+ * Check the content of editor-state.json as the backend does. Return the state with at most 500 files
+ * (the entries with the oldest time go first), or null if the state is not valid.
+ */
+export function normalizeEditorState(value: unknown): EditorStateFile | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (record.formatVersion !== 1) return null;
+  const language = record.spellingLanguage;
+  if (language !== null && language !== 'en-US' && language !== 'en-GB') return null;
+  const files = record.files;
+  if (files === null || typeof files !== 'object' || Array.isArray(files)) return null;
+  const entries: [string, EditorStateFile['files'][string]][] = [];
+  for (const [path, place] of Object.entries(files as Record<string, unknown>)) {
+    if (normalizeProjectPath(path) !== path || path === '') return null;
+    if (place === null || typeof place !== 'object') return null;
+    const item = place as Record<string, unknown>;
+    const { block, offset, blockHash, at } = item;
+    if (!Number.isSafeInteger(block) || (block as number) < 0) return null;
+    if (!Number.isSafeInteger(offset) || (offset as number) < 0) return null;
+    if (typeof blockHash !== 'string' || !BLOCK_HASH_PATTERN.test(blockHash)) return null;
+    if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
+    entries.push([path, { block: block as number, offset: offset as number, blockHash, at }]);
+  }
+  entries.sort(([, a], [, b]) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  return {
+    formatVersion: 1,
+    spellingLanguage: language,
+    files: Object.fromEntries(entries.slice(0, MAX_EDITOR_STATE_FILES)),
+  };
+}
+
+/**
+ * Check a URL for openExternalLink() as the backend does (docs/M3-DESIGN.md rule S3). Return the parsed
+ * URL text, or throw the error "link.invalid".
+ */
+export function checkExternalUrl(url: string): string {
+  const invalid = (): AdapterError =>
+    adapterError('link.invalid', 'error.link_invalid', { url: [...url].slice(0, 200).join('') });
+  if (url.length > MAX_LINK_LENGTH) throw invalid();
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw invalid();
+  }
+  if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) throw invalid();
+  if (parsed.username !== '' || parsed.password !== '') throw invalid();
+  if (parsed.protocol !== 'mailto:' && parsed.hostname === '') throw invalid();
+  return parsed.href;
+}
+
+const TEXT_SNAPSHOT_KINDS: readonly TextSnapshotKind[] = ['before-save', 'before-load'];
+/** The files that takeSnapshotWithText() accepts: a Markdown file in sections/ or results/. */
+const SNAPSHOT_TEXT_PATH = /^(?:sections|results)\/[^/]+\.md$/;
 
 /** Functions that simulate a different program. The browser build makes them available as window.__panelscribeMock. */
 export interface MockControls {
@@ -138,6 +228,53 @@ export interface MockControls {
    * project in a sync folder. Return null if it does not exist or is not text.
    */
   readRestoredFile(path: string): string | null;
+  /** Read a file of a snapshot. Return null if the snapshot or the file does not exist, or if it is not text. */
+  readSnapshotFile(snapshotId: string, path: string): string | null;
+  /**
+   * The next calls of a method fail with the error, or with "io.failed" if no error is given.
+   * Use it to test the "Cannot save" paths (docs/M3-DESIGN.md Section 7.2 and 7.6).
+   */
+  failNext(method: MockFailingMethod, count?: number, error?: AdapterError): void;
+  /**
+   * The user closes the window (docs/M3-DESIGN.md Section 7.7). With a subscriber of the app events, the
+   * window stays open until confirmClose() or 10 s. With no subscriber, the window closes at once.
+   */
+  requestClose(): void;
+  /** The state of the window: the close requests, the answers of confirmClose() and the closed flag. */
+  windowState(): MockWindowState;
+  /** The URLs that openExternalLink() opened, in order. */
+  openedLinks(): string[];
+  /**
+   * The calls of recordEdit(), takeSnapshotWithText() and writeProjectFile(), in order. A test uses
+   * them to make sure that an open with no edit writes nothing (docs/M3-DESIGN.md Section 7.1).
+   */
+  writeCalls(): MockWriteCall[];
+}
+
+/** One call of a method that writes (MockControls.writeCalls). */
+export interface MockWriteCall {
+  method: 'recordEdit' | 'takeSnapshotWithText' | 'writeProjectFile';
+  path: string;
+  /** The length of the text of the call. */
+  length: number;
+}
+
+/** The adapter methods that MockControls.failNext() can make fail. */
+export type MockFailingMethod =
+  | 'takeSnapshotWithText'
+  | 'writeProjectFile'
+  | 'recordEdit'
+  | 'readProjectText'
+  | 'checkSpelling'
+  | 'writeEditorState';
+
+/** The state of the window of the mock adapter. */
+export interface MockWindowState {
+  closeRequests: number;
+  /** The arguments of each confirmClose() call. */
+  answers: boolean[];
+  /** True after a close. The mock page stays usable; this flag only records the close. */
+  closed: boolean;
 }
 
 /** The mock adapter. */
@@ -451,7 +588,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
     `${hex(8)}-${hex(4)}-4${hex(3)}-${'89ab'[Math.floor(random() * 4)] ?? '8'}${hex(3)}-${hex(12)}`;
 
   // The project files, the empty folders and the files outside the project.
-  const files = new Map<string, MockFile>(options.files ?? MOCK_PROJECT_FILES);
+  const files = new Map<string, MockFile>(options.files ?? scenarioFiles(scenario));
   const folders = new Set<string>();
   const outside = new Map<string, MockFile>(
     options.outsideFiles ?? [
@@ -474,6 +611,37 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
   let panelscribeFolder = false;
   const cloud: CloudFolderInfo | null =
     scenario === 'cloud' ? { provider: 'dropbox', syncRoot: '/mock' } : null;
+
+  // M3: the spell check, editor-state.json, the links and the window (docs/M3-DESIGN.md Section 15).
+  // The words of the large files of the scenario "limits" are not necessary. Their scan takes time.
+  const spelling = createMockSpelling(
+    [...files.values()].flatMap((file) =>
+      file.kind === 'text' && file.text.length <= SPELLING_SOURCE_LIMIT ? [file.text] : [],
+    ),
+  );
+  const storage =
+    options.storage === undefined
+      ? typeof sessionStorage === 'undefined'
+        ? null
+        : sessionStorage
+      : options.storage;
+  const editorStates = new Map<string, EditorStateFile>();
+  const appListeners = new Map<string, (event: AppEvent) => void>();
+  const windowState: MockWindowState = { closeRequests: 0, answers: [], closed: false };
+  let closeTimer: ReturnType<typeof setTimeout> | null = null;
+  const closeTimeout = options.closeTimeoutMs ?? 10_000;
+  const links: string[] = [];
+  const writeCalls: MockWriteCall[] = [];
+  const failures = new Map<MockFailingMethod, { count: number; error: AdapterError }>();
+
+  /** Throw the planned error of a method, if one is left. */
+  function planned(method: MockFailingMethod): void {
+    const failure = failures.get(method);
+    if (failure === undefined || failure.count <= 0) return;
+    failure.count -= 1;
+    if (failure.count === 0) failures.delete(method);
+    throw failure.error;
+  }
 
   const recent: RecentProject[] = [];
   const startTime = clock();
@@ -1049,7 +1217,56 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
       const file = restored.get(path);
       return file?.kind === 'text' ? file.text : null;
     },
+    readSnapshotFile(snapshotId, path) {
+      const found = snapshots.find((item) => item.info.snapshotId === snapshotId);
+      const file = found?.files.get(controlPath(path));
+      return file?.kind === 'text' ? file.text : null;
+    },
+    failNext(method, count = 1, error) {
+      failures.set(method, {
+        count,
+        error: error ?? adapterError('io.failed', 'error.io_failed', { path: method }),
+      });
+    },
+    requestClose() {
+      windowState.closeRequests += 1;
+      if (appListeners.size === 0 || closeTimer !== null) {
+        // No subscriber, or a second request during the wait: the window closes at once.
+        closeWindow();
+        return;
+      }
+      closeTimer = setTimeout(closeWindow, closeTimeout);
+      for (const listener of [...appListeners.values()]) listener({ type: 'closeRequested' });
+    },
+    windowState: () => ({ ...windowState, answers: [...windowState.answers] }),
+    openedLinks: () => [...links],
+    writeCalls: () => writeCalls.map((call) => ({ ...call })),
   };
+
+  function closeWindow(): void {
+    if (closeTimer !== null) clearTimeout(closeTimer);
+    closeTimer = null;
+    windowState.closed = true;
+  }
+
+  /** The key of the editor state of the open project in the storage. */
+  function editorStateKey(target: Session): string {
+    return `panelscribe.mock.editorState.${target.info.projectId ?? 'none'}`;
+  }
+
+  function loadEditorState(target: Session): EditorStateFile {
+    const key = editorStateKey(target);
+    const kept = editorStates.get(key);
+    if (kept !== undefined) return kept;
+    let stored: unknown;
+    try {
+      const text = storage?.getItem(key) ?? null;
+      stored = text === null ? null : JSON.parse(text);
+    } catch {
+      stored = null;
+    }
+    return normalizeEditorState(stored) ?? emptyEditorState();
+  }
 
   // -------------------------------------------------------------------------
   // The adapter.
@@ -1133,6 +1350,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
       run((): TextFile => {
         requireSession(sessionId);
         const path = resolve(relativePath);
+        planned('readProjectText');
         const file = files.get(path);
         if (file === undefined)
           throw pathError('path.not_found', 'error.path_not_found', relativePath);
@@ -1158,6 +1376,8 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
           });
         }
         requireWrite(target);
+        writeCalls.push({ method: 'writeProjectFile', path, length: text.length });
+        planned('writeProjectFile');
         const conflict =
           (condition.kind === 'absent' && current !== undefined) ||
           (condition.kind === 'hash' &&
@@ -1180,6 +1400,8 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
           });
         }
         requireWrite(target);
+        writeCalls.push({ method: 'recordEdit', path, length: text.length });
+        planned('recordEdit');
         pendingEdits.set(path, { editId: hex(16), path, recordedAt: iso(now()), baseHash, text });
       }),
 
@@ -1459,6 +1681,90 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockAdapter
         bulk = null;
         target.info = sessionInfo(target.info.sessionId);
         return target.info;
+      }),
+
+    takeSnapshotWithText: (sessionId, relativePath, text, kind) =>
+      run((): SnapshotResult => {
+        const target = requireSession(sessionId);
+        const path = resolve(relativePath);
+        if (!SNAPSHOT_TEXT_PATH.test(path))
+          throw adapterError('input.invalid', 'error.input_invalid', { field: 'relativePath' });
+        if (!TEXT_SNAPSHOT_KINDS.includes(kind))
+          throw adapterError('input.invalid', 'error.input_invalid', { field: 'kind' });
+        if (typeof text !== 'string' || utf8Length(text) > MAX_TEXT_BYTES)
+          throw adapterError('input.invalid', 'error.input_invalid', { field: 'text' });
+        requireHistory(target);
+        requireHistoryAccess(target);
+        writeCalls.push({ method: 'takeSnapshotWithText', path, length: text.length });
+        planned('takeSnapshotWithText');
+        // The snapshot has the project files, but the path has the given text. The disk does not change.
+        const copy = new Map(files);
+        copy.set(path, { kind: 'text', text });
+        const { notStored } = collectLinked(copy);
+        const made = addSnapshot(kind, null, copy, now());
+        emit({ type: 'historyChanged', sessionId, reason: 'snapshot' });
+        return {
+          snapshot: made.info,
+          created: true,
+          largeFiles: [],
+          linkedFilesNotStored: notStored,
+          skippedFiles: [],
+        };
+      }),
+
+    checkSpelling: (language, words) =>
+      run(() => {
+        planned('checkSpelling');
+        return spelling.check(language, words);
+      }),
+
+    suggestSpelling: (language, word) => run(() => spelling.suggest(language, word)),
+
+    readEditorState: (sessionId) =>
+      run(() => structuredClone(loadEditorState(requireSession(sessionId)))),
+
+    writeEditorState: (sessionId, state) =>
+      run(() => {
+        const target = requireSession(sessionId);
+        const normalized = normalizeEditorState(state);
+        if (normalized === null)
+          throw adapterError('input.invalid', 'error.input_invalid', { field: 'state' });
+        const text = JSON.stringify(normalized);
+        if (utf8Length(text) > MAX_EDITOR_STATE_BYTES)
+          throw adapterError('input.invalid', 'error.input_invalid', { field: 'state' });
+        planned('writeEditorState');
+        const key = editorStateKey(target);
+        editorStates.set(key, normalized);
+        try {
+          storage?.setItem(key, text);
+        } catch {
+          // The memory copy stays. A full storage is not an error of the backend.
+        }
+      }),
+
+    openExternalLink: (url) =>
+      run(() => {
+        links.push(checkExternalUrl(url));
+      }),
+
+    subscribeAppEvents: (onEvent) =>
+      run((): Unsubscribe => {
+        const subscriptionId = hex(16);
+        appListeners.set(subscriptionId, onEvent);
+        return () => {
+          appListeners.delete(subscriptionId);
+          return Promise.resolve();
+        };
+      }),
+
+    confirmClose: (close) =>
+      run(() => {
+        windowState.answers.push(close);
+        if (close) closeWindow();
+        else if (closeTimer !== null) {
+          clearTimeout(closeTimer);
+          closeTimer = null;
+        }
       }),
 
     subscribeProjectEvents: (sessionId, onEvent) =>
