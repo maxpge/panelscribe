@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "test:performance": "npm run test:performance -w packages/core",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:e2e": "npm run test:e2e -w apps/desktop",

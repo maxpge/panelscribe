@@ -17,7 +17,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "generate": "node scripts/generate-validators.ts",
-    "check:dist": "node scripts/check-dist.mjs"
+    "check:dist": "node scripts/check-dist.mjs",
+    "test:performance": "vitest run --config vitest.performance.config.ts"
   },
   "dependencies": {
     "ajv": "8.20.0",

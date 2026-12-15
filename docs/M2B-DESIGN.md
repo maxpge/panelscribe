@@ -701,7 +701,7 @@ The integration step (part B) measured these values on a computer with 4 process
 | Project files | The 267 Markdown files of `fixtures/projects/**` (not `README.md`) are in canonical form. The editor path gives the same semantic tree for each file. The files have 168 divs and no raw node. Each `legend.md` file gives its panel divs in the order of the file. `sections/methods.md` gives the labels `sec:imaging`, `sec:model`, `eq:model` and `box:terms`. |
 | Desktop build, main JavaScript chunk | 491,504 bytes (gzip 135.50 kB), the same as M2a. The desktop application does not import the Markdown mapper yet. `packages/core` has `"sideEffects": false`, thus the bundler removes the mapper. |
 
-**Decision of the lead:** the files `markdown-performance*.test.ts` stay in the CI job "Checks (Linux)". The core tests take about 33 s, and a separate job costs more time to start.
+**Decision of the lead:** the files `markdown-performance*.test.ts` stay in the CI job "Checks (Linux)". The core tests take about 33 s, and a separate job costs more time to start. (M3 change) The files run in a separate step of that job, one file at a time (`npm run test:performance`). Reason: with the M3 tests in parallel, one growth check failed on CI.
 
 ## 13. Security
 
