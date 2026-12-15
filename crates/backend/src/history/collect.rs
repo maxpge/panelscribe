@@ -6,7 +6,7 @@ use std::fs::{self, File, Metadata};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::exclude::is_excluded;
 use crate::types::{SkipReason, SkippedFile};
@@ -245,7 +245,7 @@ impl BlobCache {
 pub enum ReadProblem {
     /// The open or the read failed.
     Failed(io::Error),
-    /// A different program changed the file during the read, two times.
+    /// The file is not the item of the walk, or a different program changed it during the read.
     Changed,
 }
 
@@ -282,7 +282,7 @@ fn same_file(walked: Option<&Metadata>, opened: &Metadata) -> bool {
 
 /// True if the modification time is less than `window` before `now`, or after `now`. Some file systems
 /// keep the time in steps of 1 s or 2 s. Linux keeps a coarse time. Thus a write in the same step
-/// possibly does not change the time.
+/// possibly does not change the time. The blob cache uses this rule (Section 5.1).
 pub fn is_recent(metadata: &Metadata, now: SystemTime, window: Duration) -> bool {
     match metadata.modified() {
         Ok(modified) => match now.duration_since(modified) {
@@ -296,47 +296,146 @@ pub fn is_recent(metadata: &Metadata, now: SystemTime, window: Duration) -> bool
 /// The window of [`is_recent`].
 pub const RECENT_WINDOW: Duration = Duration::from_secs(2);
 
-/// Read a file of `limit` bytes or less with the rules of Section 5.1, step 5.
+/// The quiet period of a snapshot (Section 5.1, step 7). Each file that the snapshot reads from the disk
+/// must have the same content again when this time has passed after the read. The application measures
+/// the time with its own monotonic clock, not with the file time.
+///
+/// The value is 500 ms for these reasons:
+///
+/// - A program that writes a file in place can stop in the middle of a version. The scheduler of a
+///   loaded computer can stop a thread for some time slices. The book "Windows Internals" gives
+///   12 clock ticks (approximately 190 ms) for one time slice on Windows Server. The project did not
+///   measure this value. Thus 500 ms is an assumption: it is longer than two such stops.
+/// - The snapshot waits for this time one time, or two times if a file changed. The check also reads
+///   each file again that the snapshot read from the disk. Thus a snapshot takes up to 1 s more, plus
+///   the time of the second read of these files. A blob from the cache needs no check.
+pub const QUIET_PERIOD: Duration = Duration::from_millis(500);
+
+/// One read of a file of a snapshot.
+#[derive(Debug)]
+pub struct FileRead {
+    /// The bytes of the file.
+    pub bytes: Vec<u8>,
+    /// The metadata of the open file after the read.
+    pub metadata: Metadata,
+    /// The time of the end of the read on the monotonic clock of the application.
+    pub done: Instant,
+}
+
+/// Read a file of `limit` bytes or less one time, with the rules of Section 5.1, step 5.
 ///
 /// The function opens the file and reads its size from the open file. After the read, it reads the
-/// metadata of the open file again. If the size or the modification time changed, it reads the file one
-/// more time. If the modification time is recent, it reads the file two times and compares the bytes.
-/// If the file changes again, the result is [`ReadProblem::Changed`].
+/// metadata of the open file again. If the file is not the item of the walk, or if the size or the
+/// modification time changed, the result is [`ReadProblem::Changed`]. The caller then reads the file
+/// one more time.
+///
+/// This read alone cannot find a program that stopped in the middle of a write. Such a stop changes
+/// neither the size nor the modification time. Thus the caller must also do the check after the quiet
+/// period ([`current_blob_id`]).
 ///
 /// `Ok(None)` means that the file is larger than `limit`.
-pub fn read_stable(
+pub fn read_checked(
     path: &Path,
     walked: Option<&Metadata>,
     limit: u64,
-) -> Result<Option<(Vec<u8>, Metadata)>, ReadProblem> {
-    for _attempt in 0..2 {
-        let mut file = File::open(path).map_err(ReadProblem::Failed)?;
-        let before = file.metadata().map_err(ReadProblem::Failed)?;
-        if !before.is_file() {
-            return Err(ReadProblem::Failed(io::Error::other("not a file")));
-        }
-        if !same_file(walked, &before) {
-            continue;
-        }
-        if before.len() > limit {
-            return Ok(None);
-        }
-        let first = read_all(&mut file, before.len()).map_err(ReadProblem::Failed)?;
-        let after = file.metadata().map_err(ReadProblem::Failed)?;
-        if !same_state(&before, &after) || first.len() as u64 != before.len() {
-            continue;
-        }
-        if is_recent(&after, SystemTime::now(), RECENT_WINDOW) {
-            let mut again = File::open(path).map_err(ReadProblem::Failed)?;
-            let second = read_all(&mut again, before.len()).map_err(ReadProblem::Failed)?;
-            let last = again.metadata().map_err(ReadProblem::Failed)?;
-            if second != first || !same_state(&before, &last) || !same_file(Some(&before), &last) {
-                continue;
-            }
-        }
-        return Ok(Some((first, after)));
+) -> Result<Option<FileRead>, ReadProblem> {
+    let mut file = File::open(path).map_err(ReadProblem::Failed)?;
+    let before = file.metadata().map_err(ReadProblem::Failed)?;
+    if !before.is_file() {
+        return Err(ReadProblem::Failed(io::Error::other("not a file")));
     }
-    Err(ReadProblem::Changed)
+    if !same_file(walked, &before) {
+        return Err(ReadProblem::Changed);
+    }
+    if before.len() > limit {
+        return Ok(None);
+    }
+    let bytes = read_all(&mut file, before.len()).map_err(ReadProblem::Failed)?;
+    let after = file.metadata().map_err(ReadProblem::Failed)?;
+    if !same_state(&before, &after) || bytes.len() as u64 != before.len() {
+        return Err(ReadProblem::Changed);
+    }
+    Ok(Some(FileRead {
+        bytes,
+        metadata: after,
+        done: Instant::now(),
+    }))
+}
+
+/// The Git blob ID of the content that the file has now. The check after the quiet period compares this
+/// ID with the blob that the snapshot stored. Thus the check keeps only a hash, not a second copy of the
+/// bytes in memory.
+///
+/// `None` means that the file is not the file of `expected`, that the read failed, or that the size or
+/// the modification time changed during the read.
+pub fn current_blob_id(path: &Path, expected: &Metadata) -> Option<gix::ObjectId> {
+    let (mut file, before) = open_checked(path, Some(expected)).ok()??;
+    let size = before.len();
+    let mut hasher = gix::hash::hasher(gix::hash::Kind::Sha1);
+    hasher.update(format!("blob {size}\0").as_bytes());
+    let mut buffer = vec![0u8; size.saturating_add(1).min(HASH_BLOCK) as usize];
+    let mut total = 0u64;
+    loop {
+        let count = match file.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(count) => count,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(_) => return None,
+        };
+        total += count as u64;
+        if total > size {
+            return None;
+        }
+        hasher.update(&buffer[..count]);
+    }
+    if total != size || !unchanged(&file, &before) {
+        return None;
+    }
+    hasher.try_finalize().ok()
+}
+
+/// The size of one read block of [`current_blob_id`].
+const HASH_BLOCK: u64 = 1024 * 1024;
+
+/// Wait until `deadline` on the monotonic clock. The function returns at once if the time is past.
+///
+/// The sleep of the operating system can use a different clock than [`Instant`]. Thus the function
+/// reads the monotonic clock after each sleep and sleeps again until the deadline is past.
+pub fn wait_until(deadline: Instant) {
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return;
+        }
+        std::thread::sleep(deadline - now);
+    }
+}
+
+/// The metadata of a file for its second read (Section 5.1, step 7).
+///
+/// A save with a temporary file and a rename gives a new file after the walk. The second read cannot
+/// compare such a file with the metadata of the walk. Thus the function reads the metadata again, with
+/// the rules of the walk:
+///
+/// - The item must be a file, not a link, and not a cloud placeholder. Its size must be `max_size` or
+///   less.
+/// - `path` must be canonical (the project root and a walked relative path, or the canonical target of
+///   a linked file). The function makes the path canonical again and compares it with `path`. Thus no
+///   part of the path is a link at this time, as in the walk.
+///
+/// The read then compares this metadata with the open file. `None` means that the file does not agree
+/// with these rules.
+pub fn metadata_again(path: &Path, max_size: u64) -> Option<Metadata> {
+    // The metadata comes first. On Windows, `canonicalize` opens the file, and an open of a cloud
+    // placeholder can start a download.
+    let metadata = fs::symlink_metadata(path).ok()?;
+    if !metadata.is_file()
+        || crate::project_fs::is_cloud_placeholder(&metadata)
+        || metadata.len() > max_size
+    {
+        return None;
+    }
+    (fs::canonicalize(path).ok()? == path).then_some(metadata)
 }
 
 /// Read up to `expected + 1` bytes. One more byte shows that the file grew.
@@ -417,6 +516,7 @@ pub fn unchanged(file: &File, before: &Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[test]
     fn the_walk_applies_the_rules_of_the_format() {
@@ -499,14 +599,41 @@ mod tests {
     }
 
     #[test]
-    fn a_stable_read_gives_the_bytes() {
+    fn a_checked_read_gives_the_bytes_and_the_blob_id_agrees() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a");
         fs::write(&path, b"hello").unwrap();
         let metadata = fs::symlink_metadata(&path).unwrap();
-        let (bytes, _) = read_stable(&path, Some(&metadata), 100).unwrap().unwrap();
-        assert_eq!(bytes, b"hello");
-        assert!(read_stable(&path, Some(&metadata), 2).unwrap().is_none());
+        let read = read_checked(&path, Some(&metadata), 100).unwrap().unwrap();
+        assert_eq!(read.bytes, b"hello");
+        assert!(read_checked(&path, Some(&metadata), 2).unwrap().is_none());
+        let id = crate::hash::git_blob_id(b"hello").unwrap();
+        assert_eq!(current_blob_id(&path, &read.metadata), Some(id));
+        // A write in place with the same size gives a different ID.
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .write_all(b"HELLO")
+            .unwrap();
+        assert_ne!(current_blob_id(&path, &read.metadata), Some(id));
+        let empty = dir.path().join("empty");
+        fs::write(&empty, b"").unwrap();
+        let metadata = fs::symlink_metadata(&empty).unwrap();
+        assert_eq!(
+            current_blob_id(&empty, &metadata),
+            Some(crate::hash::git_blob_id(b"").unwrap())
+        );
+    }
+
+    #[test]
+    fn the_wait_ends_at_the_deadline() {
+        let start = Instant::now();
+        wait_until(start + Duration::from_millis(30));
+        assert!(start.elapsed() >= Duration::from_millis(30));
+        let later = Instant::now();
+        wait_until(later - Duration::from_millis(1));
+        assert!(later.elapsed() < Duration::from_secs(1));
     }
 
     #[test]
@@ -528,10 +655,11 @@ mod tests {
             return;
         }
         assert!(matches!(
-            read_stable(&path, Some(&metadata), 100),
+            read_checked(&path, Some(&metadata), 100),
             Err(ReadProblem::Changed)
         ));
         assert!(matches!(open_checked(&path, Some(&metadata)), Ok(None)));
+        assert_eq!(current_blob_id(&path, &metadata), None);
     }
 
     #[test]

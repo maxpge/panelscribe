@@ -201,6 +201,21 @@ fn a_crafted_store_moves_away() {
     }
 }
 
+/// `mklink` reads `/` as the start of an option. The link helper gives it paths with `\` only.
+#[test]
+fn the_link_helper_gives_paths_with_backslashes() {
+    assert_eq!(
+        common::backslash_path(Path::new(
+            "C:\\Temp\\ps-1\\project\\.panelscribe/history\\objects/ff"
+        )),
+        "C:\\Temp\\ps-1\\project\\.panelscribe\\history\\objects\\ff"
+    );
+    assert_eq!(
+        common::backslash_path(Path::new("C:\\My Files/a b")),
+        "C:\\My Files\\a b"
+    );
+}
+
 #[test]
 fn the_prune_refuses_a_store_with_a_link() {
     let outside = tempfile::Builder::new().prefix("ps-").tempdir().unwrap();

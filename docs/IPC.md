@@ -12,6 +12,7 @@ All names on the IPC border use camelCase in JSON. Enumeration values use the ex
 - All times are ISO 8601 UTC texts with milliseconds, for example `2026-12-14T09:30:00.123Z`.
 - A content hash is the SHA-256 hash of the file bytes: 64 lowercase hexadecimal digits.
 - An error is an `AdapterError` object (Section 9). Each command can also give `io.failed` with the key `error.io_failed`.
+- On Windows, each command refuses a relative path with a part that contains a character from `<>:"|?*` or a control character. The error is `path.invalid_name` with the key `error.name_invalid_character`. The rules for reserved and hidden names come first in each command: for example, `.vscode/a:b.md` gives `path.reserved`. Linux and macOS accept such an existing name and refuse only a new one.
 - The session commands take a `sessionId` from `open_project`. A closed or unknown ID gives `session.not_found`.
 - Each command does its blocking work on a blocking thread. The window does not stop.
 

@@ -480,7 +480,7 @@ Each `AdapterError` contains a relative path in `params.path` where possible. It
 
 ### 5.1 Snapshot procedure
 
-1. Take the history gate.
+1. Take the history gate. Clear the time of the first change (Section 11.4). A change during the snapshot sets it again. If the snapshot fails, put back the earlier of the two times.
 2. Walk the project folder from the canonical root without recursion. Do not follow symbolic links or junctions (`FileType::is_symlink` is true for both on Windows). Apply the rules of FORMAT.md, Section 12.1.
 3. Sort the relative paths by their UTF-8 bytes.
 4. For each file, read its metadata. If `is_cloud_placeholder` is true, add the file to `skipped` with the reason `not_downloaded`. Do not open it. A read would start a download of the file.
@@ -489,13 +489,43 @@ Each `AdapterError` contains a relative path in `params.path` where possible. It
    - If the size is 64 MiB or less, read the file into memory and write a blob.
    - If the size is larger than 64 MiB, write the blob with `write_stream`.
    - If the size is larger than `warn_above` (50 MiB), add the file to `largeFiles`.
-   - After the read, read the metadata of the open file again. If the size or the modification time changed, a different program wrote the file during the read. Read the file one more time. If it changes again, add the file to `skipped` with the reason `read_failed`. This rule applies to all sizes, because a script can write a figure file while the snapshot reads it.
+   - After the read, read the metadata of the open file again. If the size or the modification time changed, a different program wrote the file during the read. Step 7 reads the file one more time. This rule applies to all sizes, because a script can write a figure file while the snapshot reads it.
 6. Find the linked files (Section 5.4). Write a blob for each linked file that the rules permit. Use the same read rules as step 5.
-7. Write `.panelscribe/snapshot.json` as a blob. Build the trees from the sorted paths. Sort the entries of each tree with `entries.sort()`.
-8. If `dedupe` is true and the root tree is the tree of the newest snapshot, stop. The result is the newest snapshot with `created: false`.
-9. Write the commit with no parent and the message of FORMAT.md, Section 12.1.
-10. Flush the new objects to the disk (Section 5.2). Then write the reference with `PreviousValue::MustNotExist`. Then flush the reference.
-11. Clear the time of the first change (Section 11.4). Send `historyChanged` with the reason `snapshot`.
+7. Check each file that steps 5 and 6 read from the disk. A blob from the cache does not need this check.
+   1. Wait one time, until the quiet period (`QUIET_PERIOD`, 500 ms) has passed after the last read. The application measures this time with its own monotonic clock. It does not use the file times.
+   2. Calculate the Git blob ID of each file again. Compare it with the ID of the stored blob. The check keeps only the ID, not a second copy of the bytes.
+   3. If the ID is different, or if step 5 found a change, read the file one more time. Then do substeps 1 and 2 again for these files.
+      - Before this read, read the metadata of the file again (`metadata_again`). The item must be a file, not a link and not a cloud placeholder, with a size of `hash_only_above` or less. The canonical form of its path must be its path, thus no part of the path is a link. A different item gives `read_failed`.
+      - Thus a save with a temporary file and a rename after the walk gives the new file, not `read_failed`. The read compares the open file with this metadata, as step 5 compares it with the metadata of the walk.
+   4. If a file changes again, add it to `skipped` with the reason `read_failed`. A linked file gets the reason `read_failed` in `linkedFilesNotStored`.
+8. Write `.panelscribe/snapshot.json` as a blob. Build the trees from the sorted paths. Sort the entries of each tree with `entries.sort()`.
+9. If `dedupe` is true and the root tree is the tree of the newest snapshot, stop. The result is the newest snapshot with `created: false`.
+10. Write the commit with no parent and the message of FORMAT.md, Section 12.1.
+11. Flush the new objects to the disk (Section 5.2). Then write the reference with `PreviousValue::MustNotExist`. Then flush the reference.
+12. Send `historyChanged` with the reason `snapshot`.
+
+**The check after the quiet period (step 7).** A program can write a file in place and stop in the middle of a version. For example, the operating system gives the processor to a different thread. During the stop, the size and the modification time do not change. Thus two fast reads can give the same mix of two versions. CI found such a mix on Windows and on macOS.
+
+The modification time cannot replace the check:
+
+- A stop in the middle of a write changes no metadata.
+- FAT32 keeps the modification time in steps of 2 s. HFS+ keeps it in steps of 1 s. Linux uses a coarse clock.
+- A network file system can keep old metadata in a cache.
+- Assumption, not tested: on Windows, the metadata of a directory entry can show an old modification time while a program keeps the file open.
+
+The quiet period is 500 ms. A loaded computer can stop a thread for one or more time slices. The book "Windows Internals" gives 12 clock ticks (approximately 190 ms) for one time slice on Windows Server. The project did not measure this value. Thus the value of 500 ms is an assumption: it is longer than two such time slices.
+
+The snapshot waits at most two quiet periods, also for a Git checkout that changes many files. The check also reads each file again that steps 5 and 6 read from the disk, and it calculates the SHA-1 blob ID. Thus a snapshot takes up to 1 s more for the waits, plus the time of one more read of these files. A blob from the cache needs no read and no check. In a project with a large linked file, each snapshot reads that file two times.
+
+`SessionOptions::quiet_period` and `write_snapshot_with` take a shorter quiet period for tests. A test of the check uses the full quiet period.
+
+**Limit.** A program can write a file in place and stop in the middle for longer than the quiet period. Then a snapshot can contain a mix of two versions.
+
+A program that saves with a temporary file and a rename is always safe. The snapshot stores the old file or the new file, or it reports `read_failed`. It never stores a mix. Many editors and the application itself (`atomic.rs`) save in this way.
+
+A save during the quiet period gives the new file (substep 3). A save during the second quiet period gives `read_failed`. Then the time of the first change (step 1) makes sure that a later snapshot stores the save.
+
+A file with only a hash (larger than `hash_only_above`) does not get the check. The snapshot does not store its content, and a second read of more than 2 GiB takes a long time.
 
 `is_cloud_placeholder` reads only metadata:
 
@@ -513,7 +543,8 @@ A cache in the session keeps the blob ID for each path with a stat key. If the s
 - On Windows, the stat key is the size, the modification time and the creation time. Stable Rust gives no file ID on Windows. File system tunnelling can give a new file the creation time of an old file with the same name. Thus the key is weaker than on Unix. Git uses the same weak key on Windows.
 - Each watcher event for a path removes the cache entry of that path. A `rescan` clears the cache. Thus a change that keeps the stat key, but that the watcher sees, does not stay hidden.
 - The cache does not trust a modification time that is less than 2 s before the start of the snapshot. Some file systems store the time in steps of 1 s or 2 s.
-- Linked files outside the project use the same cache. The watcher does not watch them. Thus only the stat key protects them.
+- The snapshot puts a blob ID into the cache only after the check of step 7.
+- Linked files do not use the cache. The record of a linked file needs its SHA-256 hash, but the cache keeps only the blob ID. Thus each snapshot reads each linked file. The watcher does not watch linked files.
 
 ### 5.2 Flush order
 
@@ -624,7 +655,7 @@ The Rust agent adds these rules to `docs/SECURITY.md`.
 `set_history_location(location)`:
 
 1. Take the history gate. A read-only session gives `project.read_only`.
-2. If the store is already at `location`, save the location in `settings.json` (this sets `locationDecided`). Stop here.
+2. If the store is already at `location`, save the location in `settings.json` (this sets `locationDecided`). If `oldStore` has a value, do step 7 again. Stop here.
 3. If the target folder exists, check its layout (Section 5.7) and open it. If the check or the open fails, rename it to `history-damaged-<time>` in the same parent folder. Report the path in `damagedStoreMovedTo`.
 4. If the target folder exists now, merge into it:
    - Find the loose object files and the pack files (`.pack`, `.idx`, `.rev`) that only the source has. Copy each to a temporary name in the target, flush, then rename.
@@ -633,7 +664,7 @@ The Rust agent adds these rules to `docs/SECURITY.md`.
 5. If the target folder does not exist, copy the store to a temporary folder in the parent of the target. Its name is `history.panelscribe-move-<8 random hexadecimal digits>`. Flush each file and each folder. Then rename the temporary folder to the target name.
 6. Save the new location in `settings.json`, and the path of the old store in `oldStore`. From this step, the new store is the store of the project.
    - Exception: if the old store is `.panelscribe/history/` and the project is in a cloud folder, do not write `oldStore`. That store can also be the store of a different person who shares the folder. A removal would go to the computer of that person and remove the snapshots there. The old store stays. The user can remove it.
-7. Remove the old store folder. Then clear `oldStore`. If the removal fails, for example because a sync program holds a file, log the problem and continue. The next open tries again.
+7. Remove the old store folder, then clear `oldStore`. On Windows, if a different program holds a file, try again after a delay. If the removal still fails, log the problem and keep `oldStore`. The next open and the next change of the location try again.
 8. Open the new store. Send `historyChanged` with the reason `location`.
 
 A crash before step 6 leaves the old store active and complete. A crash after step 6 leaves the new store active and complete. A crash in step 4 leaves a target with more objects and references, but no reference points to a missing object. The two locations are often on different volumes. Thus the procedure copies and does not rename the store.
@@ -643,10 +674,14 @@ The merge in step 4 replaces the folder `history-old-<time>` of the first design
 At each open with write access, the backend removes these left-overs. It never follows a link.
 
 - A folder `history.panelscribe-move-*` in `.panelscribe/` or in `<appdata>/projects/<project_id>/`: the copy of an interrupted step 5.
-- The folder in `oldStore`, if `settings.json` has this field. Step 6 wrote it after all snapshots of that store were in the new store. Then the backend clears the field.
+- The folder in `oldStore`, if `settings.json` has this field. Step 6 wrote it after all snapshots of that store were in the new store. The backend clears the field after the removal. If the removal fails, the field stays.
 - In a cloud folder, the age rule of Section 11.1, step 8, applies to the `history.panelscribe-move-*` folders in `.panelscribe/`.
 
 The backend never removes a store only because the settings give the other location. In a cloud folder with the location `app_data`, the store in `.panelscribe/history/` can belong to a different person who shares the folder.
+
+The backend removes the folder in `oldStore` only if it is the store of the location that is not active. Thus a damaged `settings.json` cannot remove the active store. In a cloud folder, `.panelscribe/history/` is never an old store. For other values, the backend clears the field and removes nothing.
+
+`oldStore` contains the display text of the path. On Windows, this text has no `\\?\` prefix, but the path below the canonical root has it. Thus the backend compares the display text of the store path with `oldStore`. It does not compare the two paths, because Rust gives two different prefixes for them.
 
 ### 5.7 Trust of `.panelscribe/` and of the store
 
@@ -851,6 +886,10 @@ Each command that takes a relative path from the frontend uses `resolve_frontend
    - Refuse a first part `.panelscribe`, or a first part with the form `panels~<digits>`, with the key `error.path_reserved`.
    - Refuse each other part that starts with a dot, with the key `error.path_hidden`. The project format has no hidden files (FORMAT.md, Section 2), and the validation ignores them. Without this rule, a script in the WebView could write a file such as `.vscode/tasks.json` or `.envrc`. Other programs run such files when the user opens the folder.
 2. **Resolution.** Call `paths::resolve_in_project`. It refuses paths outside the root.
+   - Before it reads the disk, `paths::split_relative` examines the parts in their sequence. An absolute path, a drive prefix (`C:x`) and a `..` part above the root give `path.outside_project`.
+   - On Windows, a part with a character of Section 10, rule 2, gives `path.invalid_name` first. No Windows file has such a name. Without this rule, Windows reads `a:b.md` as a drive-relative path and `a.md:x` as an NTFS stream.
+   - Linux and macOS accept these characters. There, the Windows rules apply only to a new name (Section 10). Thus `notes/a:b.md` as a new name gives `path.invalid_name` on all systems.
+   - `normalize_relative` applies the same rules. Thus a command that joins a normal path to the root, for example `delete_to_trash`, never joins a drive-relative path.
 3. **Canonical path.** Take the canonical result relative to the canonical root. Apply rule 1 again to its parts. This rule finds a link in the project that points to `.git` or `.panelscribe`, for example `notes` → `.git`. On Windows, `canonicalize` gives the long names and the stored case. On macOS, `realpath` gives the stored name of each existing part. The CI tests of R19 run on all three systems.
 
 `list_project_dir` lists the root with the names `.git`, `.panelscribe` and other hidden names, because `validateProjectFolder` must skip them. The backend refuses a list of a hidden folder.
@@ -1022,7 +1061,7 @@ Rules for one name (one part of a path):
 
 Rule for a relative path: more than 200 UTF-16 code units. This leaves space for a project folder path in the 260-character limit of many Windows programs.
 
-The backend refuses a new name that breaks a rule (`path.invalid_name`). The TypeScript check (`validateProjectFolder`) gives a warning for each project file with such a name. The problem code is `name.windows`. The message keys are the keys of `IPC.md`, Section 9.2.
+The backend refuses a new name that breaks a rule (`path.invalid_name`). On Windows, rule 2 also applies to each part of each frontend path, before the resolution (Section 7.5, rule 2). The TypeScript check (`validateProjectFolder`) gives a warning for each project file with such a name. The problem code is `name.windows`. The message keys are the keys of `IPC.md`, Section 9.2.
 
 ```json
 {
@@ -1130,6 +1169,7 @@ The history store stays with the old ID if its location is `app_data`. Thus the 
 ### 11.4 Automatic snapshots
 
 - The session keeps the time of the first change after the newest snapshot. An own write or a change from a different program sets it.
+- A snapshot clears this time before its walk (Section 5.1, step 1), not after its end. Thus a change during the snapshot sets the time again, and a later snapshot stores the change. The snapshot can read a file before such a change, or skip the file with `read_failed`.
 - `tick` (each 60 s, on a thread of the Tauri shell) takes an `auto` snapshot if this time is 10 min or more before now.
 - At open, if the history store has no snapshot, `tick` takes the first snapshot.
 - `tick` does nothing in a read-only session.
