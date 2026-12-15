@@ -387,11 +387,11 @@ In a list item, a code span cannot have a line that starts with a list item mark
 | B21 | Title block | Raw block `title-block` (Section 7.7). |
 | B22 | Reference definition | Raw block `reference-definition`. A label that is a citation group (`[@a]: x`) gives `nok` and a paragraph, as in Pandoc. The construct `pandocLenientDefinition` reads two more Pandoc forms: spaces in the destination (`[a]: my figure`) and an attribute block (`[a]: a {width=50%}`). It adds the label to the defined labels, and a reference to the label is a raw node `reference-link`. |
 | B23 | Footnote definition | Section 7.6. |
-| B24 | Fenced div | Raw block `fenced-div` (Section 7.7). M2b changes this. |
+| B24 | Fenced div | Raw block `fenced-div` (Section 7.7). M2b changes this: a valid fenced div is a `div` node (M2B-DESIGN.md Section 7.1). The raw block `fenced-div` stays for rule AT10 only. |
 
 #### 7.3.1 Details of the block rules
 
-**Closing `#` run (B2).** A run of `#` at the end of a heading line is not part of the content (Pandoc). This is also true with no space before the run: `# C#` is the heading `C`. An escaped `\#` stays in the content. Pandoc reads a closing run only before an attribute block. Thus `## a {#b} ##` is a heading with the text `a {#b} ##`, and the attribute block is text.
+**Closing `#` run (B2).** A run of `#` at the end of a heading line is not part of the content (Pandoc). This is also true with no space before the run: `# C#` is the heading `C`. An escaped `\#` stays in the content. A closing run can come before an attribute block: `## a ## {#b}` is a heading with the text `a` and the ID `b`. After an attribute block, the closing run goes away. The attribute block is then text: `## a {#b} ##` is a heading with the text `a {#b}` (Section 16.1 and M2B-DESIGN.md rule H3).
 
 **Setext headings (B3).** An attribute block at the end of the text line of a setext heading gives a raw node `heading-attributes`, as for an ATX heading. The underline must start at the start of the container content. An underline with spaces before it is paragraph text (Pandoc).
 
@@ -499,7 +499,7 @@ A raw node keeps the exact source text. The application shows it as plain text a
 | `atx-heading-level` | `####### x` | 7 or more `#` and a space or the line end, at a block start | The line end |
 | `definition-list` | `Term` then `: def` or `~ def` | A line, then one optional blank line, then a definition line. A definition line starts with up to 3 spaces, `:` or `~`, and a space or a tab. | Before a blank line, if the next line has less than 4 spaces of indentation and is not a definition line |
 | `fenced-code-attributes` | ```` ```{.r} ````, ```` ```py{.c} ````, ```` ```{=html} ```` | A fence with an attribute block in the info text | The closing fence |
-| `fenced-div` | `::: {#box:terms .box}` | 3 or more `:` and a word or an attribute block, at a block start | The matching closing line of 3 or more `:`. Nested divs count. With no closing line, the construct gives `nok`. |
+| `fenced-div` | `::: {#box:terms .box}` | 3 or more `:` and a word or an attribute block, at a block start | The matching closing line of 3 or more `:`. Nested divs count. With no closing line, the construct gives `nok`. In M2b, this reason stays for rule AT10 only (M2B-DESIGN.md Section 7.7). |
 | `footnote-definition` | `[^a^b]: x` | A footnote definition with a label that is not valid (F1) | The end of the definition |
 | `html-block` | `<div>`, `<!-- x -->` | CommonMark HTML block start (rules B1 and B14). Also a paragraph with a Pandoc block tag (P12). | CommonMark HTML block end, or the end of the paragraph |
 | `line-block` | `\| a` | `\|` and a space or the line end, at a block start, if no pipe table starts there | Before the first line that does not start with `\|` or a space, or the first blank line |
@@ -517,12 +517,12 @@ A raw node keeps the exact source text. The application shows it as plain text a
 | Reason | Syntax | Rule |
 |---|---|---|
 | `attributes` | `` `x`{.r} ``, `[a](u){.c}` | An attribute block directly after a code span or a link. The raw node contains the code span or the link and the attribute block. |
-| `bracketed-span` | `[text]{.class}` | `[`, balanced brackets, `]`, then an attribute block directly after. |
-| `heading-attributes` | `## Title {#sec:x}` | An attribute block at the end of a heading line, after white space. The heading stays a heading. The raw node is its last child. |
+| `bracketed-span` | `[text]{.class}` | `[`, balanced brackets, `]`, then an attribute block directly after. M2b: a valid span is a span mark or a `span` node with no children (M2B-DESIGN.md Sections 7.2 and 7.7). |
+| `heading-attributes` | `## Title {#sec:x}` | An attribute block at the end of a heading line, after white space. The heading stays a heading. The raw node is its last child. M2b: a valid block goes into `heading.attributes` (M2B-DESIGN.md Sections 7.3 and 7.7). |
 | `html-inline` | `<span>`, `<br>`, `<!-- x -->`, `<foo:bar>` | CommonMark raw HTML, if the tag is not a Pandoc block tag (Section 7.12). A block tag in a paragraph gives step P12. Also an autolink with a scheme that Pandoc does not know (rule I4). |
 | `image` | `![alt](src)`, `![alt][ref]` | A CommonMark image. |
 | `inline-note` | `^[text]` | `^[`, balanced brackets, `]`. |
-| `math-attributes` | `$$ x $$ {#eq:id}` | An attribute block after display math, after optional spaces. The display math stays. Pandoc reads the attribute block as text. pandoc-crossref (M7) uses it. |
+| `math-attributes` | `$$ x $$ {#eq:id}` | An attribute block after display math, after optional spaces. The display math stays. Pandoc reads the attribute block as text. pandoc-crossref (M7) uses it. M2b: an equation label goes into `displayMath.attributes` (M2B-DESIGN.md Sections 7.4 and 7.7). |
 | `reference-link` | `[a][ref]`, `[a][]`, `[ref]` | A CommonMark reference link with a definition. Also a footnote call with a label that is not valid (F1). |
 | `strikeout` | `~~x~~` | `~~`, content, `~~`. |
 | `subscript` | `~x~` | `~`, content with no unescaped white space, `~`. |
@@ -541,7 +541,7 @@ An attribute block is `{`, then items separated by white space, then `}`. An ite
 
 **General rules for raw nodes.**
 
-- R1. The value of a raw block is the source of the block. It has no container prefix (`> ` or the list indentation) and no line end at the end. Get it with `sliceSerialize` of the flow token. (`mdast-util-from-markdown` makes the value of `html` from the data tokens. For a flow token, the result is the same.)
+- R1. The value of a raw block is the source of the block. It has no container prefix (`> ` or the list indentation) and no line end at the end. It keeps the indentation of 1 to 3 spaces of its first line. This indentation sets the columns of a simple table and the meaning of `::: Term` and `| a`. Get the value with `sliceSerialize` of the flow token. (`mdast-util-from-markdown` makes the value of `html` from the data tokens, with the same result.)
 - R2. The value of a raw inline is `sliceSerialize` of the text token. A line end in the value is LF. The value keeps the leading white space of a continuation line of the paragraph. The `html` node of `mdast-util-from-markdown` does not keep this white space. Thus step P1 uses `sliceSerialize`, not the `value` of the `html` node.
 - R3. A raw node never contains a part of a different node. A raw block ends at a line end. A raw inline is in one paragraph, heading or table cell.
 - R4. The writer writes the value with no change (Section 10.9). A parse of the written value gives the same raw node again.
@@ -755,10 +755,11 @@ In most cases, the first save does not change the Pandoc reading, because the wr
 | ```` x ````a```b ```` | Code `a` after one backtick | Text | Yes | Pandoc closes a code span with a part of a longer backtick run. Rare. |
 | A math brace group more than 64 levels deep | Math | Text | Yes | Rule M7. The writer escapes the `$` and the braces. |
 | A list more than 100 levels deep | Nested lists | The marker at level 101 is text | Yes | Rule M7. The writer escapes the marker. |
-| `::: note↵a` (no closing line) | A div to the end of the container | Paragraph `::: note a` | Yes | Rule B24 and Section 7.7. M2b changes this. |
 | `a\`, `# a\` (a backslash at the end of a paragraph or a heading) | A line break at the end | The normal form removes the hard break (N2) | Yes | The output has no line break at the end. Pandoc shows no visible change for most output formats. |
 | `\`↵`a` (a hard break at the paragraph start) | A line break, then `a` | The normal form removes the hard break (N2) | Yes | The editor cannot show a line break before the first word. Rare. |
 | `[^1]: # H` | Paragraph `# H` in the note | Heading in the note | Yes | Rare. |
+| `[^1]: - a↵↵      b` (a list on the first line of a note, then a block with 6 spaces) | A list, then the paragraph `b` in the note | The paragraph `b` in the list item | Yes | Pandoc keeps the space after the colon on the first line of a note. Thus the item content has the indentation 3 in the note, and a block of the item needs 7 spaces. The writer starts a list on the second line of a note. A div in the item has the same problem: with `[^1]: - ::: note`, Pandoc does not read a closing fence with 6 spaces. With 7 spaces, Pandoc reads the closing fence, and Panelscribe does not. Rare. |
+| `[^1]: \| a \| b \|↵    \|---\|---\|` (a pipe table on the first line of a note), `[^1]: \| a` | A table in the note. For `\| a`, a paragraph. | A raw line block, then a paragraph | Yes | Pandoc keeps the space after the colon on the first line of a note. Thus `\| a` is not a line block. The table is lost in the export. Rare. |
 | `[a](u (t))` | Link with the destination `u (t)` | Link with the title `t` | Yes | CommonMark reads a title in parentheses. Rare. |
 | `-↵foo`, `>↵foo` | An item or a quote with `foo` | An empty item or quote, then a paragraph | Yes | Pandoc reads a lazy line after an empty first line. Rare. |
 | `> - x↵- the` | The second item is in the quote | A new list after the quote | Yes | In Pandoc, a list marker with no `>` continues the list in the quote. Rare. |
@@ -810,7 +811,7 @@ This algorithm makes inline nodes from runs. N6 and the ProseMirror mapper (Sect
 
 1. Keep a stack of open marks, outside first.
 2. For each run, find the longest start of the stack whose marks are all in the run. A link mark matches only a link mark with the same `url` and `title`. Close the other open marks.
-3. Open the marks of the run that are not open. A mark that continues over more of the next runs is outside. With the same length, the order is `link`, `bold`, `italic`.
+3. Open the marks of the run that are not open. A mark that continues over more of the next runs is outside. With the same length, the order is `link`, `bold`, `italic`. M2b: with the same length, a span mark is outside the other marks (M2B-DESIGN.md rule N19).
 4. A `code` mark is not a stack mark. A text run with `code` becomes an `inlineCode` node in the open marks.
 5. An atom run becomes its node in the open marks.
 
@@ -899,7 +900,7 @@ The writer puts `\` before a character of a text node in these cases only (FORMA
 | `:` | Paragraph start | In `Table:` and `table:` (caption). |
 | `:` | Paragraph start, next to a table | If a character that is not punctuation follows (caption `:x`). Pandoc reads `:x` as a caption only before or after a table. |
 | `%` | The first character of the body | Always (title block). |
-| `:` | Line start | If the line opens a fenced div: three or more `:`, then text. A paragraph line can open a fenced div in Pandoc. |
+| `:` | Line start | If the line opens a fenced div: three or more `:`, then text. A paragraph line can open a fenced div in Pandoc. M2B-DESIGN.md rule E1 replaces this row. |
 | `.` `)` | Paragraph start | After a Pandoc ordered list marker, if a space, a tab or the line end follows. A marker is digits, `#`, one letter, a Roman number, `@` or `@` and an example label (B8), with an optional `(` before. Not for one uppercase letter with `.` and one space after it. Not for `p.` before a space and a digit. |
 | `(` | Paragraph start | Before `@`, an optional example label and `)` (example list). |
 
@@ -1128,7 +1129,7 @@ A list with no items has no ProseMirror form. The mapper removes it (N9 also rem
 10. An atom loses the mark `code`, because only text can be inline code in Markdown.
 11. Ignore `colwidth`, and the cell type of a cell that is not in the first row.
 
-`prosemirror-model` uses recursion in `fromJSON` and `check`. A document with more than approximately 1,000 nested blocks gives `ProseMirrorMapError` (O8).
+`prosemirror-model` uses recursion in `fromJSON` and `check`. In M2a, a document with more than approximately 1,000 nested blocks gave `ProseMirrorMapError` (O8). M2b replaces `fromJSON` and `check` in the mapper with a loader that uses no recursion (M2B-DESIGN.md Section 11.2). The mapper now maps 10,000 nested blocks. O8 stays for the editor.
 
 ### 11.6 Rules for M3
 
@@ -1136,7 +1137,7 @@ A list with no items has no ProseMirror form. The mapper removes it (N9 also rem
 - M3 extends the StarterKit nodes with the attributes of Section 11.2: `tight` on the lists, `delimiter` on `orderedList`, `columnWidths` on `table`, `attributes` on `heading`.
 - M3 sets the content of `tableCell` and `tableHeader` to `paragraph`. Tiptap uses `block+`. The Tiptap 3.35.2 cells already have the attribute `align`.
 - The Tiptap Link extension sets `inclusive` from its option `autolink` (default true). M3 sets `inclusive: false` (Section 11.3).
-- M3 configures the Tiptap `code` mark so that it does not exclude `bold`, `italic` and `link`. Tiptap sets `excludes: '_'`.
+- M3 configures the Tiptap `code` mark so that it does not exclude `bold`, `italic` and `link`. Tiptap sets `excludes: '_'`. M2b: the `code` mark also must not exclude the mark `span` (M2B-DESIGN.md Section 11.3).
 - M3 keeps the mark rank `link`, `bold`, `code`, `italic`. Else `toJSON()` writes the marks in a different order. To replace the StarterKit Code extension, M3 disables Bold, Code and Italic in StarterKit. Then it adds Bold, Code and Italic in this order. A Code extension after StarterKit gives the rank `link`, `bold`, `italic`, `code` (tested with Tiptap 3.35.2).
 - M3 disables Strike and Underline. They have no Markdown form in M2a.
 - M3 adds the nodes `citation`, `inlineMath`, `displayMath`, `footnoteReference`, `footnoteDefinition`, `rawBlock` and `rawInline`.
@@ -1228,7 +1229,7 @@ The files of `fixtures/projects/minimal` are also inputs of the round-trip test.
 `scripts/markdown-oracle.mjs` (part C) runs the Pandoc sidecar. Unit tests never run Pandoc. They use the committed `.pandoc.json` files.
 
 - Pandoc: the file `apps/desktop/src-tauri/binaries/panelscribe-pandoc-<target>` for the host, or the path in `PANELSCRIBE_PANDOC`. The script refuses a Pandoc that is not version 3.14. It never uses the Pandoc on the `PATH`.
-- Command: `pandoc --sandbox -f markdown-smart -t json`, with `execFileSync` and no shell.
+- Command: `pandoc --sandbox -f markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references -t json`, with `execFileSync` and no shell. M2b changed the reader options (M2B-DESIGN.md Section 12.2). In M2a, the command was `pandoc --sandbox -f markdown-smart -t json`.
 - `--write`: write the `.pandoc.json` files again.
 - `--check`: run Pandoc and compare with the committed files. Exit 1 if a file is different or missing.
 - `--fuzz <count> --seed <n>`: make random trees with the generator of property P6, write them, run Pandoc on the output and compare with the trees. Exit 1 at the first difference, and print the input.
@@ -1237,7 +1238,7 @@ The files of `fixtures/projects/minimal` are also inputs of the round-trip test.
 
 1. `Plain` is `Para`. `SoftBreak` and `Space` are one space. Runs of white space are one space.
 2. Inline content is a list of runs with marks, as in Section 9.2. `Code` is a run with the mark `code`. Adjacent runs with the same marks join.
-3. `Header` loses its attributes. `Link` loses the classes `uri` and `email`. Spaces in a Panelscribe link URL become `%20`.
+3. `Header` loses its attributes. `Link` loses the classes `uri` and `email`. Spaces in a Panelscribe link URL become `%20`. M2b replaces rules 3 and 4 (M2B-DESIGN.md Section 12.2, rules 12 to 20).
 4. The content of `Div` and `Span` replaces them.
 5. `Note` is a footnote atom with its blocks. On the Panelscribe side, each footnote reference gets the blocks of its definition. Then the test removes the definitions.
 6. `Cite` is a citation atom with its items. The prefix and the suffix are runs. On the Panelscribe side, the test parses the affix text and makes runs. `AuthorInText` is the first item of a textual group.
@@ -1356,7 +1357,7 @@ Part B adds the command `panelscribe markdown <file> [--check] [--json]` to `pac
 |---|---|---|
 | `panelscribe markdown <file>` | The canonical form of the file (`writeMarkdownFile(readMarkdownFile(text))`) on the standard output. The file does not change. | 0 |
 | `panelscribe markdown <file> --check` | The counts (`cli.markdown.summary`) and a message on the standard output. | 0 if the file is in canonical form, else 1 |
-| `--json` | A JSON object: `file` (the full path), `canonical`, `hadByteOrderMark`, `hadCarriageReturns`, `frontMatterUnclosed`, `citations` (the `listCitations` result), `rawNodes` (the `listRawNodes` result) and `output` (the canonical form). With `--check`, the object has no `output`. | As above |
+| `--json` | A JSON object: `file` (the full path), `canonical`, `hadByteOrderMark`, `hadCarriageReturns`, `frontMatterUnclosed`, `citations` (the `listCitations` result), `rawNodes` (the `listRawNodes` result) and `output` (the canonical form). M2b adds `labels` (the `listLabels` result) after `citations`. With `--check`, the object has no `output`. | As above |
 | No file, a file that does not exist, or a file that is not UTF-8 | An error message on the standard error. | 2 |
 | The writer cannot write the tree (`MarkdownTreeError`, open issue O15) | `cli.markdown.not_writable` on the standard error. | 1 |
 | An unexpected error | `cli.error.unexpected` | 3 |
@@ -1378,7 +1379,7 @@ New keys in `packages/core/src/ui-text/en/cli.json`:
   "cli.markdown.exit.usage": "The command is not correct, or the tool cannot read the file.",
   "cli.markdown.result_canonical": "The file {path} is in canonical form.",
   "cli.markdown.result_not_canonical": "The file {path} is not in canonical form. Run \"panelscribe markdown {path}\" to see the canonical form.",
-  "cli.markdown.summary": "Citations: {citations}. Raw nodes: {raw}.",
+  "cli.markdown.summary": "Citations: {citations}. Labels: {labels}. Raw nodes: {raw}.",
   "cli.error.missing_file": "The command has no file. Give the path of a Markdown file.",
   "cli.option.check": "Compare the file with its canonical form. Do not write the canonical form."
 }
@@ -1408,16 +1409,16 @@ A change to `types.ts` or to a signature in `index.ts` needs agreement of all pa
 
 | ID | Issue | Owner |
 |---|---|---|
-| O1 | M7 decides the Pandoc reader options of the export. The oracle uses `markdown-smart`. With `smart`, Pandoc changes quotes, dashes and `...` into typographic characters, but not the structure. | M7 |
+| O1 | M7 decides the Pandoc reader options of the export. The oracle uses `markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references` (M2b, Section 12.2). With `smart`, Pandoc changes quotes, dashes and `...` into typographic characters, but not the structure. M2B-DESIGN.md O22 gives the decision on `implicit_header_references`. | M7 |
 | O2 | No prototype tested rule M5 (list depth in a micromark construct) or the count of open footnote definitions (F3). Part A can use a post-pass in place of them. | A |
 | O3 | The review confirmed rule B6 in list items and the HTML and TeX rules of rule B1 (Section 4.5). Other HTML tag forms (attributes over two lines, uppercase names) need more fixtures. | C |
 | O4 | The emphasis cases of Section 8.2 change the Pandoc result at the first save (tag `pandoc-changes`). `**Terms.**Tumour` occurs in real manuscripts. The lead decides before M3 if part A implements the Pandoc emphasis algorithm. | Lead |
 | O5 | A tree from the editor can contain a state that the writer cannot write (Section 10.11). M3 must prevent these states, or show a problem and keep the file. | M3 |
 | O6 | An ordered list from the editor in a list item with a start number that is not 1 gives `block-not-writable` (B9). M3 must prevent this state. | M3 |
 | O7 | Tables near the limit of 72 columns can change from default widths to equal widths at the first save (Section 10.7). | Lead |
-| O8 | Deep nesting in `prosemirror-model` uses recursion. M3 decides a limit for the editor. | M3 |
+| O8 | Deep nesting in `prosemirror-model` uses recursion. M3 decides a limit for the editor. M2b removed the limit from the mapper (Section 11.5). | M3 |
 | O9 | `listCitations` does not find citations in raw nodes. M2b changes only fenced divs, bracketed spans, heading attributes and math attributes. Other raw nodes also hide citations: Pandoc list markers, pipe tables with a caption, other Pandoc tables, definition lists, images, inline notes and P12 paragraphs. M5 must find these keys or show a problem, and M7 must not export a key that the resolver did not see. | Lead, M2b, M5, M7 |
-| O10 | M7 must use the reader options of the oracle: no `--preserve-tabs`, and `--columns` at 72. Rules T10 and Section 12.2 depend on them. | M7 |
+| O10 | M7 must use the reader options of the oracle: no `--preserve-tabs`, `--columns` at 72, and no `implicit_header_references` (M2B-DESIGN.md O22). Rules T10 and Section 12.2 depend on them. | M7 |
 | O11 | Step P12 makes a full paragraph raw if it contains a Pandoc block tag or a TeX environment. M3 cannot change the text of this paragraph as formatted text. | M3 |
 | O12 | The cases of Section 8.2 with the tag `pandoc-changes` change the export at the first save. M3 can show a warning for these files. | M3 |
 | O13 | micromark 4.0.3 is slow for some inputs that Section 12.5 does not list. In the production build, 20,000 characters of `=` and LF take 3.4 s (setext headings), and `*a` takes 1.2 s (emphasis). `*_` and `_*` (2.8 s), `[x](` (260 ms) and deep block quotes (`> `, 120 ms) grow quadratically, also in plain micromark (Section 12.5). M3 parses the text after each change, thus a guard or an upstream change is necessary before M3. | Lead |
@@ -1426,7 +1427,7 @@ A change to `types.ts` or to a signature in `index.ts` needs agreement of all pa
 
 ### 16.1 Decisions of the lead for M2b
 
-[`M2B-DESIGN.md`](M2B-DESIGN.md) Section 3 gives the decisions with the reasons. The M2b open issues are in M2B-DESIGN.md Section 16 (O16 to O26).
+[`M2B-DESIGN.md`](M2B-DESIGN.md) Section 3 gives the decisions with the reasons. The M2b open issues are in M2B-DESIGN.md Section 16 (O16 to O30).
 
 | Issue | Decision |
 |---|---|

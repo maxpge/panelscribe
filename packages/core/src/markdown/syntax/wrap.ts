@@ -675,11 +675,7 @@ export function createWrappedConstructs(state: ParseState): {
           }
           // The first check at a line end is the check for a blank line.
           checked = offset;
-          return effects.check(
-            construct,
-            returnOk,
-            effects.check(closeLine, returnOk, returnNok),
-          );
+          return effects.check(construct, returnOk, effects.check(closeLine, returnOk, returnNok));
         },
       };
       return htmlFlow.tokenize.call(self, proxy, ok, nok);
@@ -714,7 +710,13 @@ export function createWrappedConstructs(state: ParseState): {
         return inside(code);
       };
       function inside(code: Code): State | undefined {
-        if (self.now().offset >= end || code === null || markdownLineEnding(code)) {
+        // A tab gives one code and then virtual spaces (code -1) at the same offset. The token
+        // must not end between them: the line chunk then has no correct start.
+        if (
+          (self.now().offset >= end && code !== -1) ||
+          code === null ||
+          markdownLineEnding(code)
+        ) {
           effects.exit('pandocLenientDefinition');
           return ok(code);
         }
@@ -1003,9 +1005,12 @@ export function createWrappedConstructs(state: ParseState): {
       function notInCurrentItem(code: Code): State | undefined {
         containerState._closeFlow = true;
         self.interrupt = undefined;
-        return factorySpace(effects, effects.attempt(listStart, replaced, nok), 'linePrefix', 4)(
-          code,
-        );
+        return factorySpace(
+          effects,
+          effects.attempt(listStart, replaced, nok),
+          'linePrefix',
+          4,
+        )(code);
       }
     }
 

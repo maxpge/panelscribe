@@ -76,6 +76,8 @@ const INLINE_PIECES = [
   '[]{.comment-end comment-id="0"}',
   '[c]{.comment-start comment-id="0"}',
   '[x]{.ul}',
+  // Rule SP7: a reference form with an attribute block.
+  '[a][b]{.c}',
 ];
 const BLOCK_PIECES = [
   '@a. ',
@@ -92,6 +94,8 @@ const BLOCK_PIECES = [
   '::: note',
   ':::',
   '::: {#box:a .box}',
+  // A lenient reference definition with a tab at the end (rule B22).
+  '[r]: u v\t',
 ].map((piece) => `\n${piece}`);
 
 export interface MarkdownTextOptions {
@@ -300,11 +304,21 @@ export const citationGroupArbitrary: fc.Arbitrary<MdCitationGroup> = fc.oneof(
 );
 
 /**
- * A citation group for a table cell. Pandoc finds the cells of a pipe table before it reads the
- * citations (rule T5). A "$" in a key can then start a math span to a later "$" in the row. Then
- * the "|" between them does not split the cells. The canonical form has no escape for "$" in a key.
+ * A citation group with no "$" in a key. The canonical form has no escape for "$" in a key: Pandoc
+ * keeps a backslash in a braced key (`@{x\$y}` gives the key `x\$y`). The generator uses it in two
+ * places:
+ *
+ * - A table cell. Pandoc finds the cells of a pipe table before it reads the citations (rule T5). A
+ *   "$" in a key can then start a math span to a later "$" in the row. Then the "|" between them does
+ *   not split the cells.
+ * - Text in brackets: the content of a span and the text of a comment start. Pandoc finds the
+ *   closing bracket of a span or a link with a scan that reads math (function
+ *   `inlinesInBalancedBrackets`). A "$" in a key can start a math span to a later "$" in the
+ *   paragraph. Then the closing bracket is in the math: `[@{x$y}]{.c} [$z$](u)` gives one link with
+ *   the text `@{x$y}]{.c} [$z$`. Part C sent this case to part A and to the lead (notes file,
+ *   2026-12-15 00:46 UTC).
  */
-const cellCitationGroupArbitrary: fc.Arbitrary<MdCitationGroup> = citationGroupArbitrary.filter(
+const noDollarCitationGroupArbitrary: fc.Arbitrary<MdCitationGroup> = citationGroupArbitrary.filter(
   (group) => group.items.every((item) => !item.key.includes('$')),
 );
 
@@ -542,12 +556,14 @@ interface InlineContext {
   notes: boolean;
   displayMath: boolean;
   raw: boolean;
-  /** Table cells: no "$" in citation keys (see `cellCitationGroupArbitrary`). */
-  cell: boolean;
+  /** Table cells and comment texts: no "$" in citation keys (`noDollarCitationGroupArbitrary`). */
+  noDollarKeys: boolean;
   /** M2b: span marks and empty spans. */
   spans: boolean;
   /** M2b: comment anchors. */
   comments: boolean;
+  /** M2b: the content is in brackets (comment texts). See `needsTextBefore`. */
+  brackets: boolean;
 }
 
 /**
@@ -562,9 +578,10 @@ const COMMENT_CONTEXT: InlineContext = {
   notes: false,
   displayMath: false,
   raw: false,
-  cell: false,
+  noDollarKeys: true,
   spans: false,
   comments: false,
+  brackets: true,
 };
 
 function commentTextArbitrary(): fc.Arbitrary<MdInline[]> {
@@ -671,14 +688,14 @@ const SPACE_RUN = (): GeneratedRun => ({ kind: 'text', text: ' ', marks: [] });
  * - M2b: N4 does not apply to span marks (rule N18). The generator puts no white space at the
  *   start or the end of a span, because N2 does not change the content of a span (rule N20).
  */
-function fixRuns(input: GeneratedRun[]): GeneratedRun[] {
+function fixRuns(input: GeneratedRun[], brackets = false): GeneratedRun[] {
   let runs = input.map((run) => ({ ...run, marks: [...run.marks] }));
   for (let pass = 0; pass < 20; pass += 1) {
     const before = JSON.stringify(runs);
     runs = joinRuns(runs);
     runs = trimRuns(runs);
     for (const type of ['bold', 'italic', 'link'] as const) runs = moveSpacesOut(runs, type);
-    runs = applyLimits(runs);
+    runs = applyLimits(runs, brackets);
     if (JSON.stringify(runs) === before) break;
   }
   return runs;
@@ -748,9 +765,44 @@ function moveSpacesOut(runs: GeneratedRun[], type: 'bold' | 'italic' | 'link'): 
   return result;
 }
 
-function applyLimits(runs: GeneratedRun[]): GeneratedRun[] {
+function spanMarks(marks: readonly GeneratedMark[]): GeneratedMark[] {
+  return marks.filter((mark) => mark.type === 'span');
+}
+
+/**
+ * True if a text run must come directly before a citation group in brackets. Pandoc 3.14 reads a
+ * key as a citation only if the key does not start at the position where the last text (`Str`)
+ * ends. The text of a bracketed span is a separate part with its own positions: the first column
+ * of each part is 1. Pandoc does not reset the last text position after the part. Thus a key in a
+ * later part is not a citation if it starts at the same column as the end of the last text in an
+ * earlier part. Example: in `[g]{.c} [*@a*]{.c}`, "@a" is text. In `[gg]{.c} [*@a*]{.c}`, it is
+ * a citation (notes file, 2026-12-15 00:46 UTC, fixture known-differences/citation-in-span-column).
+ * A letter or a digit with the same spans before the group puts the last text position in the same
+ * part, before the key. Punctuation does not change the position (`[ggg]{.c} [, *@a*]{.c}` gives
+ * text). Inline code and text in a link do not change it.
+ */
+function needsTextBefore(
+  previous: GeneratedRun | undefined,
+  run: GeneratedRun,
+  brackets: boolean,
+): boolean {
+  if (run.kind !== 'atom' || run.node.type !== 'citationGroup') return false;
+  const spans = spanMarks(run.marks);
+  if (!brackets && spans.length === 0) return false;
+  return !(
+    previous?.kind === 'text' &&
+    sameMarks(spanMarks(previous.marks), spans) &&
+    previous.marks.every((mark) => mark.type !== 'link' && mark.type !== 'code') &&
+    /[\p{L}\p{N}]/u.test(previous.text)
+  );
+}
+
+function applyLimits(runs: GeneratedRun[], brackets: boolean): GeneratedRun[] {
   const result: GeneratedRun[] = [];
   runs.forEach((run, index) => {
+    if (needsTextBefore(result.at(-1), run, brackets)) {
+      result.push({ kind: 'text', text: 'x ', marks: spanMarks(run.marks) });
+    }
     const previous = result.at(-1);
     if (previous !== undefined) {
       if (isMath(previous) && (isMath(run) || (run.kind === 'text' && /^\d/.test(run.text)))) {
@@ -770,7 +822,13 @@ function applyLimits(runs: GeneratedRun[]): GeneratedRun[] {
       } else if (
         isLabel(previous) &&
         !isBreak(run) &&
-        !(run.kind === 'text' && /^[ \t\n]/.test(run.text))
+        // The text starts with white space only if no mark opens before it: the writer writes
+        // inline code " " as a backtick, a space and a backtick.
+        !(
+          run.kind === 'text' &&
+          run.marks.every((mark) => hasMark(previous.marks, mark)) &&
+          /^[ \t\n]/.test(run.text)
+        )
       ) {
         result.push(SPACE_RUN());
       } else if (isTextual(previous) && opensEmphasis(previous, run)) {
@@ -844,8 +902,15 @@ function runsToNodes(runs: GeneratedRun[]): MdInline[] {
 
 const SEPARATORS = [' ', ' ', ' ', ' ', '', '', ', ', '.', '-', ' (', ') ', '/'];
 
-/** The items of one segment. A segment has one set of marks. */
-function itemArbitrary(context: InlineContext, linked: boolean): fc.Arbitrary<GeneratedRun> {
+/**
+ * The items of one segment. A segment has one set of marks. `spanned` is true if the marks have a
+ * span mark: the citation keys then have no "$" (`noDollarCitationGroupArbitrary`).
+ */
+function itemArbitrary(
+  context: InlineContext,
+  linked: boolean,
+  spanned: boolean,
+): fc.Arbitrary<GeneratedRun> {
   const choices: fc.WeightedArbitrary<GeneratedRun>[] = [
     {
       arbitrary: wordsArbitrary.map((text): GeneratedRun => ({ kind: 'text', text, marks: [] })),
@@ -869,7 +934,8 @@ function itemArbitrary(context: InlineContext, linked: boolean): fc.Arbitrary<Ge
     },
   ];
   if (context.citations && !linked) {
-    const groups = context.cell ? cellCitationGroupArbitrary : citationGroupArbitrary;
+    const groups =
+      context.noDollarKeys || spanned ? noDollarCitationGroupArbitrary : citationGroupArbitrary;
     choices.push({
       arbitrary: groups.map((node): GeneratedRun => ({ kind: 'atom', node, marks: [] })),
       weight: 3,
@@ -986,8 +1052,9 @@ function itemsArbitrary(
   marks: GeneratedMark[],
   linked: boolean,
 ): fc.Arbitrary<GeneratedRun[]> {
+  const spanned = marks.some((mark) => mark.type === 'span');
   return fc
-    .array(fc.tuple(itemArbitrary(context, linked), fc.constantFrom(...SEPARATORS)), {
+    .array(fc.tuple(itemArbitrary(context, linked, spanned), fc.constantFrom(...SEPARATORS)), {
       minLength: 1,
       maxLength: 3,
     })
@@ -1035,7 +1102,8 @@ function inlineArbitrary(context: InlineContext): fc.Arbitrary<MdInline[]> {
           if (!inSpan || span === null) return run;
           const mark: GeneratedMark = { type: 'span', attributes: span[0] };
           // Rule N17: two equal span marks on one run are one mark.
-          return hasMark(run.marks, mark) ? run : { ...run, marks: [...run.marks, mark] };
+          const marked = hasMark(run.marks, mark) ? run : { ...run, marks: [...run.marks, mark] };
+          return withoutDollarKeys(marked);
         };
         runs.push(...structuredClone(segment).map(add));
         if (index === pairs.length - 1) return;
@@ -1046,10 +1114,21 @@ function inlineArbitrary(context: InlineContext): fc.Arbitrary<MdInline[]> {
         // A hard break in a span is not at the start or the end of the span (rule N20).
         runs.push(index < last ? add(between) : between);
       });
-      return runsToNodes(fixRuns(runs));
+      return runsToNodes(fixRuns(runs, context.brackets));
     });
   inlineCache.set(cacheKey, result);
   return result;
+}
+
+/**
+ * A run in a span: each "$" in a citation key becomes "-" (see `noDollarCitationGroupArbitrary`).
+ * The keys of the generator never start with "$".
+ */
+function withoutDollarKeys(run: GeneratedRun): GeneratedRun {
+  if (run.kind !== 'atom' || run.node.type !== 'citationGroup') return run;
+  if (run.node.items.every((item) => !item.key.includes('$'))) return run;
+  const items = run.node.items.map((item) => ({ ...item, key: item.key.replaceAll('$', '-') }));
+  return { ...run, node: { ...run.node, items } };
 }
 
 /** A span with content gives runs with a span mark. Each other node is an atom (rule N16). */
@@ -1103,9 +1182,10 @@ const PARAGRAPH_CONTEXT: InlineContext = {
   notes: false,
   displayMath: true,
   raw: true,
-  cell: false,
+  noDollarKeys: false,
   spans: true,
   comments: true,
+  brackets: false,
 };
 
 function paragraphArbitrary(notes: boolean): fc.Arbitrary<MdParagraph> {
@@ -1149,9 +1229,10 @@ const CELL_CONTEXT: InlineContext = {
   notes: false,
   displayMath: false,
   raw: false,
-  cell: true,
+  noDollarKeys: true,
   spans: true,
   comments: true,
+  brackets: false,
 };
 
 const tableArbitrary: fc.Arbitrary<MdTable> = fc

@@ -72,6 +72,12 @@ export interface FixtureEntry {
    * Then " footnote" or " unused" if the label is in a footnote or in a footnote with no reference.
    */
   labels?: string[];
+  /**
+   * The labels of the canonical output, if they are not in the order of `labels`. Example: the
+   * writer puts a footnote definition with no reference at the end (rule N8), thus its labels come
+   * after the labels of the last block.
+   */
+  outputLabels?: string[];
   description: string;
 }
 

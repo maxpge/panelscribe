@@ -24,6 +24,7 @@ import {
   listRawNodes,
   mdastToProseMirror,
   normalizeMarkdownText,
+  normalizeMarkdownTree,
   parseMarkdown,
   proseMirrorToMdast,
   semanticTree,
@@ -152,15 +153,85 @@ function letterWords(text: string, decodeReferences: boolean): Map<string, numbe
   return counts;
 }
 
-/** The words of the input that the output does not contain as many times. */
-function lostWords(input: string, output: string): string[] {
+/** The letter words of the attributes of the spans of a tree, with the count of each word. */
+function spanAttributeWords(tree: MdRoot): Map<string, number> {
+  const counts = new Map<string, number>();
+  const stack: unknown[] = [tree];
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (typeof node !== 'object' || node === null) continue;
+    const record = node as { type?: string; attributes?: MdAttributes; children?: unknown[] };
+    if (record.type === 'span' && record.attributes !== undefined) {
+      const { id, classes, keyValues } = record.attributes;
+      const text = [id ?? '', ...classes, ...keyValues.flat()].join(' ');
+      for (const match of text.matchAll(/\p{L}+/gu)) {
+        counts.set(match[0], (counts.get(match[0]) ?? 0) + 1);
+      }
+    }
+    if (Array.isArray(record.children)) stack.push(...record.children);
+  }
+  return counts;
+}
+
+/**
+ * The words of the span attributes that the normal form removes (N17): two adjacent spans with equal
+ * attributes become one span, and two equal span marks on one run become one mark. Thus the writer
+ * writes the attribute block one time.
+ */
+function mergedSpanWords(tree: MdRoot): Map<string, number> {
+  const after = spanAttributeWords(normalizeMarkdownTree(tree));
+  const removed = new Map<string, number>();
+  for (const [word, count] of spanAttributeWords(tree)) {
+    const difference = count - (after.get(word) ?? 0);
+    if (difference > 0) removed.set(word, difference);
+  }
+  return removed;
+}
+
+/**
+ * Make `word` from the words of `parts`, in any order, and decrease their counts. Give false and keep
+ * the counts if this is not possible.
+ */
+function takeConcatenation(word: string, parts: Map<string, number>): boolean {
+  if (word === '') return true;
+  for (const [part, count] of parts) {
+    if (count > 0 && part.length > 0 && word.startsWith(part)) {
+      parts.set(part, count - 1);
+      if (takeConcatenation(word.slice(part.length), parts)) return true;
+      parts.set(part, count);
+    }
+  }
+  return false;
+}
+
+/**
+ * The words of the input that the output does not contain as many times.
+ *
+ * - `removed`: the words that the normal form can remove (`mergedSpanWords`). They do not count.
+ * - The normal form joins adjacent runs with equal marks (N5, N17). Thus the letters of two runs can
+ *   become one word: `*x*_x_` gives `*xx*`, and `[x]{.ul}[x]{.ul}` gives `[xx]{.ul}`. A missing word
+ *   is not lost if it is a part of a word that the output contains more times than the input, and the
+ *   other parts of that word are also missing words.
+ */
+function lostWords(
+  input: string,
+  output: string,
+  removed: ReadonlyMap<string, number> = new Map(),
+): string[] {
   const before = letterWords(input, false);
   const after = letterWords(output, true);
-  const lost: string[] = [];
+  let missing = new Map<string, number>();
   for (const [word, count] of before) {
-    if ((after.get(word) ?? 0) < count) lost.push(word);
+    const deficit = count - (after.get(word) ?? 0) - (removed.get(word) ?? 0);
+    if (deficit > 0) missing.set(word, deficit);
   }
-  return lost;
+  if (missing.size === 0) return [];
+  for (const [word, count] of after) {
+    for (let extra = count - (before.get(word) ?? 0); extra > 0; extra -= 1) {
+      const trial = new Map(missing);
+      if (takeConcatenation(word, trial)) missing = trial;
+    }
+  }
+  return [...missing].filter(([, count]) => count > 0).map(([word]) => word);
 }
 
 describe('the property tests of the Markdown mapper', () => {
@@ -198,12 +269,33 @@ describe('the property tests of the Markdown mapper', () => {
     () => {
       checkProperty(
         fc.property(markdownTextArbitrary({ footnotes: false }), (text) => {
-          const written = writeMarkdown(parseMarkdown(text));
-          expect(lostWords(text, written)).toEqual([]);
+          const tree = parseMarkdown(text);
+          const written = writeMarkdown(tree);
+          expect(lostWords(text, written, mergedSpanWords(tree))).toEqual([]);
         }),
       );
     },
   );
+
+  it('P3: the words of joined runs and of merged spans are not lost, and a removed word is lost (N5, N17)', () => {
+    // The counterexample of seed 7 with 2,000 runs: the normal form joins the two spans.
+    for (const text of [
+      '[x]{.ul}[x]{.ul}\n',
+      '[[x]{.ul}]{.ul}\n',
+      '*x*_x_\n',
+      '[ab]{.c}[c]{.c} c\n',
+    ]) {
+      const tree = parseMarkdown(text);
+      expect(lostWords(text, writeMarkdown(tree), mergedSpanWords(tree))).toEqual([]);
+    }
+    expect(writeMarkdown(parseMarkdown('[x]{.ul}[x]{.ul}\n'))).toBe('[xx]{.ul}\n');
+    // An output with a removed word or a removed attribute word fails.
+    const tree = parseMarkdown('[x]{.ul}[x]{.ul}\n');
+    expect(lostWords('[x]{.ul}[x]{.ul}\n', '[x]{.ul}\n', mergedSpanWords(tree))).toEqual(['x']);
+    expect(lostWords('[x]{.ul}[x]{.ul}\n', '[xx]\n', mergedSpanWords(tree))).toEqual(['ul']);
+    expect(lostWords('*x*_y_\n', '*xy*\n')).toEqual([]);
+    expect(lostWords('*x*_y_\n', '*xz*\n')).toEqual(['x', 'y']);
+  });
 
   it(
     `P4: random text gives a correct ProseMirror document and the same results on the ProseMirror path (A4, seed ${SEED})`,

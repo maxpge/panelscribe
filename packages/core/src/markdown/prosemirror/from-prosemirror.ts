@@ -1,10 +1,12 @@
-// Map ProseMirror JSON to a Markdown tree (docs/M2-DESIGN.md Section 11.5).
+// Map ProseMirror JSON to a Markdown tree (docs/M2-DESIGN.md Section 11.5 and docs/M2B-DESIGN.md
+// Section 11.2).
 //
-// The mapper first loads the JSON with the schema (`Node.fromJSON` and `check`). Then it walks the
-// ProseMirror nodes with an explicit stack, not recursion. The result has no positions.
-// prosemirror-model itself uses recursion in `fromJSON` and `check` (open issue O8).
+// The mapper first loads the JSON with the schema. `nodeFromJson` and `checkNode` (./load.ts) do the
+// same as `Node.fromJSON` and `Node.check()` of prosemirror-model, but with an explicit stack: thus deep
+// nesting does not overflow the call stack (open issue O8). Then the mapper walks the ProseMirror nodes
+// with an explicit stack, not recursion. The result has no positions.
 
-import { Node as PmNode, type Mark, type Schema } from 'prosemirror-model';
+import type { Mark, Node as PmNode, Schema } from 'prosemirror-model';
 import { ProseMirrorMapError } from '../errors.js';
 import { runsToInline } from '../runs.js';
 import type {
@@ -26,7 +28,8 @@ import type {
   RawInlineReason,
   SemanticMark,
 } from '../types.js';
-import { mapperSchema } from './schema.js';
+import { checkNode, nodeFromJson } from './load.js';
+import { commentTextNode, mapperSchema } from './schema.js';
 import { childPath, pathArray, type PathLink } from './path.js';
 import { copyAttributes, copyCitationItem } from './to-prosemirror.js';
 
@@ -43,7 +46,7 @@ function errorText(error: unknown): string {
 /** True if the JSON node loads with the schema and agrees with it. */
 function loads(schema: MapperSchema, json: unknown): boolean {
   try {
-    PmNode.fromJSON(schema, json as Record<string, unknown>).check();
+    checkNode(nodeFromJson(schema, json));
     return true;
   } catch {
     return false;
@@ -77,8 +80,8 @@ function loadDocument(json: unknown): PmNode {
     throw new ProseMirrorMapError('The ProseMirror JSON is not a node of the type doc.', []);
   }
   try {
-    const node = PmNode.fromJSON(schema, json);
-    node.check();
+    const node = nodeFromJson(schema, json);
+    checkNode(node);
     return node;
   } catch (error) {
     if (isStackOverflow(error)) {
@@ -124,6 +127,13 @@ function semanticMarks(marks: readonly Mark[], atom: boolean): SemanticMark[] {
       case 'italic':
         out.push({ type: 'italic' });
         break;
+      case 'span':
+        // An atom keeps its span marks (docs/M2B-DESIGN.md Section 11.2).
+        out.push({
+          type: 'span',
+          attributes: copyAttributes(mark.attrs.attributes as MdAttributes),
+        });
+        break;
     }
   }
   return out;
@@ -161,24 +171,52 @@ function atomNode(node: PmNode): MdInlineAtom {
         value: attrs.value as string,
         reason: attrs.reason as RawInlineReason,
       };
+    case 'spanAnchor':
+      return {
+        type: 'span',
+        attributes: copyAttributes(attrs.attributes as MdAttributes),
+        children: [],
+      };
+    case 'commentStart':
+      // `inlineContent` adds the comment text to the children.
+      return {
+        type: 'commentStart',
+        attributes: copyAttributes(attrs.attributes as MdAttributes),
+        children: [],
+      };
+    case 'commentEnd':
+      return { type: 'commentEnd', attributes: copyAttributes(attrs.attributes as MdAttributes) };
     default:
       // The schema check lets only inline nodes into inline content. Thus this branch cannot occur.
       throw new ProseMirrorMapError(`The node ${node.type.name} is not an inline atom.`, []);
   }
 }
 
-/** Map the inline content of a paragraph or a heading. The runs become nodes (Section 9.3). */
+/**
+ * Map the inline content of a paragraph or a heading. The runs become nodes (Section 9.3). The text
+ * of each comment start is a new inline content: the function uses a list of jobs, not recursion.
+ */
 function inlineContent(node: PmNode): MdInline[] {
-  const runs: MdRun[] = [];
-  node.forEach((child) => {
-    if (child.isText) {
-      const text = child.text ?? '';
-      if (text !== '') runs.push({ kind: 'text', text, marks: semanticMarks(child.marks, false) });
-      return;
-    }
-    runs.push({ kind: 'atom', node: atomNode(child), marks: semanticMarks(child.marks, true) });
-  });
-  return runsToInline(runs);
+  const result: MdInline[] = [];
+  const jobs: { node: PmNode; target: MdInline[] }[] = [{ node, target: result }];
+  for (let job = jobs.pop(); job !== undefined; job = jobs.pop()) {
+    const runs: MdRun[] = [];
+    job.node.forEach((child) => {
+      if (child.isText) {
+        const text = child.text ?? '';
+        if (text !== '')
+          runs.push({ kind: 'text', text, marks: semanticMarks(child.marks, false) });
+        return;
+      }
+      const atom = atomNode(child);
+      if (atom.type === 'commentStart') {
+        jobs.push({ node: commentTextNode(child.attrs.content), target: atom.children });
+      }
+      runs.push({ kind: 'atom', node: atom, marks: semanticMarks(child.marks, true) });
+    });
+    for (const inline of runsToInline(runs)) job.target.push(inline);
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -279,6 +317,16 @@ export function proseMirrorToMdast(doc: PmDocJson): MdRoot {
         const children: MdBlock[] = [];
         schedule(node, children, path);
         return { type: 'blockquote', children };
+      }
+      case 'div': {
+        // A div with only empty paragraphs gives a div with no children (docs/M2B-DESIGN.md 11.2).
+        const children: MdBlock[] = [];
+        schedule(node, children, path);
+        return {
+          type: 'div',
+          attributes: copyAttributes(attrs.attributes as MdAttributes),
+          children,
+        };
       }
       case 'bulletList':
       case 'orderedList': {

@@ -1,0 +1,141 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "x",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/a%5Db",
+              "title": null
+            },
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " y.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth ",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ],
+              [
+                "author",
+                "Ada"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "See ",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "table",
+              "marks": [
+                {
+                  "type": "link",
+                  "url": "https://example.org/t?col=a%5D",
+                  "title": null
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "slowed",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "x",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/a%5Bb",
+              "title": "c]d"
+            },
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

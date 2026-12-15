@@ -17,7 +17,7 @@
       "content": [
         {
           "k": "text",
-          "text": "See [Imaging].",
+          "text": "See [Imaging] and [Imaging][] and [the text][Imaging].",
           "marks": []
         }
       ]

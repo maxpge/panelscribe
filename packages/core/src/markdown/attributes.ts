@@ -13,7 +13,8 @@ export function copyAttributes(attributes: MdAttributes): MdAttributes {
 
 /**
  * Step N14: the ID "" becomes null. Empty classes go away. Each CRLF, CR and LF in a value becomes
- * one space. The order of the classes and the pairs does not change.
+ * one space. The order of the classes and the pairs does not change. A value that is not a string
+ * does not change: checkMarkdownTree gives the problem `attributes-invalid` for it.
  */
 export function normalizeAttributes(attributes: MdAttributes): MdAttributes {
   return {
@@ -21,7 +22,7 @@ export function normalizeAttributes(attributes: MdAttributes): MdAttributes {
     classes: attributes.classes.filter((name) => name !== ''),
     keyValues: attributes.keyValues.map(([key, value]): [string, string] => [
       key,
-      value.replace(/\r\n|\r|\n/g, ' '),
+      typeof value === 'string' ? value.replace(/\r\n|\r|\n/g, ' ') : value,
     ]),
   };
 }

@@ -42,7 +42,13 @@ export function recordOpened(
   kind: 'quote' | 'list' | 'footnote',
 ): void {
   const record = containerLine(state, point.line);
-  if (record.opened.some((entry) => entry.offset === point.offset)) return;
+  // The containers of a line open from the left to the right. Thus a second record of the same
+  // container is at the end, and the search stops at a smaller offset (Section 12.4).
+  for (let index = record.opened.length - 1; index >= 0; index -= 1) {
+    const entry = record.opened[index];
+    if (entry === undefined || entry.offset < point.offset) break;
+    if (entry.offset === point.offset) return;
+  }
   record.opened.push({ offset: point.offset, kind });
 }
 
@@ -174,7 +180,8 @@ function scanOpener(state: ParseState, offset: number, containerEnd: number): Op
   if (!block) {
     const start = at;
     const lineEnd = lineEndAt(state, at);
-    while (at < lineEnd && source[at] !== ' ' && source[at] !== '\t' && source[at] !== '\r') at += 1;
+    while (at < lineEnd && source[at] !== ' ' && source[at] !== '\t' && source[at] !== '\r')
+      at += 1;
     if (at === start) return null;
     block = {
       end: at,

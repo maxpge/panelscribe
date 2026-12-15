@@ -261,13 +261,10 @@ export interface MdCommentEnd extends MdNodeBase {
   attributes: MdAttributes;
 }
 
-/**
- * M2b: the new inline node types. Part A adds them to `MdInline` in its first M2b change, together with
- * the code that reads them (docs/M2B-DESIGN.md, Section 15.2). Until then, the M2a code compiles.
- */
+/** M2b: the new inline node types. They are in `MdInline`. */
 export type MdM2bInline = MdSpan | MdCommentStart | MdCommentEnd;
 
-/** M2b: the new atom types of a run. Part A adds them to `MdInlineAtom` with the change above. */
+/** M2b: the new atom types of a run. They are in `MdInlineAtom`. */
 export type MdM2bInlineAtom = MdEmptySpan | MdCommentStart | MdCommentEnd;
 
 /** All inline node types of M2a. M2b adds `MdM2bInline`. */
@@ -406,7 +403,7 @@ export interface MdDiv extends MdNodeBase {
   children: MdBlock[];
 }
 
-/** All block node types of M2a. M2b adds `MdDiv` (part A, with the change of `MdInline`). */
+/** All block node types. M2b adds `MdDiv`. */
 export type MdBlock =
   | MdParagraph
   | MdHeading
@@ -552,8 +549,8 @@ export interface MarkdownTreeProblem {
 // ---------------------------------------------------------------------------------------
 
 /**
- * The marks of the semantic tree. The order is the mark order of the ProseMirror schema:
- * link, bold, code, italic. M2b adds `SemanticSpanMark` at the end (part A, with the change of `MdInline`).
+ * The marks of the semantic tree. The order is the mark order of the ProseMirror schema: link, bold,
+ * code, italic, then the M2b mark `SemanticSpanMark`.
  */
 export type SemanticMark =
   | { type: 'link'; url: string; title: string | null }
@@ -670,21 +667,19 @@ export type PmNodeName =
   | 'footnoteReference'
   | 'footnoteDefinition'
   | 'rawBlock'
-  | 'rawInline';
+  | 'rawInline'
+  | PmM2bNodeName;
 
-/** The mark names, in schema order (rank). */
-export type PmMarkName = 'link' | 'bold' | 'code' | 'italic';
+/** The mark names, in schema order (rank). M2b adds `span` at the end. */
+export type PmMarkName = 'link' | 'bold' | 'code' | 'italic' | PmM2bMarkName;
 
-/**
- * M2b: the new node names (docs/M2B-DESIGN.md, Section 11). Part B adds them to `PmNodeName` in the
- * same change that adds them to the schema. Until then, `Record<PmNodeName, ...>` in M2a code compiles.
- */
+/** M2b: the new node names (docs/M2B-DESIGN.md, Section 11). They are in `PmNodeName`. */
 export type PmM2bNodeName = 'div' | 'spanAnchor' | 'commentStart' | 'commentEnd';
 
-/** M2b: the new mark name. Part B adds it to `PmMarkName` (at the end) with the schema change. */
+/** M2b: the new mark name. It is in `PmMarkName`, after the M2a marks. */
 export type PmM2bMarkName = 'span';
 
-/** M2b: the JSON form of the `span` mark. Part B adds it to `PmMarkJson` with the schema change. */
+/** M2b: the JSON form of the `span` mark. It is in `PmMarkJson`. */
 export interface PmSpanMarkJson {
   type: 'span';
   attrs: { attributes: MdAttributes };
@@ -694,7 +689,8 @@ export type PmMarkJson =
   | { type: 'link'; attrs: { href: string; title: string | null } }
   | { type: 'bold' }
   | { type: 'code' }
-  | { type: 'italic' };
+  | { type: 'italic' }
+  | PmSpanMarkJson;
 
 /** The JSON form of a ProseMirror node (`Node.toJSON()`). */
 export interface PmNodeJson {

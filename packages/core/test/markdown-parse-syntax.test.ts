@@ -1,8 +1,9 @@
 // Unit tests of the parser rules of docs/M2-DESIGN.md Section 7 (parseMarkdown).
 //
 // Each case has the short tree text of the parser result (helpers/tree-text.ts). It also has the
-// Pandoc JSON blocks of the input. The pinned Pandoc 3.14 (options "--sandbox -f markdown-smart") gave
-// the JSON. The test does not run Pandoc. The oracle of Section 12.2 compares the tree with the JSON.
+// Pandoc JSON blocks of the input. The pinned Pandoc 3.14 gave the JSON, with the reader format of
+// the oracle (docs/M2B-DESIGN.md Section 12.2): "--sandbox -f
+// markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references". The test does not run Pandoc. The oracle of Section 12.2 compares the tree with the JSON.
 // A case with "difference: true" is a difference of Section 8.2: the tree must not agree with Pandoc.
 // A case with no JSON has no compare. Pandoc 3.14 used more than 12 GB of memory for the deep
 // brackets, and the deep list is a difference of Section 8.2.
@@ -62,7 +63,7 @@ const CASES: ParseCase[] = [
     input: 'a\n<div>\nb\n</div>\n',
     tree: 'p("a") raw:html-block"<div>\\nb\\n</div>"',
     pandoc:
-      '[{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"Div","c":[["",[],[]],[{"t":"Para","c":[{"t":"Str","c":"b"}]}]]}]',
+      '[{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"RawBlock","c":["html","<div>"]},{"t":"Plain","c":[{"t":"Str","c":"b"}]},{"t":"RawBlock","c":["html","</div>"]}]',
   },
   {
     rule: 'B1',
@@ -70,7 +71,7 @@ const CASES: ParseCase[] = [
     input: 'a\n<span>b</span>\n',
     tree: 'p("a\\n" raw:html-inline"<span>" "b" raw:html-inline"</span>")',
     pandoc:
-      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"SoftBreak"},{"t":"Span","c":[["",[],[]],[{"t":"Str","c":"b"}]]}]}]',
+      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"SoftBreak"},{"t":"RawInline","c":["html","<span>"]},{"t":"Str","c":"b"},{"t":"RawInline","c":["html","</span>"]}]}]',
   },
   {
     rule: 'B1',
@@ -134,28 +135,28 @@ const CASES: ParseCase[] = [
     input: '# a\n\n###### b\n',
     tree: 'h1("a") h6("b")',
     pandoc:
-      '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"a"}]]},{"t":"Header","c":[6,["b",[],[]],[{"t":"Str","c":"b"}]]}]',
+      '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"a"}]]},{"t":"Header","c":[6,["",[],[]],[{"t":"Str","c":"b"}]]}]',
   },
   {
     rule: 'B2',
     title: 'seven number signs give a raw block',
     input: '####### a\n',
     tree: 'raw:atx-heading-level"####### a"',
-    pandoc: '[{"t":"Header","c":[7,["a",[],[]],[{"t":"Str","c":"a"}]]}]',
+    pandoc: '[{"t":"Header","c":[7,["",[],[]],[{"t":"Str","c":"a"}]]}]',
   },
   {
     rule: 'B2',
     title: 'a closing number sign run is not content',
     input: '# C#\n',
     tree: 'h1("C")',
-    pandoc: '[{"t":"Header","c":[1,["c",[],[]],[{"t":"Str","c":"C"}]]}]',
+    pandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"C"}]]}]',
   },
   {
     rule: 'B2',
     title: 'an escaped number sign stays in the content',
     input: '# C\\#\n',
     tree: 'h1("C#")',
-    pandoc: '[{"t":"Header","c":[1,["c",[],[]],[{"t":"Str","c":"C#"}]]}]',
+    pandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"C#"}]]}]',
   },
   {
     rule: 'B2',
@@ -169,7 +170,7 @@ const CASES: ParseCase[] = [
     title: 'a setext heading follows a paragraph of one line',
     input: 'a\n===\n',
     tree: 'h1("a")',
-    pandoc: '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"a"}]]}]',
+    pandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"a"}]]}]',
   },
   {
     rule: 'B3',
@@ -368,7 +369,8 @@ const CASES: ParseCase[] = [
     title: 'an HTML block at a block start',
     input: '<div>\na\n</div>\n',
     tree: 'raw:html-block"<div>\\na\\n</div>"',
-    pandoc: '[{"t":"Div","c":[["",[],[]],[{"t":"Para","c":[{"t":"Str","c":"a"}]}]]}]',
+    pandoc:
+      '[{"t":"RawBlock","c":["html","<div>"]},{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"RawBlock","c":["html","</div>"]}]',
   },
   {
     rule: 'B14',
@@ -389,7 +391,8 @@ const CASES: ParseCase[] = [
     rule: 'B16',
     title: 'a simple table gives a raw block',
     input: '  a     b\n  ---  ---\n  1     2\n',
-    tree: 'raw:pandoc-table"a     b\\n  ---  ---\\n  1     2"',
+    // The raw block keeps the indentation of its first line: it gives the column alignment.
+    tree: 'raw:pandoc-table"  a     b\\n  ---  ---\\n  1     2"',
     pandoc:
       '[{"t":"Table","c":[["",[],[]],[null,[]],[[{"t":"AlignLeft"},{"t":"ColWidthDefault"}],[{"t":"AlignCenter"},{"t":"ColWidthDefault"}]],[["",[],[]],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"a"}]}]],[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"b"}]}]]]]]],[[["",[],[]],0,[],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"1"}]}]],[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"2"}]}]]]]]]],[["",[],[]],[]]]}]',
   },
@@ -468,19 +471,19 @@ const CASES: ParseCase[] = [
       '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Note","c":[{"t":"Para","c":[{"t":"Str","c":"b"}]}]}]}]',
   },
   {
-    rule: 'B24',
-    title: 'a fenced div gives a raw block',
+    rule: 'D1',
+    title: 'a fenced div gives a div node (M2b rule D1 replaces rule B24)',
     input: '::: note\na\n:::\n',
-    tree: 'raw:fenced-div"::: note\\na\\n:::"',
+    tree: 'div{"id":null,"classes":["note"],"keyValues":[]}(p("a"))',
     pandoc: '[{"t":"Div","c":[["",["note"],[]],[{"t":"Para","c":[{"t":"Str","c":"a"}]}]]}]',
   },
   {
-    rule: 'B24',
-    title: 'a fenced div with no closing line is text (a difference of Section 8.2)',
+    rule: 'D9',
+    title:
+      'a fenced div with no closing line ends at the end of the text (M2b rule D9 replaces rule B24)',
     input: '::: note\na\n',
-    tree: 'p("::: note\\na")',
+    tree: 'div{"id":null,"classes":["note"],"keyValues":[]}(p("a"))',
     pandoc: '[{"t":"Div","c":[["",["note"],[]],[{"t":"Para","c":[{"t":"Str","c":"a"}]}]]}]',
-    difference: true,
   },
   {
     rule: 'C1',
@@ -982,17 +985,19 @@ const CASES: ParseCase[] = [
       '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Code","c":[["",["r"],[]],"x"]}]}]',
   },
   {
-    rule: '7.7',
-    title: 'a bracketed span gives a raw inline',
+    rule: 'SP1',
+    title:
+      'a bracketed span gives a span node (M2b rule SP1 replaces the raw inline of Section 7.7)',
     input: '[text]{.class}\n',
-    tree: 'p(raw:bracketed-span"[text]{.class}")',
+    tree: 'p(span{"id":null,"classes":["class"],"keyValues":[]}("text"))',
     pandoc: '[{"t":"Para","c":[{"t":"Span","c":[["",["class"],[]],[{"t":"Str","c":"text"}]]}]}]',
   },
   {
-    rule: '7.7',
-    title: 'attributes after a heading give a raw inline',
+    rule: 'H1',
+    title:
+      'attributes after a heading give the heading attributes (M2b rule H1 replaces the raw inline of Section 7.7)',
     input: '## Title {#sec:x}\n',
-    tree: 'h2("Title " raw:heading-attributes"{#sec:x}")',
+    tree: 'h2{"id":"sec:x","classes":[],"keyValues":[]}("Title")',
     pandoc: '[{"t":"Header","c":[2,["sec:x",[],[]],[{"t":"Str","c":"Title"}]]}]',
   },
   {
@@ -1004,10 +1009,11 @@ const CASES: ParseCase[] = [
       '[{"t":"Figure","c":[["",[],[]],[null,[{"t":"Plain","c":[{"t":"Str","c":"alt"}]}]],[{"t":"Plain","c":[{"t":"Image","c":[["",[],[]],[{"t":"Str","c":"alt"}],["src.png",""]]}]}]]}]',
   },
   {
-    rule: '7.7',
-    title: 'attributes after display math give a raw inline',
+    rule: 'MA1',
+    title:
+      'an equation label after display math gives the label (M2b rule MA1 replaces the raw inline of Section 7.7)',
     input: '$$ x $$ {#eq:id}\n',
-    tree: 'p($$"x" " " raw:math-attributes"{#eq:id}")',
+    tree: 'p($${"id":"eq:id","classes":[],"keyValues":[]}"x")',
     pandoc:
       '[{"t":"Para","c":[{"t":"Math","c":[{"t":"DisplayMath"},"x"]},{"t":"Space"},{"t":"Str","c":"{#eq:id}"}]}]',
   },
@@ -1056,7 +1062,7 @@ const CASES: ParseCase[] = [
     input: 'a <span>b</span>\n',
     tree: 'p("a " raw:html-inline"<span>" "b" raw:html-inline"</span>")',
     pandoc:
-      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Span","c":[["",[],[]],[{"t":"Str","c":"b"}]]}]}]',
+      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"RawInline","c":["html","<span>"]},{"t":"Str","c":"b"},{"t":"RawInline","c":["html","</span>"]}]}]',
   },
   {
     rule: 'T1',
@@ -1333,7 +1339,7 @@ const CASES: ParseCase[] = [
     input: 'a\n<DIV>\nb\n</DIV>\n',
     tree: 'p("a") raw:html-block"<DIV>\\nb\\n</DIV>"',
     pandoc:
-      '[{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"Div","c":[["",[],[]],[{"t":"Para","c":[{"t":"Str","c":"b"}]}]]}]',
+      '[{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"RawBlock","c":["html","<DIV>"]},{"t":"Plain","c":[{"t":"Str","c":"b"}]},{"t":"RawBlock","c":["html","</DIV>"]}]',
   },
   {
     rule: '7.12',
@@ -1353,17 +1359,18 @@ const CASES: ParseCase[] = [
   },
   {
     rule: 'B3',
-    title: 'an attribute block at the end of a setext heading line is a raw inline',
+    title:
+      'an attribute block at the end of a setext heading line gives the heading attributes (M2b rule H1)',
     input: 'Results {#sec:results}\n===\n',
-    tree: 'h1("Results " raw:heading-attributes"{#sec:results}")',
+    tree: 'h1{"id":"sec:results","classes":[],"keyValues":[]}("Results")',
     pandoc: '[{"t":"Header","c":[1,["sec:results",[],[]],[{"t":"Str","c":"Results"}]]}]',
   },
   {
     rule: 'B3',
-    title: 'an attribute block with no space before it ends a setext heading line',
+    title: 'an attribute block with no space before it ends a setext heading line (M2b rule H1)',
     input: 'Growth{.c}\n---\n',
-    tree: 'h2("Growth" raw:heading-attributes"{.c}")',
-    pandoc: '[{"t":"Header","c":[2,["growth",["c"],[]],[{"t":"Str","c":"Growth"}]]}]',
+    tree: 'h2{"id":null,"classes":["c"],"keyValues":[]}("Growth")',
+    pandoc: '[{"t":"Header","c":[2,["",["c"],[]],[{"t":"Str","c":"Growth"}]]}]',
   },
   {
     rule: 'B3',
@@ -1386,7 +1393,7 @@ const CASES: ParseCase[] = [
     input: '## Growth {#sec:a} ##\n',
     tree: 'h2("Growth {#sec:a}")',
     pandoc:
-      '[{"t":"Header","c":[2,["growth-seca",[],[]],[{"t":"Str","c":"Growth"},{"t":"Space"},{"t":"Str","c":"{#sec:a}"}]]}]',
+      '[{"t":"Header","c":[2,["",[],[]],[{"t":"Str","c":"Growth"},{"t":"Space"},{"t":"Str","c":"{#sec:a}"}]]}]',
   },
   {
     rule: 'B14',
@@ -1402,7 +1409,7 @@ const CASES: ParseCase[] = [
     input: '<!-- a --> # x\n',
     tree: 'raw:html-block"<!-- a --> # x"',
     pandoc:
-      '[{"t":"RawBlock","c":["html","<!-- a -->"]},{"t":"Header","c":[1,["x",[],[]],[{"t":"Str","c":"x"}]]}]',
+      '[{"t":"RawBlock","c":["html","<!-- a -->"]},{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"x"}]]}]',
   },
   {
     rule: 'B14',
@@ -1426,7 +1433,7 @@ const CASES: ParseCase[] = [
     input: '<!-- a --> Title\n=====\n',
     tree: 'h1(raw:html-inline"<!-- a -->" " Title")',
     pandoc:
-      '[{"t":"Header","c":[1,["title",[],[]],[{"t":"RawInline","c":["html","<!-- a -->"]},{"t":"Space"},{"t":"Str","c":"Title"}]]}]',
+      '[{"t":"Header","c":[1,["",[],[]],[{"t":"RawInline","c":["html","<!-- a -->"]},{"t":"Space"},{"t":"Str","c":"Title"}]]}]',
   },
   {
     rule: 'B9',

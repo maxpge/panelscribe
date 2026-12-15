@@ -4,10 +4,12 @@
 // - The document test: a document with 20,000 words. Parse, write and the ProseMirror path have time limits.
 // - The pathological inputs: each input has 20,000 characters. The parse takes less than 1000 ms. The
 //   time must also grow linearly: the time for 20,000 characters must be less than 3 times the time for
-//   10,000 characters. A quadratic algorithm gives a factor of 4. markdown-performance-write.test.ts
-//   does the same tests for the writer.
-// - Deep nesting: no stack overflow. M2b adds deep divs and deep spans. The tests do not call
-//   Node.fromJSON of prosemirror-model for deep divs, because it uses recursion (O8).
+//   10,000 characters. A quadratic algorithm gives a factor of 4. This file has the inputs with an
+//   even index, and markdown-performance-parse.test.ts has the other inputs. The two files
+//   markdown-performance-write*.test.ts do the same tests for the writer.
+// - Deep nesting: no stack overflow. M2b adds deep divs and deep spans. Node.fromJSON and
+//   Node.check() of prosemirror-model use recursion (O8). The mapper uses prosemirror/load.ts in
+//   place of them. Thus the tests also map deep divs and deep spans to ProseMirror JSON and back.
 //
 // The limits are high, because a CI runner can be slower than a development computer and other test
 // files run at the same time. The tests use the minimum time of a number of runs, because a single run
@@ -30,11 +32,11 @@ import {
 } from '../src/markdown/index.js';
 import {
   INPUT_LENGTH,
-  PATHOLOGICAL_INPUTS,
   PATHOLOGICAL_LIMIT_MS,
   TEST_TIMEOUT_MS,
+  describePathologicalParse,
   expectFastAndLinear,
-  makeInput,
+  inputHalf,
   minimumTimeOf,
 } from './helpers/markdown-performance.js';
 
@@ -237,29 +239,7 @@ describe('the speed of the Markdown mapper on a large document', () => {
   });
 });
 
-describe('the parse of pathological input', () => {
-  for (const input of PATHOLOGICAL_INPUTS) {
-    const checkGrowth = input.parseQuadraticInMicromark !== true;
-    const growth = checkGrowth
-      ? 'with linear growth'
-      : 'with no growth check, because micromark is quadratic for this input (O13)';
-    it(
-      `parses ${INPUT_LENGTH} characters of ${input.name} in less than ${PATHOLOGICAL_LIMIT_MS} ms, ${growth}`,
-      { timeout: TEST_TIMEOUT_MS },
-      () => {
-        expectFastAndLinear(
-          (length) => makeInput(input, length),
-          (text) => {
-            parseMarkdown(text);
-          },
-          input.name,
-          'characters',
-          checkGrowth,
-        );
-      },
-    );
-  }
-});
+describePathologicalParse(inputHalf(0));
 describe('deep nesting', () => {
   // Section 12.5: part A uses an explicit stack, not recursion. Thus deep nesting does not overflow the
   // stack in normalizeMarkdownTree, semanticTree and the writer. The tests make the trees directly, so
@@ -450,15 +430,19 @@ describe('deep nesting', () => {
     `writes ${Math.floor(INPUT_LENGTH / 6)} levels of divs, and a new parse gives the same tree`,
     { timeout: TEST_TIMEOUT_MS },
     () => {
-      // Rule W25: the fence of a div has 3 colons plus its nesting height. Thus the text grows
-      // quadratically with the depth. This depth is the depth of the parse of 20,000 characters "::: a".
+      // Rule W25: the fence of a div has 3 colons plus its nesting height, with a maximum of 32
+      // colons. Thus the text grows linearly with the depth. This depth is the depth of the parse of
+      // 20,000 characters "::: a".
       const depth = Math.floor(INPUT_LENGTH / 6);
       const tree = deepTree(div, depth);
       const written = writeMarkdown(tree);
-      expect(written.startsWith(`${':'.repeat(depth + 2)} c\n${':'.repeat(depth + 1)} c\n`)).toBe(
-        true,
-      );
-      expect(written.endsWith(`\n${':'.repeat(depth + 1)}\n${':'.repeat(depth + 2)}\n`)).toBe(true);
+      const fence = (height: number): string => ':'.repeat(Math.min(3 + height, 32));
+      expect(written.startsWith(`${fence(depth - 1)} c\n${fence(depth - 2)} c\n`)).toBe(true);
+      expect(written.endsWith(`\n${fence(depth - 2)}\n${fence(depth - 1)}\n`)).toBe(true);
+      // The 29 innermost divs have fences of 31 to 3 colons.
+      const inner = Array.from({ length: 29 }, (_, height) => `${fence(28 - height)} c\n`).join('');
+      expect(written).toContain(`${inner}x\n${fence(0)}\n${fence(1)}\n`);
+      expect(written.length).toBeLessThan(depth * 2 * (32 + 3));
       const expected = [...Array<string>(depth).fill('div.c'), 'paragraph', 'text:x'];
       expect(firstChildChain(parseMarkdown(written))).toEqual(expected);
     },

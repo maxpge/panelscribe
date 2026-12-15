@@ -1,0 +1,53 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "Effect of *x",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:a",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "*",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "b",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "_",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "a",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

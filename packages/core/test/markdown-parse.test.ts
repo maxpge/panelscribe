@@ -2,8 +2,9 @@
 // (docs/M2-DESIGN.md Sections 6.2, 6.4, 6.5, 7.1, 7.2 and 7.11).
 //
 // Each post-pass case has the short tree text of the parser result (helpers/tree-text.ts) and the
-// Pandoc JSON blocks of the input. The pinned Pandoc 3.14 (options "--sandbox -f markdown-smart")
-// gave the JSON. The test does not run Pandoc. A case with "difference: true" must not agree with
+// Pandoc JSON blocks of the input. The pinned Pandoc 3.14 gave the JSON, with the reader format of
+// the oracle (docs/M2B-DESIGN.md Section 12.2): "--sandbox -f
+// markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references". The test does not run Pandoc. A case with "difference: true" must not agree with
 // Pandoc: Section 7.2 gives the reason.
 
 import { describe, expect, it } from 'vitest';
@@ -60,7 +61,8 @@ const CASES: ParseCase[] = [
     title: 'an HTML block becomes a raw block',
     input: '<div>\na\n</div>\n',
     tree: 'raw:html-block"<div>\\na\\n</div>"',
-    pandoc: '[{"t":"Div","c":[["",[],[]],[{"t":"Para","c":[{"t":"Str","c":"a"}]}]]}]',
+    pandoc:
+      '[{"t":"RawBlock","c":["html","<div>"]},{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"RawBlock","c":["html","</div>"]}]',
   },
   {
     rule: 'P1',
@@ -68,7 +70,7 @@ const CASES: ParseCase[] = [
     input: 'a <span>b</span> c\n',
     tree: 'p("a " raw:html-inline"<span>" "b" raw:html-inline"</span>" " c")',
     pandoc:
-      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Span","c":[["",[],[]],[{"t":"Str","c":"b"}]]},{"t":"Space"},{"t":"Str","c":"c"}]}]',
+      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"RawInline","c":["html","<span>"]},{"t":"Str","c":"b"},{"t":"RawInline","c":["html","</span>"]},{"t":"Space"},{"t":"Str","c":"c"}]}]',
   },
   {
     rule: 'P1',
@@ -185,7 +187,7 @@ const CASES: ParseCase[] = [
     title: 'a setext heading with one line stays',
     input: 'a\n===\n',
     tree: 'h1("a")',
-    pandoc: '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"a"}]]}]',
+    pandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"a"}]]}]',
   },
   {
     rule: 'P7',
@@ -240,7 +242,7 @@ const CASES: ParseCase[] = [
     input: 'a <div>x</div> b\n',
     tree: 'raw:html-block"a <div>x</div> b"',
     pandoc:
-      '[{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"Div","c":[["",[],[]],[{"t":"Plain","c":[{"t":"Str","c":"x"}]}]]},{"t":"Para","c":[{"t":"Str","c":"b"}]}]',
+      '[{"t":"Plain","c":[{"t":"Str","c":"a"}]},{"t":"RawBlock","c":["html","<div>"]},{"t":"Plain","c":[{"t":"Str","c":"x"}]},{"t":"RawBlock","c":["html","</div>"]},{"t":"Para","c":[{"t":"Str","c":"b"}]}]',
   },
   {
     rule: 'P12',
@@ -447,6 +449,7 @@ describe('listCitations and listRawNodes (Section 6.4)', () => {
         inFootnote: false,
         inUnusedFootnote: false,
         inAffix: false,
+        inComment: false,
       },
       {
         key: 'fig:b',
@@ -462,6 +465,7 @@ describe('listCitations and listRawNodes (Section 6.4)', () => {
         inFootnote: false,
         inUnusedFootnote: false,
         inAffix: false,
+        inComment: false,
       },
       {
         key: 'c',
@@ -477,6 +481,7 @@ describe('listCitations and listRawNodes (Section 6.4)', () => {
         inFootnote: false,
         inUnusedFootnote: false,
         inAffix: false,
+        inComment: false,
       },
       {
         key: 'd',
@@ -492,6 +497,7 @@ describe('listCitations and listRawNodes (Section 6.4)', () => {
         inFootnote: true,
         inUnusedFootnote: false,
         inAffix: false,
+        inComment: false,
       },
       {
         key: 'e',
@@ -507,6 +513,7 @@ describe('listCitations and listRawNodes (Section 6.4)', () => {
         inFootnote: true,
         inUnusedFootnote: true,
         inAffix: false,
+        inComment: false,
       },
     ]);
   });
@@ -528,7 +535,9 @@ describe('listCitations and listRawNodes (Section 6.4)', () => {
   });
 
   it('6.4: citations in raw nodes are not in the list', () => {
-    const tree = parseMarkdown('::: note\n@a\n:::\n\n[@b]{.c} and ^[@d]\n');
+    // M2b: a valid div or span is not a raw node. An attribute block with two IDs keeps the raw
+    // node (docs/M2B-DESIGN.md rule AT10).
+    const tree = parseMarkdown('::: {#x #y}\n@a\n:::\n\n[@b]{#x #y} and ^[@d]\n');
     expect(listCitations(tree)).toEqual([]);
   });
 

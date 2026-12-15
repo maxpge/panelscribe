@@ -46,7 +46,16 @@
       "content": [
         {
           "k": "text",
-          "text": "Text :::",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "break",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ":::",
           "marks": []
         }
       ]

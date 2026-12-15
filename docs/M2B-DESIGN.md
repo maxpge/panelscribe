@@ -30,7 +30,7 @@ These items are not in M2b:
 - Attributes on code spans, links, images and fenced code blocks. They stay raw nodes (`attributes`, `image`, `fenced-code-attributes`).
 - The Pandoc emphasis algorithm (decision LD1).
 - The lazy-line container model of Pandoc (decision LD4).
-- Implicit header references: Pandoc reads `[Imaging]` as a link to the heading "Imaging" (open issue O22).
+- Implicit header references: Pandoc reads `[Imaging]` as a link to the heading "Imaging". Panelscribe, the oracle and the export read text (decision O22).
 - The import of Word comments and tracked changes (M10), and the comment user interface (M11).
 
 ## 2. Acceptance
@@ -70,7 +70,7 @@ M2b replaces these M2a rules. The lead updates M2-DESIGN.md, or keeps this table
 | Section 8.2, row `::: note↵a` | Removed. Rule D9 gives the Pandoc result. |
 | Section 9.3, step 3 | A span mark is outside the other marks of the same length (rule N19). |
 | Section 10.3, row "`:` at the line start" | Rule E1 replaces it. |
-| Section 12.2, the command and the normalization rules 3 and 4 | Section 12.2: `-f markdown-smart-auto_identifiers-native_divs-native_spans` and the rules 12 to 20. |
+| Section 12.2, the command and the normalization rules 3 and 4 | Section 12.2: `-f markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references` and the rules 12 to 20. |
 | Section 11.6, the Tiptap `code` mark | The `code` mark also must not exclude the mark `span` (Section 11.3). |
 
 ## 4. Experiments
@@ -312,12 +312,13 @@ The parser uses two one-line flow constructs: the opening fence and the closing 
 
 | Rule | Rule |
 |---|---|
-| SP1 | A span is `[`, inline content with balanced brackets, `]`, then directly an attribute block (no white space and no line end). The attribute block must be valid (Section 6). `[^` starts a footnote reference, not a span. An unbalanced `[` before a span is text: `[a [b]{.c}`. A span comes before a shortcut reference link: `[a]{.c}` is a span, also if `[a]` has a definition. `[a][]{.c}` and `[a][b]{.c}` are links with attributes: they keep the M2a raw nodes `reference-link` and `attributes`. |
+| SP1 | A span is `[`, inline content with balanced brackets, `]`, then directly an attribute block (no white space and no line end). The attribute block must be valid (Section 6). `[^` starts a footnote reference, not a span. An unbalanced `[` before a span is text: `[a [b]{.c}`. A span comes before a shortcut reference link: `[a]{.c}` is a span, also if `[a]` has a definition. `[a][]{.c}` and `[a][b]{.c}` are links with attributes: they keep the M2a raw nodes `reference-link` and `attributes`. With no definition, rule SP7 applies. |
 | SP2 | At `[`, a footnote reference comes first. A bracketed citation group directly followed by an attribute block is not a group (Pandoc function `normalCite`). Then the span construct applies: `[@a]{.c}` is a span with a textual citation group, and `[[@a]]{.c}` is a span with a bracketed group. `[@a]{word}` is a group and text, because `{word}` is not an attribute block. A textual citation group does not take a span as its suffix: `@a [b]{.c}` is a group, a space and a span. |
 | SP3 | The content can contain line ends, emphasis, links, inline code, math, citation groups, footnote references, hard breaks, raw inlines and other spans. A span can be in a link. |
-| SP4 | `!` directly before a span gives a raw inline `image`. The value is `!`, the brackets and the attribute block. Pandoc reads a reference image and removes the attribute block when the label has no definition. The raw node keeps the text. |
+| SP4 | `!` directly before a span gives a raw inline `image`. The value is `!`, the brackets and the attribute block. Pandoc reads a reference image and removes the attribute block when the label has no definition. The raw node keeps the text. Rule SP4 also applies to an attribute block of rule AT10: `![a]{#m #b}`. The value has no container prefix: in a block quote, `> ![a]{#m↵> .c}` gives the value `![a]{#m↵.c}`. |
 | SP5 | The tree keeps the attributes as written. The classes `smallcaps`, `ul` and `underline`, and the pair `style` with `font-variant: small-caps`, are normal attributes in the tree. Pandoc changes them to `SmallCaps` and `Underline` (function `wrapSpan`). The oracle applies the same function to the Panelscribe tree (Section 12.2, rule 15). |
 | SP6 | A span with classes that are exactly `comment-start` or `comment-end` is a comment anchor (Section 7.5). |
+| SP7 | A reference link form with no definition, then directly an attribute block, is one raw inline. `[a][b]{.c}`, `[a][]{#d}` and `[*a*][b]{.c}` give `reference-link`. `![a][b]{.c}` gives `image`. The value is the form and the attribute block. Pandoc reads the text of the form and removes the attribute block (function `referenceLink`). The rule also applies to a block of rule AT10 and to a block on two lines. Pandoc pairs the brackets from the left: in `[a][b][c]{.d}`, `[a][b]` is the form, and `[c]{.d}` is a span. A raw attribute `{=format}` after the form is text. |
 
 ### 7.3 Heading attributes
 
@@ -334,10 +335,11 @@ The parser uses two one-line flow constructs: the opening fence and the closing 
 
 | Rule | Rule |
 |---|---|
-| MA1 | A label is display math, then white space, then exactly `{#eq:ID}`. The white space is zero or more spaces or tabs, with at most one line end that is not a hard break. After the label comes a space, a tab, a line end, or `\` and a line end. Or the inline content of the parent node ends after the label. ID is one or more characters of rule AT2. The result is `MdDisplayMath.attributes = { id: 'eq:ID', classes: [], keyValues: [] }`. The white space before the label is not text. A hard break (two or more spaces, or `\`, before the line end) is a Pandoc `LineBreak`. pandoc-crossref does not skip it. Thus `{#eq:ID}` after a hard break is text. |
+| MA1 | A label is display math, then white space, then exactly `{#eq:ID}`. The white space is zero or more spaces or tabs, with at most one line end that is not a hard break. After the label comes a space, a tab, a line end, or `\` and a line end. Or the inline content of the parent node ends after the label, also after a `\` at the end of a paragraph (`$$x$${#eq:a}\`). The normal form removes that hard break (N2). ID is one or more characters of rule AT2. The result is `MdDisplayMath.attributes = { id: 'eq:ID', classes: [], keyValues: [] }`. The white space before the label is not text. A hard break (two or more spaces, or `\`, before the line end) is a Pandoc `LineBreak`. pandoc-crossref does not skip it. Thus `{#eq:ID}` after a hard break is text. |
 | MA2 | Each other attribute block after display math keeps the M2a raw node `math-attributes`. Examples: `{#eq:a .c}`, `{.c}`, `{}`, `{-}`, `{#a}` (no `eq:` prefix) and `{#EQ:a}`. Also a label that a character other than white space follows (`{#eq:a}.`). |
 | MA3 | Step P16 applies MA1 on the tree: a raw inline `math-attributes` with the value `{#eq:ID}` becomes the label of the display math before it. Only a text node of white space can be between them. The M2a construct makes the raw inline only for spaces and tabs before the block. Thus `$$ x $$↵{#eq:a}` is text in M2a, and the M2a CLI writes `$$ x $$ \{#eq:a}`. Part A extends the construct to white space with one soft line end (MA1), also in list items and block quotes. A hard break before the block gives no raw inline. The next sibling must be none, a hard break, or a text node that starts with a space, a tab or a line end. Thus the rule is the same in a paragraph, a link, an emphasis node, a span and a table cell. |
 | MA4 | In a heading, rule H4 applies first. |
+| MA5 | Pandoc reads `$$ x $$ \{#eq:a}` and `$$ x $$ {#eq:a&#125;` as display math and `Str "{#eq:a}"`. pandoc-crossref reads the label. A post-pass step after P9 applies MA1 to such a text. The text must decode to `{#eq:ID}` (with escapes and character references). It must have the white space of MA1 before it and after it in the source. The result is the label, and the writer writes `$$ x $$ {#eq:a}`. If a character reference gives the white space (`$$x$$&#32;\{#eq:a}`), Pandoc reads text. Then the source from the math to the label (and a reference after the label) becomes a raw inline `math-attributes`. |
 
 ### 7.5 Comment anchors
 
@@ -345,7 +347,7 @@ The parser uses two one-line flow constructs: the opening fence and the closing 
 |---|---|
 | CA1 | A span whose classes are exactly `comment-start` becomes `MdCommentStart`. Its children are the comment text. Other classes make it a normal span: `{.comment-start .x}` is a span, as in the Pandoc Word writer. |
 | CA2 | A span whose classes are exactly `comment-end` becomes `MdCommentEnd`. |
-| CA3 | Step P17 moves the content of a comment end out of it, directly after it. The Pandoc Word writer gives the same file. Example: `[[]{.comment-end comment-id="8"}]{.comment-end comment-id="7"}` gives the end 7, then the end 8. |
+| CA3 | Step P17 moves the content of a comment end out of it, directly after it. The Pandoc Word writer gives the same file. Example: `[[]{.comment-end comment-id="8"}]{.comment-end comment-id="7"}` gives the end 7, then the end 8. Exception: the content can end with a citation group, and a citation group can come after the comment end (`[@a]{.comment-end}[@a]`). The move then joins the two groups. Thus the comment end stays a raw inline `bracketed-span`. |
 | CA4 | The comment ID is the value of the pair `comment-id`, else the ID of the span. The parser does not check the IDs. A start with no end and an end with no start are valid. |
 | CA5 | The attributes keep all pairs in their order: `comment-id`, `author`, `date` and others. |
 | CA6 | A comment anchor can be in all inline content: paragraphs, headings, table cells, spans, links, emphasis and footnotes. |
@@ -356,7 +358,7 @@ These steps run after the M2a steps P1 to P14, in this order. Each step is linea
 
 | Step | Change |
 |---|---|
-| P15 | Fenced divs. In each block list, from the start to the end: an opening fence goes on a stack. A closing fence takes the innermost opening fence of the same list, and the blocks between them become the children of a `div`. At the end of the list, each opening fence on the stack makes a `div` to the end of the list (D9). A closing fence with no opening fence in its list becomes a paragraph with the text of the fence line (K2). |
+| P15 | Fenced divs. In each block list, from the start to the end: an opening fence goes on a stack. A closing fence takes the innermost opening fence of the same list, and the blocks between them become the children of a `div`. At the end of the list, each opening fence on the stack makes a `div` to the end of the list (D9). If an inner unclosed div is a raw block `fenced-div` (rule AT10), the outer unclosed divs are also raw blocks `fenced-div`: `:::x↵:::{#a #b}`. A closing fence with no opening fence in its list becomes a paragraph with the text of the fence line (K2). |
 | P16 | Attributes. The M2a step `attributes()` gives the attribute block to its node. The node is the heading (H1 to H4), the display math (MA3), or the raw node of M2a. A span and a fenced div get their attributes from their construct. |
 | P17 | Comment anchors: rules CA1 to CA3. |
 | P18 | Raw fall-back: a construct with an attribute block of rule AT10 keeps its M2a raw node. |
@@ -367,29 +369,37 @@ M2b removes no raw reason. These cases keep the M2a raw node:
 
 | Reason | Cases in M2b |
 |---|---|
-| `fenced-div` | An opening fence with an attribute block of rule AT10. The raw block goes from the opening fence to the matching closing fence, or to the end of the container. |
-| `bracketed-span` | A span with an attribute block of rule AT10. A span with a raw attribute `{=format}` (AT7), also `[@a]{=html}`. Pandoc reads text or a citation group and text. The raw node is a wildcard in the oracle compare. |
+| `fenced-div` | An opening fence with an attribute block of rule AT10. The raw block goes from the opening fence to the matching closing fence, or to the end of the container. An unclosed div that contains such an unclosed raw div (P15). |
+| `bracketed-span` | A span with an attribute block of rule AT10. A span with a raw attribute `{=format}` (AT7), also `[@a]{=html}`. Pandoc reads text or a citation group and text. The raw node is a wildcard in the oracle compare. A comment end of the exception of rule CA3. |
 | `heading-attributes` | An attribute block of rule AT10 at the end of a heading. A raw attribute `{=format}` at the end of a heading. |
 | `math-attributes` | Each attribute block of rule MA2. |
 | `attributes` | Code and link attributes, as in M2a. Not in M2b scope. |
-| `image` | Also rule SP4. |
+| `image` | Also rules SP4 and SP7. |
+| `reference-link` | Also rule SP7. |
 
 ### 7.8 Differences that stay
 
-The cases K1 to K5 follow the micromark container model (decision LD4). K6 follows from the HTML block rules. A fixture with the tag `known-difference` covers each case. The writer never makes the cases K1 to K5. In K6, the writer writes the raw block again byte for byte, thus the case stays in the written file.
+The cases K1 to K5 follow the micromark container model (decision LD4). K6 follows from the HTML block rules. K7 and K8 follow from the scan of Pandoc. K9 follows from the order of the Pandoc block rules. K10 and K11 follow from the bracket scan of Pandoc. A fixture with the tag `known-difference` covers each case. The writer never makes the cases K1 to K5. In K6, the writer writes the raw block again byte for byte, thus the case stays in the written file. In K7 and K8, the written text is the same as the input. In K10 and K11, the writer escapes the bracket (W22, W35), and Pandoc then reads the file as Panelscribe does.
 
 | ID | Input | Pandoc | Panelscribe | Save changes Pandoc |
 |---|---|---|---|---|
-| K1 | `> ::: note↵Text.↵> :::` | Div in the block quote | A block quote with an empty div, the paragraph `Text.`, then a block quote with the paragraph `:::`. The line `Text.` is not lazy, because no paragraph is open. | Yes |
+| K1 | `> ::: note↵Text.↵> :::` | Div in the block quote | A block quote with an empty div. Then one paragraph with the text `Text.` and `> :::`, with a soft line end between them. A block quote does not interrupt a paragraph (Pandoc extension `blank_before_blockquote`, as in M2a). | Yes |
 | K2 | `> ::: note↵> a↵:::↵b` | Block quote with the div and the paragraph `b` | Block quote with the div. Then the paragraphs `:::` and `b`. | Yes |
 | K3 | `> ::: {#a↵.b}` (the second line of the attribute block is lazy) | Div in the block quote | Block quote with the paragraph `::: {#a .b}` | Yes |
 | K4 | `## a {#b↵.c}` (an attribute block over two lines in a heading) | One heading with attributes | A heading with the text `a {#b` and a paragraph | Yes |
 | K5 | `- ::: note↵  a↵:::` (a lazy closing line in a list item) | List item with the div | List item with the div, then a paragraph `:::` | Yes |
 | K6 | `::: note↵<section>↵a↵:::↵b` (a `:::` line in an open HTML element in a div, also `<div>` and `<iframe>`) | Div to the end of the file: the raw `<section>`, the paragraph `a` and the paragraph `::: b` (Pandoc function `rawHtmlBlocks`) | Div with the raw block `<section>↵a`, then the paragraph `b` (D8) | Yes |
+| K7 | `[@{x$y}]{.note} and [$z$](u)` (a `$` in a braced citation key in a span, in link text or in comment text) | Pandoc finds the closing bracket with a scan that reads math. The `$` starts inline math to the next `$`. Thus Pandoc reads one link with the text `@x$y]{.note} and [` and the math `z`. No escape helps: `@{x\$y}` gives the key `x\$y`. | A span with the citation `x$y`, then a link | No |
+| K8 | `[is]{.mark} [**@smith2020**]{.mark}` (a citation key in a span that starts at the column where the letters or digits of an earlier span end) | Pandoc reads the content of a span with new positions. Its rule `notAfterString` compares the column of the key with the end of the last text. Thus the key is text: `Strong [Str "@smith2020"]`. Punctuation, inline code and link text do not move this position. | A span with a citation | No |
+| K9 | `1. a   b↵-----  ---↵x      y` (the first line of an ordered list, then a line of only dashes and spaces) | Pandoc tries a simple table before an ordered list. Thus it reads a table with the header `1. a` and `b`. | A list item with one paragraph. The writer writes `1. a   b -----  --- x      y` on one line, and Pandoc reads a list. For a code block or a raw block in the item, rule W34 gives the content indentation 4, and Pandoc reads the item. | Yes |
+| K10 | `[[x](https://example.org/a]b)]{.c}` (a bracket in a link destination, a link title or an autolink, in a span or in a comment text) | Pandoc finds the closing bracket of a span with a scan that skips escapes, code, math and raw HTML. The scan counts each other `[` and `]`, also in a URL. Thus the `]` in the URL closes the span, and Pandoc reads text. | A span with a link. The writer writes `\]` in the URL (W35). | Yes |
+| K11 | `[[a]{k="x]y"}]{.c}` (a `[` or `]` in a quoted value of a span in a span) | Pandoc finds the end of the outer span with the bracket scan. The scan counts the `]` in the value. Thus Pandoc reads text. | Two spans. The writer writes `\]` in the value (W22). | Yes |
 
 K6 does not come from the container model. Pandoc parses the blocks in an open HTML block tag until its end tag, and a `:::` line in them is text. The design review found no bounded change: the HTML block rules of Pandoc and CommonMark are different. Authors close each HTML element in a div ([`FORMAT.md`](FORMAT.md) Section 7). Rule W27 does not help for an open element.
 
-Part C confirms the Panelscribe column of each row with the parser. If the result is different, part C writes the result in the notes file, and the lead updates this table.
+Part C confirmed the Panelscribe column of each row with the parser. The fixtures are `known-differences/div-quote-lazy-*` (K1 to K3), `heading-attributes-two-lines` (K4), `div-item-lazy-close` (K5), `div-open-html-element` (K6), `span-key-dollar` (K7), `citation-in-span-column` (K8), `ordered-item-code-dashes` (K9), `span-link-bracket-destination` (K10) and `span-value-bracket-nested` (K11). The G2 generator does not make the cases K7 and K8. The oracle fuzz found K8 and K9.
+
+K11 also has a reverse case. In `[![]{k="}]{e=}`, the attribute scan of Panelscribe reads the quoted value over the `]` of the outer span. Pandoc reads the content of the outer span alone. `checkMarkdownTree` gives the problem `raw-value-invalid` for the tree, thus the writer does not write it. A fix needs an attribute scan that stops at the end of the outer span. The case is rare.
 
 These differences are in the tree, but the oracle does not see them:
 
@@ -466,7 +476,7 @@ Part A adds the function to `lists.ts` and exports it from `markdown/index.ts`. 
 | W19 | An attribute block is `{`, then the items separated by one space, then `}`. The order is the ID, then the classes, then the pairs. `{}` for empty attributes. |
 | W20 | The ID is `#id` if each character agrees with rule AT2. Else it is `id="..."`, as the first item. |
 | W21 | A class is `.class` if it is an identifier (AT3). Else it is `class="..."` at its place in the order. The class `unnumbered` is `.unnumbered`, not `-`. |
-| W22 | A pair is `key="value"`. In the value, `\` is `\\` and `"` is `\"`. A white space character of rule AT5 (`isSpace`, also U+00A0 and U+3000) at the start of the value gets `\` before it: `k="\ a"`. `&` gets `\` before it if a character reference follows (`&`, then one or more characters that are not white space, then `;`). In a table cell, `\|` in a value is `\\|`, as in a link destination (M2-DESIGN.md Section 10.3). Rule AT5 reads `\\|` as `\|`. |
+| W22 | A pair is `key="value"`. In the value, `\` is `\\` and `"` is `\"`. The characters `[`, `]`, `$`, `<` and the backtick get `\` before them. The bracket scan of Pandoc skips escapes. It counts a bracket in a value, and it reads code, math and raw HTML (K7, K11). A white space character of rule AT5 (`isSpace`, also U+00A0 and U+3000) at the start of the value gets `\` before it: `k="\ a"`. `&` gets `\` before it if a character reference follows (`&`, then one or more characters that are not white space, then `;`). In a table cell, `\|` in a value is `\\|`, as in a link destination (M2-DESIGN.md Section 10.3). Rule AT5 reads `\\|` as `\|`. |
 | W23 | The writer puts the attribute block on one line. The normal form has no line end in a value (N14). |
 
 ### 10.2 Fenced divs
@@ -474,8 +484,8 @@ Part A adds the function to `lists.ts` and exports it from `markdown/index.ts`. 
 | Rule | Rule |
 |---|---|
 | W24 | A div is the opening fence, a line end, the blocks, a line end and the closing fence. No blank line comes after the opening fence. One blank line separates the blocks (W1). |
-| W25 | The fence has 3 colons plus the nesting height of the div. The nesting height is 0 for a div with no div children. Else it is 1 plus the maximum height of the div children. Only divs that are direct children count. A div in a list item or a block quote does not count. The closing fence has the same number of colons as the opening fence. |
-| W26 | The opening fence is the colons, one space, then the name or the attribute block. The name form is used if the attributes are one class with no ID and no pair, and the class is an identifier (AT3). Examples: `::: note`, `::: {#box:terms .box}`, `::: {.panel ref="volume"}`, `::: {}`. |
+| W25 | The fence has 3 colons plus the nesting height of the div, with a maximum of 32 colons (a maximum height of 29). Without a maximum, the text of deep divs grows with the square of the depth (Section 12.4). The length does not change the meaning (D5). The nesting height is 0 for a div with no div children. Else it is 1 plus the maximum height of the div children. Only divs that are direct children count. A div in a list item or a block quote does not count. The closing fence has the same number of colons as the opening fence. |
+| W26 | The opening fence is the colons, one space, then the name or the attribute block. The name form is used if the attributes are one class with no ID and no pair, and the class is an identifier (AT3). The writer also uses the name form for a class with a white space character of rule AT5 (for example U+00A0). The class must not contain a space, a tab or a line end. It must not start with a valid attribute block (D1, D13). Pandoc keeps such a character in the name. An attribute block cannot contain it (`attributes-invalid`). Examples: `::: note`, `::: {#box:terms .box}`, `::: {.panel ref="volume"}`, `::: {}`. |
 | W27 | If the last block of a div is a raw block, a blank line comes before the closing fence. The blank line ends an HTML block of the CommonMark types 6 and 7 and the other raw blocks of rule D8. Pandoc reads the closing fence after an open HTML element as text also after the blank line (K6). |
 | W28 | A div with no blocks is the opening fence, a line end and the closing fence. |
 
@@ -495,9 +505,11 @@ Example of W25:
 |---|---|
 | W29 | A span is `[`, the content, `]`, then the attribute block. An empty span is `[]` and the attribute block. A comment start is `[`, the comment text, `]`, then its attribute block. A comment end is `[]` and its attribute block. |
 | W30 | Heading attributes follow the heading content after one space: `## Imaging {#sec:imaging}`. An empty heading with attributes is the `#` characters, one space and the attribute block. |
-| W31 | The content of a heading can end with display math with a label. If the heading has no attributes, the writer then writes ` {}` after the label. Else Pandoc reads the label as the heading attributes (H4). Pandoc reads `{}` as no attributes. |
+| W31 | The content of a heading can end with display math with a label. If the heading has no attributes, the writer then writes ` {}` after the label. Else Pandoc reads the label as the heading attributes (H4). Pandoc reads `{}` as no attributes. The same applies if the content ends with a raw inline `math-attributes`: `# $$ x $$ {#a} {}`. |
 | W32 | A label follows the closing `$$` after one space: `$$ x $$ {#eq:model}`. If the next inline content starts with a character that is not white space, the check gives a problem (Section 10.5). |
 | W33 | With the same length, a span is outside the other marks (N19): `[*a*]{.c}`, `[[a](u)]{.c}`. |
+| W34 | Pandoc tries a simple table before an ordered list. Look at the second line of the first item of an ordered list, after the item indentation of 3. If it starts with `-` and has only `-` and spaces, Pandoc reads the marker line as a table header (example: the code line `---`). Then the content indentation of the item is 4: `1.␣␣` and 4 spaces. A marker of 3 characters (`10.`) has the indentation 4 already (also in M2a). |
+| W35 | This rule applies in a span and in the text of a comment start. In a link destination and in a link title, the writer writes `\[` for `[` and `\]` for `]`. Pandoc and CommonMark read `\[` and `\]` there as `[` and `]`. The bracket scan of Pandoc skips them (K10). An autolink with a bracket gets the link form, because an autolink has no escapes. |
 
 ### 10.4 Escapes
 
@@ -516,8 +528,8 @@ New local checks (step 1 of M2-DESIGN.md Section 10.11):
 
 | Code | Problem |
 |---|---|
-| `attributes-invalid` | An attribute block that the writer cannot write. Examples: a class with white space of rule AT5 (also U+00A0), and a key that is not an identifier (AT3). Also the key `id` or `class` in `keyValues`, and a value that is not a string. Also a comment start whose classes are not `['comment-start']`, and a comment end whose classes are not `['comment-end']`. |
-| `math-label-invalid` | Display math attributes that are not one ID with the prefix `eq:` and the characters of AT2, with no class and no pair. Also a label that a text with a character other than white space follows (W32). |
+| `attributes-invalid` | An attribute block that the writer cannot write. Examples: a class with white space of rule AT5 (also U+00A0), and a key that is not an identifier (AT3). Also the key `id` or `class` in `keyValues`, and a value that is not a string. Also a comment start whose classes are not `['comment-start']`, and a comment end whose classes are not `['comment-end']`. Also a span whose classes are exactly `['comment-start']` or `['comment-end']` (SP6): the parser reads it as a comment anchor. |
+| `math-label-invalid` | Display math attributes that are not one ID with the prefix `eq:` and the characters of AT2, with no class and no pair. Also a label that a text with a character other than white space follows (W32). Also display math with no label before a text of rule MA5: white space, `{#eq:ID}`, then white space, a hard break or the end. Pandoc reads a label in the written text. |
 
 Step 3 of the M2a check (write, parse, compare) also covers the new nodes. A difference in a div gives `block-not-writable`. A difference in a span or a comment anchor gives `inline-not-writable`.
 
@@ -542,10 +554,10 @@ Part B adds these nodes and the mark to `prosemirror/schema.ts`.
 - "Empty attributes" is `{ id: null, classes: [], keyValues: [] }`. The mapper always writes the attributes (M2-DESIGN.md Section 11.4).
 - The node order: `div` after `blockquote`. `spanAnchor`, `commentStart` and `commentEnd` after `rawInline`.
 - The mark order (rank) is `link`, `bold`, `code`, `italic`, `span`. The rank of the M2a marks does not change.
-- `excludes: ''`: two span marks can be on one text. `Mark.addToSet` of prosemirror-model 1.25.13 removes an equal mark, and puts a mark with the same rank after the marks of that rank. `Mark.setFrom` sorts with a stable sort. Thus the JSON order of the span marks stays (N19). `Node.check()` refuses two equal marks on one node, thus the mapper writes each span mark one time (N17).
+- `excludes: ''`: two span marks can be on one text. `Mark.addToSet` of prosemirror-model 1.25.13 does not add a mark if the set has an equal mark. It puts a mark after the marks that have the same rank. `Mark.setFrom` sorts with a stable sort. Thus the JSON order of the span marks stays (N19). `Node.check()` refuses two equal marks on one node, thus the mapper writes each span mark one time (N17).
 - `heading` and `displayMath` keep the attribute `attributes` (default `null`). The value is null or non-empty attributes (N15).
-- Each `attributes` value has a `validate` function: an object with `id` (string or null), `classes` (strings) and `keyValues` (pairs of strings). `displayMath.attributes` is null or one `eq:` ID (MA1). `commentStart` and `commentEnd` need their exact class.
-- `commentStart.content` is a JSON array of ProseMirror inline nodes (the content of a `paragraph`). The validate function makes a paragraph from it with the schema and calls `check()`. The comment text is not part of the document text. M3 shows it outside the document, for example in a side panel.
+- Each `attributes` value has a `validate` function: an object with `id` (string or null), `classes` (strings) and `keyValues` (pairs of strings). `displayMath.attributes` is null or one `eq:` ID (MA1). `commentStart` and `commentEnd` need their exact class. The schema does not accept the mark `span` or the node `spanAnchor` with exactly the class `comment-start` or `comment-end` (SP6).
+- `commentStart.content` is a JSON array of ProseMirror inline nodes (the content of a `paragraph`). The validate function makes a paragraph from it with the schema of the mapper and calls `check()`. It does not use the schema of the node. If the editor schema of M3 has other nodes or other attributes, M3 gives its own validate function (Section 11.3). The comment text is not part of the document text. M3 shows it outside the document, for example in a side panel.
 
 ### 11.2 Mapping
 
@@ -563,6 +575,8 @@ Part B adds these nodes and the mark to `prosemirror/schema.ts`.
 - A `div` with only one empty paragraph gives a div with no children.
 - An atom loses the mark `code` (M2a rule). An atom keeps its span marks.
 - `proseMirrorToMdast` copies each attribute value. It does not keep references to the JSON objects.
+- The mapper loads and checks the ProseMirror JSON with `prosemirror/load.ts` (`nodeFromJson` and `checkNode`). These functions do the checks of `Node.fromJSON` and `Node.check()` of prosemirror-model 1.25.13 with an explicit stack and no recursion. The mark check is linear: `Node.check()` compares each pair of marks, and 10,000 nested span marks took 10.4 s. The mapper now maps 10,000 nested divs and 10,000 nested span marks (`markdown-performance.test.ts`). Thus M2-DESIGN.md O8 stays for the editor only. A test compares the two functions with `Node.fromJSON` and `Node.check()` for the mapping cases and for all 512 sets of three marks.
+- The validate function of `commentStart.content` does the check of nested comment text one time, at the outermost comment. Else the check time doubles for each level of nested comments.
 
 ### 11.3 Rules for M3
 
@@ -572,6 +586,7 @@ Part B adds these nodes and the mark to `prosemirror/schema.ts`.
 - M3 shows the classes `underline` and `ul` as underlined text, and `smallcaps` as small capitals. It shows other spans with no format. It does not use the Tiptap Underline extension: that extension makes the mark `underline`, which has no Markdown form.
 - M3 must not split a span with an ID into two spans. Else the written Markdown has two spans with the same ID (open issue O23).
 - M3 prevents a label that text with no white space follows (rule W32). For example, M3 can add a space after the label.
+- If the editor schema has nodes or attributes that the mapper schema does not have, M3 gives `commentStart.content` its own validate function. The validate function of `proseMirrorSchemaSpec` uses the schema of the mapper (Section 11.1).
 
 ## 12. Tests
 
@@ -582,12 +597,12 @@ New groups and minimum counts (total 129):
 | Group | Minimum | Content |
 |---|---|---|
 | `divs` | 34 | D1 to D14, the rows of Section 4.2, W24 to W28. Panels, boxes, notes, and nested divs with fence lengths. Divs and unclosed divs in each container. A YAML block and closed HTML elements in a div. |
-| `spans` | 22 | SP1 to SP6, W29, W33, E3, E4, the rows of Section 4.4, a span with the label of a reference definition |
+| `spans` | 22 | SP1 to SP7, W29, W33, E3, E4, the rows of Section 4.4, a span with the label of a reference definition |
 | `attributes` | 24 | AT1 to AT10, W19 to W23, N14, each value form and each escape, values and classes with U+00A0 and U+3000 |
 | `headings` | 14 | H1 to H6, W30, W31, the rows of Section 4.5 |
 | `math-labels` | 10 | MA1 to MA4, W32, the rows of Section 4.6, a label after a soft line end and after a hard break |
 | `comments` | 12 | CA1 to CA6 and the comments of Section 4.7. A citation in a comment text. A comment in a heading, in a table cell and in a footnote. |
-| `known-differences` | 6 | K1 to K6 |
+| `known-differences` | 6 | K1 to K6. The build added K7 to K11 (Section 7.8). |
 | `manuscript` | 7 | A legend with panels, a methods section with a box and a note, equation labels, sections with IDs, comments from a Word file |
 
 The M2a fixtures change as follows:
@@ -603,14 +618,14 @@ The M2a fixtures change as follows:
 | `raw/fenced-div-after-paragraph` | No change: `Text ::: note`. |
 
 - Each of the reasons `fenced-div`, `bracketed-span`, `heading-attributes` and `math-attributes` keeps one or more fixtures in the group `raw` with a case of Section 7.7.
-- The rule ID test adds the IDs P15 to P18, N14 to N20 and W19 to W33. It also adds the families AT, D, SP, H, MA, CA, LB, E and K.
+- The rule ID test adds the IDs P15 to P18, N14 to N20 and W19 to W35. It also adds the families AT, D, SP, H, MA, CA, LB, E and K (K1 to K11).
 - The files of `fixtures/projects/minimal` stay inputs of the round-trip test. Their legends now contain `div` nodes.
 
 ### 12.2 Pandoc oracle
 
-- The command is `pandoc --sandbox -f markdown-smart-auto_identifiers-native_divs-native_spans -t json`. With automatic IDs, each heading has an ID. Panelscribe does not make these IDs. Section 4.8 shows that the option changes only the heading IDs. Part C writes all oracle files again with the new command.
+- The command is `pandoc --sandbox -f markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references -t json`. The lead added `-implicit_header_references` (decision O22, Section 16). With automatic IDs, each heading has an ID. Panelscribe does not make these IDs. Section 4.8 shows that the option changes only the heading IDs. Part C writes all oracle files again with the new command.
 - With `native_divs` and `native_spans`, Pandoc reads the HTML tags `<div>` and `<span>` as `Div` and `Span`. Panelscribe keeps them as raw nodes. The M2a normalizer removes each `Div` and `Span`, thus M2a did not see this. With rules 13 and 14, `Text <span class="x">in the span</span>` cannot agree: the Pandoc text has a span mark, and the Panelscribe text has none. With the two extensions off, Pandoc gives `RawBlock` and `RawInline` for these tags. The design review ran the M2a oracle checks over all 430 M2a fixtures with the new command: 560 checks (A7 and A10), 0 failures. 10 oracle files change, all with HTML `div` or `span` tags: `raw/html-block-div`, `raw/html-inline`, `raw/html-inline-two-lines`, `raw/html-inline-tags`, `raw/html-block-tags-in-line`, `raw/html-block-tab-in-prefix`, `raw/percent-raw-block-first`, `manuscript/div-in-paragraph`, `known-differences/item-tab-after-marker` and `files/byte-order-mark-raw-block`.
-- The export (M7) keeps the Pandoc defaults. There, an HTML `<div>` stays a `Div`, as in M2a.
+- M7 decides the reader options of the export (M2-DESIGN.md O1). With the Pandoc defaults, an HTML `<div>` is a `Div`, as in M2a. M7 turns off `implicit_header_references` (O22).
 - The rules 3 and 4 of M2-DESIGN.md Section 12.2 change. The new rules:
 
 | Rule | Normalization |
@@ -644,7 +659,7 @@ Generators:
 | Property | Change |
 |---|---|
 | P1, P2, P4, P5 | The new G1 pieces. |
-| P3 | The test does not count the words `id` and `class` directly before `=` in the input. The writer writes `#x` for `id=x`, and `.a .b` for `class="a b"`. |
+| P3 | The test does not count the words `id` and `class` directly before `=` in the input. The writer writes `#x` for `id=x`, and `.a .b` for `class="a b"`. The test also does not count the span attribute words that N17 removes. A word is not lost if it is a part of a joined word (N5): `[x]{.ul}[x]{.ul}` gives `[xx]{.ul}`. |
 | P6 | The new G2 nodes. |
 | P7 | Text with `:::`, `::: note`, `{#a}`, `[a]{.c}` and `$$ x $$ {#eq:a}` as characters. The text parses back to the same text. |
 | P8 | No change. |
@@ -662,8 +677,31 @@ The M2a limits of M2-DESIGN.md Section 12.5 apply. Each new input has 20,000 cha
 - `# a {#b` and a line end, `# a {#b}` and a line end.
 - One attribute block with 20,000 characters: `{.a .a ...}`, and `{k="` with 20,000 characters and `"}`.
 - `[c]{.comment-start comment-id="0"}` and `[]{.comment-end comment-id="0"}`.
+- `- ::: a`, a line end, `:::` and a line end. `> ::: a`, a line end, `:::` and a line end. `- ::: a`, a blank line, `:::` and a line end. The fix step added these inputs.
 
-If an input cannot be linear, part A adds a depth limit as in rule M7 and writes the case in the notes file. The lead adds a row to Section 7.8. The write tests use the tree of each input. Deep divs and deep spans must not overflow the stack in the parser, the post-pass, the normal form, the semantic tree, the writer and `mdastToProseMirror`. `Node.fromJSON` of prosemirror-model uses recursion (O8): the performance tests do not call it for deep divs.
+The line `:::` at column 0 ends the list or the block quote. Thus the last three inputs are a sequence of containers and paragraphs, and micromark 4.0.3 is quadratic for such a sequence (O13). Plain micromark takes 1,249 ms for 20,000 characters of `- a`, a blank line, `b` and a blank line. Thus the parse tests of these inputs have no growth check.
+
+The write includes a check that parses the written text again, and the written text is up to 1.75 times as long. Thus the write tests of these inputs use 10,000 characters and have no growth check. The input `[a]{k="` also has no growth check: plain micromark does the same splices as for `[x](` (2,918 splices that move 32,684,121 array elements for 20,000 characters).
+
+If an input cannot be linear, part A adds a depth limit as in rule M7 and writes the case in the notes file. The lead adds a row to Section 7.8. The write tests use the tree of each input. Deep divs and deep spans must not overflow the stack in the parser, the post-pass, the normal form, the semantic tree, the writer and `mdastToProseMirror`. `Node.fromJSON` of prosemirror-model uses recursion (O8). The mapper does not use it (Section 11.2). Thus the performance tests also map deep divs and deep spans to ProseMirror JSON and back.
+
+### 12.5 Results of the build
+
+The integration step (part B) measured these values on a computer with 4 processors (Node 22.23.5), on 2026-12-15. After the corrections of the reviews, the fix step measured some rows again on the same computer. These rows are Fixtures, Pandoc oracle, Unit tests, Time of the core tests, Property tests and Pathological inputs:
+
+| Item | Result |
+|---|---|
+| Fixtures | 644 in total (M2a: 430). The new groups: `divs` 44, `spans` 33, `attributes` 28, `comments` 20, `headings` 21, `math-labels` 18. The M2a groups: `blocks` 39, `lists` 51, `citations` 43, `math` 22, `footnotes` 21, `tables` 35, `inline` 27. Also `raw` 58, `escapes` 53, `files` 18, `known-differences` 39, `security` 13, `manuscript` 61. 264 have an `.out.md` file. 39 have the tag `pandoc-changes`. |
+| Pandoc oracle | `--check` runs Pandoc on 908 files (3 s). `--fuzz 200 --seed 1` passes (12 s). `--fuzz 1000` with the seeds 2 and 3 also passes (57 s each). |
+| Unit tests | `npm test`: 44 files and 9,414 tests. The core has 9,121 tests in 26 files, and 8,828 of them are in the 17 files `markdown-*.test.ts`. The round-trip test has 7,454 tests, and `markdown-prosemirror.test.ts` has 362. The CLI has 145 tests, and 22 of them test the command `markdown`. |
+| Time of the core tests | `npx vitest run --project core`: 32.3 to 34.1 s (part B measured 37.8 s, and part C measured 34 to 38 s). `npm test`: 39.2 s (part B: 40 to 42 s). In M2a, the values were 17 to 21 s and 24 to 30 s. The four files `markdown-performance*.test.ts` take 11 to 20 s each, and they run in parallel. The property tests take 14 s. |
+| Property tests | 18 tests (P1 to P9) with 200 runs each: 3,600 runs. 2,000 runs each with the seeds 7 and 99 also pass (86 s each). Before the P3 change of Section 12.3, the seed 7 gave the false result `[x]{.ul}[x]{.ul}` in P3. |
+| Document test (M2-DESIGN.md Section 12.5), production build | 117,243 characters. Parse 27 ms, write 61 ms, ProseMirror in two directions 5 ms (the minimum of 5 runs). In M2a: 21 ms, 45 ms and 3 ms. |
+| Pathological inputs, development build in Vitest | 63 parse inputs and 63 write inputs of 20,000 characters. The write of the three div inputs in containers uses 10,000 characters (Section 12.4). The slowest parse is `[a]{` with about 400 ms. The div inputs in containers take 350 to 370 ms, and `[x](` takes about 350 ms. These inputs are quadratic in micromark (O13). The slowest write is `:::` and a blank line with about 320 ms. |
+| Project files | The 267 Markdown files of `fixtures/projects/**` (not `README.md`) are in canonical form. The editor path gives the same semantic tree for each file. The files have 168 divs and no raw node. Each `legend.md` file gives its panel divs in the order of the file. `sections/methods.md` gives the labels `sec:imaging`, `sec:model`, `eq:model` and `box:terms`. |
+| Desktop build, main JavaScript chunk | 491,504 bytes (gzip 135.50 kB), the same as M2a. The desktop application does not import the Markdown mapper yet. `packages/core` has `"sideEffects": false`, thus the bundler removes the mapper. |
+
+**Decision of the lead:** the files `markdown-performance*.test.ts` stay in the CI job "Checks (Linux)". The core tests take about 33 s, and a separate job costs more time to start.
 
 ## 13. Security
 
@@ -727,15 +765,17 @@ Before the row A change, code of parts B and C can make or read the new tree nod
 | ID | Issue | Owner |
 |---|---|---|
 | O16 | Pandoc 3.14 drops the attribute block of `![a]{.c}` if `a` has no definition. Rule SP4 keeps it in a raw node. The export does not change. | None |
-| O17 | The cases K1 to K6 change the Pandoc result at the first save (LD4). | M3 (O12) |
+| O17 | The cases K1 to K6 and K9 change the Pandoc result at the first save (LD4). In K7 and K8, Pandoc reads the file differently from Panelscribe, also after the save. | M3 (O12) |
 | O18 | M10 imports Word comments. Pandoc drops the parent of a reply, the done flag and the initials (Section 4.7). M10 decides if Panelscribe keeps them in more pairs, for example `parent="7"` and `done="true"`. The Pandoc Word writer writes each other pair as an attribute of `w:comment`, and Word can refuse an unknown attribute. Thus M7 must remove the other pairs before the export. | M7, M10, M11 |
 | O19 | Comment IDs: Pandoc uses the IDs of the Word file. M11 makes new IDs as decimal integers. M7 makes the IDs unique before the export. The Pandoc Word writer copies the value of `date` into `w:date`. Word expects a date and time in the ISO 8601 form (`2026-12-01T10:00:00Z`). The design review did not test other forms in Word. M11 writes this form, and M7 tests the export of a value in a different form. | M7, M11 |
 | O20 | A comment end with no comment start, or a start with no end, is valid in the tree. M11 reports them. | M11 |
 | O21 | The parent of `MdCommentStart.children` is not a block. Thus the comment text cannot contain a paragraph break. A Word comment with two paragraphs comes back as one text with a hard break (Section 4.7). | M11 |
-| O22 | Implicit header references: Pandoc reads `[Imaging]`, `[Imaging][]` and `[text][Imaging]` as links to the heading with the text "Imaging". M2a reads text and writes `\[Imaging\]`. Thus the first save changes the export. The bounded change: step P19 makes a raw inline `reference-link` from such brackets, if the text agrees with the source text of a heading. The compare uses the Pandoc key rules: lower case, white space collapsed. The lead decides if M2b or a later milestone does this. Part C adds a fixture with the tags `known-difference` and `pandoc-changes`. | Lead |
+| O22 | Implicit header references: with the Pandoc defaults, Pandoc reads `[Imaging]`, `[Imaging][]` and `[text][Imaging]` as links to the heading with the text "Imaging". **Decision of the lead:** Panelscribe does not make implicit header references. The oracle and the export read with the extension `implicit_header_references` off. Then Pandoc reads text, as Panelscribe does, and the first save does not change the export. A reference to a section is `@sec:id` ([`FORMAT.md`](FORMAT.md) Section 6.1). The fixture `headings/implicit-reference` is a normal fixture. M7 turns off `implicit_header_references` (M2-DESIGN.md O10) and decides the other reader options (M2-DESIGN.md O1). Section 12.2 gives the reason for `-native_divs` and `-native_spans` in the oracle. | M7 |
 | O23 | M3 can split a span with an ID into two spans with the same ID. M5 reports duplicate labels (LB8). | M3, M5 |
 | O24 | Pandoc citeproc numbers the citations in a comment text. M5 and M7 decide if a citation with `inComment: true` changes the numbers. After the round trip Markdown, Word, Markdown with no citeproc, a citation in a comment text is text: `[@smith2020]` comes back as `\[@smith2020\]`. | M5, M7, M10 |
 | O25 | The Pandoc Word writer gives a link in a comment text a relationship ID with no `comments.xml.rels` file. Word can report a damaged file. M7 tests this. | M7 |
 | O26 | The names of the special classes (`underline`, `ul`, `smallcaps`) are case-sensitive in Pandoc. M3 uses the same names. | M3 |
 | O27 | A span with an ID in a citation prefix or suffix gives no label (LB9). Pandoc reads it as a `Span` in the citation. The resolver does not find such a label. It is rare in manuscripts. | M5 |
-| O28 | The round trip Markdown, Word, Markdown loses heading IDs. `## Methods {#sec:methods}` comes back as `## Methods`: the Pandoc Word reader gives the automatic ID `methods`. M10 must keep the labels of the Markdown file when it imports the comments of a Word file. | M10 |
+| O28 | The round trip Markdown, Word, Markdown loses the labels. `## Methods {#sec:methods}` comes back as `## Methods`: the Pandoc Word reader gives the automatic ID `methods`. `$$ x $$ {#eq:model}` comes back as display math in its own paragraph, then a paragraph with the text `{#eq:model}`. Fenced divs and the attributes of spans go away. A reference such as `@eq:model` comes back as the text `\@eq:model`. M10 must keep the labels, the divs and the references of the Markdown file when it imports the comments of a Word file. | M10 |
+| O29 | A list or a pipe table on the first line of a footnote definition. Examples: `[^1]: - a` and `[^1]: \| a \| b \|`. Pandoc keeps the space after the colon and reads the block. Panelscribe does not. The first save changes the Pandoc result: a tight list becomes a loose list, and a pipe table becomes a line block and a paragraph. The text stays. The Pandoc writer never writes a block on the first line of a footnote, thus only a file that a person writes has this case. The fixtures are `known-differences/footnote-first-line-list` and `footnote-first-line-table`. **Decision of the lead:** no change in M2b, because the fix changes the M2a function `prefixOf`. | Lead, after M9 (with O4) |
+| O30 | The reverse case of K11 (Section 7.8), for example `[![]{k="}]{e=}`. The attribute scan reads a quoted value over the `]` of the outer span. `checkMarkdownTree` gives the problem `raw-value-invalid`, thus a save does not lose text. **Decision of the lead:** no change in M2b. A fix needs an attribute scan that stops at the end of the outer span. | Lead, after M9 (with O4) |

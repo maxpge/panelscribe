@@ -9,7 +9,7 @@ import { isMathLabel, scanAttributes, type AttributeBlock } from './attributes.j
 import { attributesAt, bracketScanner, isNoteMarkerAt, type OpaqueConstructs } from './brackets.js';
 import { charAt, isLetter, isLetterOrDigit } from './chars.js';
 import type { ParseState } from './state.js';
-import { inlineAttributes, inlineEndAt } from './state.js';
+import { inlineAttributes, inlineEndAt, referenceFormStart } from './state.js';
 import { DataWriter, markdownLineEnding, markdownSpace } from './stream.js';
 
 const BACKSLASH = 92;
@@ -548,6 +548,8 @@ export function createRawInlines(
         const end = state.bracketEnd.get(start.offset);
         if (end === -1 || state.rawFail.has(start.offset * 8 + 4)) return nok(code);
         if (isNoteMarkerAt(state.source, start.offset)) return nok(code);
+        // Rule SP7: the second label of a reference link form. The construct of span.ts reads it.
+        if (referenceFormStart(state, start.offset)) return nok(code);
         // With a known match, the character after the "]" decides at once.
         if (end !== undefined && !rawSpanAttributes(end)) return fail(code);
         enterRaw(self, effects, state, 'bracketed-span');

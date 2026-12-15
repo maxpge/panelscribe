@@ -26,6 +26,7 @@ declare module 'micromark-util-types' {
     pandocRawBlock: 'pandocRawBlock';
     pandocLenientDefinition: 'pandocLenientDefinition';
     pandocRawInline: 'pandocRawInline';
+    pandocReferenceEnd: 'pandocReferenceEnd';
     pandocTable: 'pandocTable';
     pandocTableRow: 'pandocTableRow';
     pandocTableCell: 'pandocTableCell';

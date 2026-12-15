@@ -1,10 +1,12 @@
 // Helpers of the speed tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.5 and
 // docs/M2B-DESIGN.md Section 12.4).
 //
-// markdown-performance.test.ts and markdown-performance-write.test.ts use them. The two files run in
-// parallel. Set PANELSCRIBE_PERF_LOG=1 to show the measured times.
+// The four files markdown-performance*.test.ts use them. Each file has one half of the parse tests
+// or of the write tests of the pathological inputs, so that the files run in parallel. Set
+// PANELSCRIBE_PERF_LOG=1 to show the measured times.
 
-import { expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { parseMarkdown, writeMarkdown } from '../../src/markdown/index.js';
 
 /** The time of one call, in milliseconds. */
 export function timeOf(run: () => void): number {
@@ -50,6 +52,12 @@ export interface PathologicalInput {
    * O13). The parse test then has no growth check. The time limit for 20,000 characters still applies.
    */
   parseQuadraticInMicromark?: boolean;
+  /**
+   * True if the write of the input is quadratic in micromark 4.0.3 itself (O13). The write includes
+   * a check, and the check parses the written text again. The write test then uses 10,000 characters
+   * and has no growth check. The time limit of 1000 ms applies to the 10,000 characters.
+   */
+  writeQuadraticInMicromark?: boolean;
 }
 
 /** Section 12.5: each input repeats one of these texts. */
@@ -103,6 +111,30 @@ export const PATHOLOGICAL_INPUTS: readonly PathologicalInput[] = [
   { name: 'empty divs ("::: a" and ":::")', unit: '::: a\n:::\n' },
   { name: 'divs in block quotes ("::: a" and "> ")', unit: '::: a\n> ' },
   { name: 'divs in list items ("- ::: a")', unit: '- ::: a\n' },
+  // The line ":::" at column 0 ends the list or the block quote. Thus the input is a sequence of
+  // containers and paragraphs. micromark 4.0.3 is quadratic for such a sequence: plain micromark takes
+  // 1,249 ms for 20,000 characters of "- a", a blank line, "b" and a blank line. Most of the time is in
+  // `consume` of micromark-util-edit-map and in `writeToChild` of micromark/lib/initialize/document.js.
+  // The written text is up to 1.75 times as long as the input. For "> ::: a" and ":::", the measured
+  // times for 10,000 and 20,000 characters were: parse 87 and 302 ms, write 231 and 943 ms.
+  {
+    name: 'divs in list items with a closing fence ("- ::: a" and ":::")',
+    unit: '- ::: a\n:::\n',
+    parseQuadraticInMicromark: true,
+    writeQuadraticInMicromark: true,
+  },
+  {
+    name: 'divs in block quotes with a closing fence ("> ::: a" and ":::")',
+    unit: '> ::: a\n:::\n',
+    parseQuadraticInMicromark: true,
+    writeQuadraticInMicromark: true,
+  },
+  {
+    name: 'divs in list items with a blank line and a closing fence',
+    unit: '- ::: a\n\n:::\n',
+    parseQuadraticInMicromark: true,
+    writeQuadraticInMicromark: true,
+  },
   // The same micromark splices as for "[x](": plain micromark 4.0.3 does 5,009 splices in
   // `resolveAllText` that move 99,980,000 array elements for 20,000 characters, and 2,509 splices that
   // move 24,990,000 elements for 10,000 characters (counted with a wrapper of Array.prototype.splice).
@@ -111,7 +143,11 @@ export const PATHOLOGICAL_INPUTS: readonly PathologicalInput[] = [
   { name: '"[a]{"', unit: '[a]{', parseQuadraticInMicromark: true },
   { name: '"[]{.c}"', unit: '[]{.c}' },
   { name: '"]{.c}"', unit: ']{.c}' },
-  { name: 'spans with an open value', unit: '[a]{k="' },
+  // The same micromark splices as for "[x](": plain micromark 4.0.3 does 1,484 splices that move
+  // 8,179,631 array elements for 10,000 characters, and 2,918 splices that move 32,684,121 elements for
+  // 20,000 characters. With a garbage collection before each run, the factor for 10,000 to 20,000
+  // characters was 4.8 to 6.0. Without it, the factor was 2.2 to 6.8, thus the check failed at random.
+  { name: 'spans with an open value', unit: '[a]{k="', parseQuadraticInMicromark: true },
   { name: 'attribute blocks with an open value', unit: '{k="' },
   { name: '"{#a "', unit: '{#a ' },
   { name: '"{.a "', unit: '{.a ' },
@@ -152,11 +188,11 @@ function longValue(length: number): string {
 const TABLE_START = '| a | b |\n| --- | --- |\n';
 
 /** Show the measured times if PANELSCRIBE_PERF_LOG is set. */
-function log(name: string, halfTime: number, fullTime: number, unit: string): void {
+function log(name: string, halfTime: number, fullTime: number, unit: string, length: number): void {
   if ((process.env.PANELSCRIBE_PERF_LOG ?? '') === '') return;
   console.log(
-    `${name}: ${halfTime.toFixed(1)} ms for ${INPUT_LENGTH / 2} ${unit}, ` +
-      `${fullTime.toFixed(1)} ms for ${INPUT_LENGTH} ${unit}`,
+    `${name}: ${halfTime.toFixed(1)} ms for ${length / 2} ${unit}, ` +
+      `${fullTime.toFixed(1)} ms for ${length} ${unit}`,
   );
 }
 
@@ -186,6 +222,9 @@ const GROWTH_ATTEMPTS = 3;
  * Then it measures the sizes 10,000 and 20,000. A different process can make one measurement slow.
  * Thus the growth check measures again, up to 3 times, before the test fails. With `checkGrowth` set to
  * false, only the time limit applies.
+ *
+ * `length` (default 20,000) changes the size of the limit and of the last measurement. The first
+ * measurement then uses one half of `length`.
  */
 export function expectFastAndLinear<T>(
   make: (size: number) => T,
@@ -193,23 +232,24 @@ export function expectFastAndLinear<T>(
   name: string,
   unit = 'characters',
   checkGrowth = true,
+  length = INPUT_LENGTH,
 ): void {
   const timeFor = (value: T): number => timeOf(() => operation(value));
   timeFor(make(1000));
   for (const size of [2500, 5000]) {
     const value = make(size);
-    const budget = (PATHOLOGICAL_LIMIT_MS * size) / INPUT_LENGTH;
+    const budget = (PATHOLOGICAL_LIMIT_MS * size) / length;
     let time = timeFor(value);
     if (time > budget) time = Math.min(time, timeFor(value));
     if (time > budget) {
       expect.fail(
         `The operation took ${time.toFixed(0)} ms for ${size} ${unit} (limit ${budget} ms). ` +
-          `Thus it takes more than ${PATHOLOGICAL_LIMIT_MS} ms for ${INPUT_LENGTH} ${unit}.`,
+          `Thus it takes more than ${PATHOLOGICAL_LIMIT_MS} ms for ${length} ${unit}.`,
       );
     }
   }
-  const half = make(INPUT_LENGTH / 2);
-  const full = make(INPUT_LENGTH);
+  const half = make(length / 2);
+  const full = make(length);
   const measure = (): [number, number] => {
     let halfTime = Number.POSITIVE_INFINITY;
     let fullTime = Number.POSITIVE_INFINITY;
@@ -220,13 +260,11 @@ export function expectFastAndLinear<T>(
       // The operation is too slow. More runs do not change the result.
       if (fullTime >= PATHOLOGICAL_LIMIT_MS) break;
     }
-    log(name, halfTime, fullTime, unit);
+    log(name, halfTime, fullTime, unit, length);
     return [halfTime, fullTime];
   };
   let [halfTime, fullTime] = measure();
-  expect(fullTime, `the time for ${INPUT_LENGTH} ${unit}, in ms`).toBeLessThan(
-    PATHOLOGICAL_LIMIT_MS,
-  );
+  expect(fullTime, `the time for ${length} ${unit}, in ms`).toBeLessThan(PATHOLOGICAL_LIMIT_MS);
   if (!checkGrowth) return;
   for (let attempt = 1; attempt < GROWTH_ATTEMPTS; attempt += 1) {
     if (fullTime < GROWTH_MINIMUM_MS || fullTime < GROWTH_LIMIT * halfTime) return;
@@ -235,10 +273,77 @@ export function expectFastAndLinear<T>(
   if (fullTime < GROWTH_MINIMUM_MS) return;
   expect(
     fullTime / halfTime,
-    `the time for ${INPUT_LENGTH} ${unit} (${fullTime.toFixed(0)} ms) divided by the time for ` +
-      `${INPUT_LENGTH / 2} ${unit} (${halfTime.toFixed(0)} ms)`,
+    `the time for ${length} ${unit} (${fullTime.toFixed(0)} ms) divided by the time for ` +
+      `${length / 2} ${unit} (${halfTime.toFixed(0)} ms)`,
   ).toBeLessThan(GROWTH_LIMIT);
 }
 
 /** The time limit of one test. A slow parser can take much longer than the limit of the check. */
 export const TEST_TIMEOUT_MS = 60_000;
+
+/**
+ * One half of the pathological inputs: the inputs with an even index (0) or an odd index (1). Two
+ * files of 30 tests run in parallel and take less time than one file of 60 tests.
+ */
+export function inputHalf(half: 0 | 1): PathologicalInput[] {
+  return PATHOLOGICAL_INPUTS.filter((_, index) => index % 2 === half);
+}
+
+/** The parse tests of pathological inputs: the time limit and the linear growth. */
+export function describePathologicalParse(inputs: readonly PathologicalInput[]): void {
+  describe('the parse of pathological input', () => {
+    for (const input of inputs) {
+      const checkGrowth = input.parseQuadraticInMicromark !== true;
+      const growth = checkGrowth
+        ? 'with linear growth'
+        : 'with no growth check, because micromark is quadratic for this input (O13)';
+      it(
+        `parses ${INPUT_LENGTH} characters of ${input.name} in less than ${PATHOLOGICAL_LIMIT_MS} ms, ${growth}`,
+        { timeout: TEST_TIMEOUT_MS },
+        () => {
+          expectFastAndLinear(
+            (length) => makeInput(input, length),
+            (text) => {
+              parseMarkdown(text);
+            },
+            input.name,
+            'characters',
+            checkGrowth,
+          );
+        },
+      );
+    }
+  });
+}
+
+/**
+ * The write tests of pathological inputs: the time limit and the linear growth. Each write includes
+ * checkMarkdownTree: a write, a parse and a compare.
+ */
+export function describePathologicalWrite(inputs: readonly PathologicalInput[]): void {
+  describe('the write of pathological input', () => {
+    for (const input of inputs) {
+      const quadratic = input.writeQuadraticInMicromark === true;
+      const size = quadratic ? INPUT_LENGTH / 2 : INPUT_LENGTH;
+      const growth = quadratic
+        ? 'with no growth check, because micromark is quadratic for the written text (O13)'
+        : 'with linear growth';
+      it(
+        `writes the tree of ${size} characters of ${input.name} in less than ${PATHOLOGICAL_LIMIT_MS} ms, ${growth}`,
+        { timeout: TEST_TIMEOUT_MS },
+        () => {
+          expectFastAndLinear(
+            (length) => parseMarkdown(makeInput(input, length)),
+            (tree) => {
+              writeMarkdown(tree);
+            },
+            input.name,
+            'characters',
+            !quadratic,
+            size,
+          );
+        },
+      );
+    }
+  });
+}

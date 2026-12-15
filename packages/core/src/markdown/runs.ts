@@ -46,14 +46,58 @@ export function sameMark(a: SemanticMark, b: SemanticMark): boolean {
   return true;
 }
 
+/** A mark list with more marks than this uses a set of keys for the compare (Section 12.4). */
+const SMALL_LIST = 8;
+
+const MARK_KEYS = new WeakMap<SemanticMark, string>();
+const LIST_KEYS = new WeakMap<readonly SemanticMark[], Set<string>>();
+
+/** A key of a mark: two marks are equal (`sameMark`) if their keys are equal. */
+export function markKey(mark: SemanticMark): string {
+  let key = MARK_KEYS.get(mark);
+  if (key === undefined) {
+    switch (mark.type) {
+      case 'link':
+        key = JSON.stringify(['link', mark.url, mark.title]);
+        break;
+      case 'span':
+        key = JSON.stringify([
+          'span',
+          mark.attributes.id,
+          mark.attributes.classes,
+          mark.attributes.keyValues,
+        ]);
+        break;
+      default:
+        key = mark.type;
+    }
+    MARK_KEYS.set(mark, key);
+  }
+  return key;
+}
+
+/** The keys of the marks of a list. The function keeps a memo for each list. */
+function keysOf(marks: readonly SemanticMark[]): Set<string> {
+  let keys = LIST_KEYS.get(marks);
+  if (keys === undefined) {
+    keys = new Set(marks.map(markKey));
+    LIST_KEYS.set(marks, keys);
+  }
+  return keys;
+}
+
 /** True if two mark lists contain the same marks. */
 export function sameMarks(a: readonly SemanticMark[], b: readonly SemanticMark[]): boolean {
+  if (a === b) return true;
   if (a.length !== b.length) return false;
-  return a.every((mark) => b.some((other) => sameMark(mark, other)));
+  if (a.length <= SMALL_LIST) return a.every((mark) => b.some((other) => sameMark(mark, other)));
+  const keys = keysOf(b);
+  return a.every((mark) => keys.has(markKey(mark)));
 }
 
 function hasMark(marks: readonly SemanticMark[], mark: SemanticMark): boolean {
-  return marks.some((other) => sameMark(mark, other));
+  if (marks.length <= SMALL_LIST) return marks.some((other) => sameMark(mark, other));
+  return keysOf(marks).has(markKey(mark));
 }
 
 /**
@@ -62,9 +106,36 @@ function hasMark(marks: readonly SemanticMark[], mark: SemanticMark): boolean {
  */
 export function withMark(marks: readonly SemanticMark[], mark: SemanticMark): SemanticMark[] {
   if (mark.type === 'span' && hasMark(marks, mark)) return [...marks];
-  const kept = mark.type === 'span' ? [...marks] : marks.filter((other) => other.type !== mark.type);
+  const kept =
+    mark.type === 'span' ? [...marks] : marks.filter((other) => other.type !== mark.type);
   kept.push(mark);
   return kept.sort((a, b) => rankOf(a) - rankOf(b));
+}
+
+/** The marks of a node and its ancestors, from the inside to the outside. */
+interface MarkChain {
+  mark: SemanticMark;
+  parent: MarkChain | null;
+}
+
+/**
+ * The mark list of a chain, as `withMark` makes it for each mark from the outside to the inside.
+ * The inner mark of a type other than `span` replaces the outer marks of that type. The time is
+ * linear in the length of the chain (Section 12.4: deep spans).
+ */
+function chainMarks(chain: MarkChain | null): SemanticMark[] {
+  const marks: SemanticMark[] = [];
+  const types = new Set<SemanticMark['type']>();
+  for (let link = chain; link !== null; link = link.parent) {
+    const type = link.mark.type;
+    if (type !== 'span') {
+      if (types.has(type)) continue;
+      types.add(type);
+    }
+    marks.push(link.mark);
+  }
+  // The sort is stable: the span marks stay in the order from the outside to the inside.
+  return marks.reverse().sort((a, b) => rankOf(a) - rankOf(b));
 }
 
 /** True for a text run with no `code` mark. */
@@ -78,63 +149,83 @@ function isPlainText(run: MdRun): run is Extract<MdRun, { kind: 'text' }> {
  */
 export function collectRuns(children: readonly MdInline[]): MdRun[] {
   const runs: MdRun[] = [];
-  const stack: { nodes: readonly MdInline[]; index: number; marks: SemanticMark[] }[] = [
-    { nodes: children, index: 0, marks: [] },
-  ];
+  interface Frame {
+    nodes: readonly MdInline[];
+    index: number;
+    chain: MarkChain | null;
+    /** The mark list of the chain (a memo), or null. */
+    marks: SemanticMark[] | null;
+    /** The key of the span mark that the frame adds, or null. */
+    spanKey: string | null;
+  }
+  // The keys of the span marks of the open frames (rule N17: an equal inner span is one mark).
+  const openSpans = new Set<string>();
+  const stack: Frame[] = [{ nodes: children, index: 0, chain: null, marks: [], spanKey: null }];
+  const push = (nodes: readonly MdInline[], parent: Frame, mark: SemanticMark | null): void => {
+    let spanKey: string | null = null;
+    if (mark?.type === 'span') {
+      spanKey = markKey(mark);
+      if (openSpans.has(spanKey)) {
+        mark = null;
+        spanKey = null;
+      } else {
+        openSpans.add(spanKey);
+      }
+    }
+    if (mark === null) {
+      stack.push({ nodes, index: 0, chain: parent.chain, marks: parent.marks, spanKey });
+      return;
+    }
+    stack.push({ nodes, index: 0, chain: { mark, parent: parent.chain }, marks: null, spanKey });
+  };
   while (stack.length > 0) {
     const frame = stack[stack.length - 1];
     if (frame === undefined) break;
     const node = frame.nodes[frame.index];
     if (node === undefined) {
+      if (frame.spanKey !== null) openSpans.delete(frame.spanKey);
       stack.pop();
       continue;
     }
     frame.index += 1;
-    const marks = frame.marks;
+    // The mark list is made only for a run: a deep chain of nodes gives one list (Section 12.4).
+    const marksOf = (): SemanticMark[] => (frame.marks ??= chainMarks(frame.chain));
     switch (node.type) {
       case 'text':
-        runs.push({ kind: 'text', text: node.value, marks });
+        runs.push({ kind: 'text', text: node.value, marks: marksOf() });
         break;
       case 'inlineCode':
-        runs.push({ kind: 'text', text: node.value, marks: withMark(marks, { type: 'code' }) });
+        runs.push({ kind: 'text', text: node.value, marks: withMark(marksOf(), { type: 'code' }) });
         break;
       case 'emphasis':
-        stack.push({ nodes: node.children, index: 0, marks: withMark(marks, { type: 'italic' }) });
+        push(node.children, frame, { type: 'italic' });
         break;
       case 'strong':
-        stack.push({ nodes: node.children, index: 0, marks: withMark(marks, { type: 'bold' }) });
+        push(node.children, frame, { type: 'bold' });
         break;
       case 'link':
-        stack.push({
-          nodes: node.children,
-          index: 0,
-          marks: withMark(marks, { type: 'link', url: node.url, title: node.title }),
-        });
+        push(node.children, frame, { type: 'link', url: node.url, title: node.title });
         break;
       case 'span':
         // Rule N16: a span with content is a mark. A span with no content is an atom.
         if (node.children.length === 0) {
-          runs.push({ kind: 'atom', node: node as MdInlineAtom, marks });
+          runs.push({ kind: 'atom', node: node as MdInlineAtom, marks: marksOf() });
         } else {
-          stack.push({
-            nodes: node.children,
-            index: 0,
-            marks: withMark(marks, { type: 'span', attributes: node.attributes }),
-          });
+          push(node.children, frame, { type: 'span', attributes: node.attributes });
         }
         break;
       case 'commentStart':
       case 'commentEnd':
         // Rule N16: comment anchors are atoms. The comment text is not document text.
-        runs.push({ kind: 'atom', node, marks });
+        runs.push({ kind: 'atom', node, marks: marksOf() });
         break;
       default: {
         // An atom, or a node type that this version does not know (a default branch).
         const unknown = node as { children?: MdInline[] };
         if (Array.isArray(unknown.children)) {
-          stack.push({ nodes: unknown.children, index: 0, marks });
+          push(unknown.children, frame, null);
         } else {
-          runs.push({ kind: 'atom', node: node as MdInlineAtom, marks });
+          runs.push({ kind: 'atom', node: node as MdInlineAtom, marks: marksOf() });
         }
       }
     }
@@ -294,6 +385,8 @@ function appendNode(target: MdInline[], node: MdInline): void {
 export function runsToInline(runs: MdRun[]): MdInline[] {
   const root: MdInline[] = [];
   const open: OpenMark[] = [];
+  // The keys of the open marks (Section 12.4: the time is linear for many span marks).
+  const openKeys = new Set<string>();
   const target = (): MdInline[] => open[open.length - 1]?.children ?? root;
   for (let index = 0; index < runs.length; index += 1) {
     const run = runs[index];
@@ -301,12 +394,16 @@ export function runsToInline(runs: MdRun[]): MdInline[] {
     const stackMarks = run.marks.filter((mark) => mark.type !== 'code');
     // Step 2: keep the longest start of the stack whose marks are all in the run.
     let keep = 0;
-    while (keep < open.length && hasMark(stackMarks, open[keep]?.mark ?? { type: 'code' }))
+    while (keep < open.length && hasMark(run.marks, open[keep]?.mark ?? { type: 'code' }))
       keep += 1;
+    for (let at = keep; at < open.length; at += 1) {
+      const entry = open[at];
+      if (entry !== undefined) openKeys.delete(markKey(entry.mark));
+    }
     open.length = keep;
     // Step 3: open the other marks. A longer mark is outside.
     const toOpen = stackMarks
-      .filter((mark) => !open.some((entry) => sameMark(entry.mark, mark)))
+      .filter((mark) => !openKeys.has(markKey(mark)))
       .map((mark) => ({ mark, length: markLength(runs, index, mark) }))
       .sort(
         (a, b) =>
@@ -319,6 +416,7 @@ export function runsToInline(runs: MdRun[]): MdInline[] {
       if (node === null) continue;
       target().push(node);
       open.push({ mark, children });
+      openKeys.add(markKey(mark));
     }
     // Steps 4 and 5: the content of the run.
     if (run.kind === 'text') {

@@ -1,0 +1,3 @@
+The model is
+$$ x = 1 $$
+\{#eq:model}

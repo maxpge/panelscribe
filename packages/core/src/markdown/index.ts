@@ -1,4 +1,5 @@
-// The public API of the Markdown mapper (milestone M2a). docs/M2-DESIGN.md gives the rules.
+// The public API of the Markdown mapper (milestones M2a and M2b). docs/M2-DESIGN.md and
+// docs/M2B-DESIGN.md give the rules.
 //
 // The design step gives the signatures. Part A owns this file and the bodies of the functions below.
 // A body calls a module of part A.
@@ -7,13 +8,14 @@
 
 import { checkTree, writeChecked } from './check.js';
 import { readMarkdownFile as readFile, writeMarkdownFile as writeFile } from './file.js';
-import { listCitationItems, listRawNodeItems } from './lists.js';
+import { listCitationItems, listLabelItems, listRawNodeItems } from './lists.js';
 import { normalizeTree } from './normalize.js';
 import { parseBody } from './parse.js';
 import { semanticTree as makeSemanticTree } from './semantic.js';
 import { normalizeText } from './text.js';
 import type {
   CitationOccurrence,
+  LabelOccurrence,
   MarkdownFile,
   MarkdownTreeProblem,
   MdRoot,
@@ -110,10 +112,20 @@ export function isCanonicalMarkdown(body: string): boolean {
 /**
  * List the citation items and reference items in source order.
  * The items of a footnote definition come at the place of its first reference, as in Pandoc.
- * Citations in raw nodes are not in the list.
+ * Citations in raw nodes are not in the list. A citation in the text of a comment start has
+ * `inComment: true` (docs/M2B-DESIGN.md Section 9.2).
  */
 export function listCitations(tree: MdRoot): CitationOccurrence[] {
   return listCitationItems(tree);
+}
+
+/**
+ * List the labels in source order: the IDs of headings, divs and spans, the labels of display
+ * math, and the `ref` values of panels (docs/M2B-DESIGN.md Section 9.1). The function does not
+ * check for duplicate labels.
+ */
+export function listLabels(tree: MdRoot): LabelOccurrence[] {
+  return listLabelItems(tree);
 }
 
 /** List the raw nodes in source order. */

@@ -1,0 +1,61 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth is fast ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "x$y",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/a",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "]{.note} and [",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/a",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "z",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org/a",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

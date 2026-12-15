@@ -4,7 +4,6 @@
 import { normalizeIdentifier } from 'micromark-util-normalize-identifier';
 import type { Code, Construct, Point, State } from 'micromark-util-types';
 import {
-  attributesAt,
   bracketScanner,
   isNoteMarkerAt,
   MAX_CITATION_DEPTH,
@@ -12,7 +11,7 @@ import {
 } from './brackets.js';
 import { charBefore, isLetterOrDigit } from './chars.js';
 import { parseBareLocator, parseBracketedGroup, scanCiteKey } from './citation-grammar.js';
-import type { ParseState } from './state.js';
+import { inlineAttributes, type ParseState } from './state.js';
 import { DataWriter, markdownLineEnding, markdownSpace } from './stream.js';
 
 const LEFT_BRACKET = 91;
@@ -45,7 +44,9 @@ export function createCitations(
     no: State,
   ): State | undefined {
     if (code === LEFT_PAREN) return effects.check(checks.source, yes, no)(code);
-    if (code === LEFT_BRACE) return attributesAt(state, offset) ? yes(code) : no(code);
+    // A raw attribute block (`{=html}`) also stops the group. Pandoc reads a group and text. The
+    // raw node `bracketed-span` keeps the bytes (docs/M2B-DESIGN.md Section 7.7).
+    if (code === LEFT_BRACE) return inlineAttributes(state, offset) ? yes(code) : no(code);
     if (code === LEFT_BRACKET) return effects.check(checks.reference, yes, no)(code);
     return no(code);
   }

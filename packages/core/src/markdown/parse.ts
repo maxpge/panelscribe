@@ -4,12 +4,20 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { pandocFromMarkdown, pandocSyntax, type SourceRecord } from './syntax/index.js';
 import { hasPandocScheme, htmlTagAt, isMathEnvironment, isPandocBlockTag } from './syntax/raw.js';
 import {
+  decodedCharAt,
   isMathLabel,
   scanAttributeBlock,
   stringView,
+  textMathLabel,
   type AttributeBlock,
 } from './syntax/attributes.js';
-import { containerBlockSource, createParseState, type ParseState } from './syntax/state.js';
+import {
+  containerBlockSource,
+  createParseState,
+  inlineView,
+  lineIndexAt,
+  type ParseState,
+} from './syntax/state.js';
 import { fenceLanguage } from './syntax/wrap.js';
 import { normalizeText } from './text.js';
 import type { MdPosition, MdRoot, RawInlineReason } from './types.js';
@@ -233,6 +241,7 @@ class PostPass {
     }
     this.footnoteCalls();
     cleanUp(root);
+    textMathLabels(root, this.state);
   }
 
   /**
@@ -257,22 +266,27 @@ class PostPass {
         else target().push(fenceParagraph(child));
       }
     }
+    // Step P18: an unclosed raw `fenced-div` takes the closing fences of the divs around it. Thus
+    // these divs also stay in the raw block, to the end of the list.
+    let raw = false;
     for (let frame = frames.pop(); frame; frame = frames.pop()) {
-      target().push(this.div(frame.fence, frame.children, null));
+      const node = this.div(frame.fence, frame.children, null, raw);
+      raw = node.type === 'rawBlock';
+      target().push(node);
     }
     children.length = 0;
     for (const child of result) children.push(child);
   }
 
-  /** Make a `div` node, or for rule AT10 the raw block `fenced-div` (step P18). */
-  private div(open: Node, children: Node[], close: Node | null): Node {
+  /** Make a `div` node, or for rule AT10 (or `raw`) the raw block `fenced-div` (step P18). */
+  private div(open: Node, children: Node[], close: Node | null, raw = false): Node {
     const block = open.block as AttributeBlock | undefined;
     const last = close ?? children[children.length - 1] ?? open;
     const position: MdPosition | undefined =
       open.position && last.position
         ? { start: open.position.start, end: last.position.end }
         : undefined;
-    if (!block || block.attributes === null || block.idItems > 1) {
+    if (raw || !block || block.attributes === null || block.idItems > 1) {
       return {
         type: 'rawBlock',
         value: containerBlockSource(this.state, startOffset(open), endOffset(last)),
@@ -417,15 +431,26 @@ class PostPass {
   private trailingBreak(node: Node): void {
     const children = node.children ?? [];
     const last = children[children.length - 1];
-    if (last?.type !== 'text' || typeof last.value !== 'string' || !last.value.endsWith('\\'))
-      return;
-    const end = last.position?.end.offset;
-    if (end === undefined) return;
+    if (last === undefined || !this.endsWithBreakBackslash(last)) return;
+    last.value = String(last.value).slice(0, -1);
+    children.push({ type: 'break' });
+  }
+
+  /** True if a text node ends with a backslash that is not escaped in the source. */
+  private endsWithBreakBackslash(node: Node): boolean {
+    if (node.type !== 'text' || typeof node.value !== 'string' || !node.value.endsWith('\\')) {
+      return false;
+    }
+    const end = node.position?.end.offset;
+    if (end === undefined) return false;
     let run = 0;
     while (this.state.source[end - 1 - run] === '\\') run += 1;
-    if (run % 2 === 0) return;
-    last.value = last.value.slice(0, -1);
-    children.push({ type: 'break' });
+    return run % 2 === 1;
+  }
+
+  /** True if a node is a text with only a backslash that is not escaped in the source. */
+  private isTrailingBackslash(node: Node | undefined): boolean {
+    return node !== undefined && node.value === '\\' && this.endsWithBreakBackslash(node);
   }
 
   /**
@@ -553,7 +578,7 @@ class PostPass {
     const collect = container.type === 'paragraph' ? calls : this.calls;
     while (stack.length > 0) {
       const node = stack.pop() as Node;
-      const children = moveCommentEndContent(node.children ?? []);
+      const children = moveCommentEndContent(node.children ?? [], this.state);
       const result: Node[] = [];
       for (const child of children) {
         this.inlineNode(child);
@@ -578,7 +603,11 @@ class PostPass {
         if (INLINE_CONTAINERS.has(child.type)) stack.push(child);
         result.push(child);
       }
-      node.children = this.mathLabels(result, node === container && node.type === 'heading');
+      node.children = this.mathLabels(
+        result,
+        node === container && node.type === 'heading',
+        node === container && node.type === 'paragraph',
+      );
     }
     return container.type === 'paragraph' ? reason : null;
   }
@@ -590,7 +619,7 @@ class PostPass {
    * after it. After a hard break, the attribute block is text. In a heading, the attribute block
    * at the end of the line is the heading attributes (rule H4).
    */
-  private mathLabels(children: Node[], headingLine: boolean): Node[] {
+  private mathLabels(children: Node[], headingLine: boolean, paragraph = false): Node[] {
     if (!children.some((child) => child.type === 'rawInline' && child.reason === 'math-attributes'))
       return children;
     const result: Node[] = [];
@@ -622,10 +651,12 @@ class PostPass {
         continue;
       }
       const next = children[index + 1];
+      // A backslash at the end of a paragraph becomes a hard break later (`trailingBreak`).
       const nextValid =
         next === undefined ||
         next.type === 'break' ||
-        (next.type === 'text' && /^[ \t\n]/.test(next.value ?? ''));
+        (next.type === 'text' && /^[ \t\n]/.test(next.value ?? '')) ||
+        (paragraph && index + 2 === children.length && this.isTrailingBackslash(next));
       const value = String(child.value ?? '');
       if (
         math?.type !== 'displayMath' ||
@@ -689,7 +720,11 @@ class PostPass {
       children.pop();
     }
     const attributes = block.attributes;
-    if (attributes.id !== null || attributes.classes.length > 0 || attributes.keyValues.length > 0) {
+    if (
+      attributes.id !== null ||
+      attributes.classes.length > 0 ||
+      attributes.keyValues.length > 0
+    ) {
       node.attributes = {
         id: attributes.id,
         classes: [...attributes.classes],
@@ -913,12 +948,38 @@ function commentStart(node: Node): void {
   if (hasOnlyClass(node, 'comment-start')) node.type = 'commentStart';
 }
 
+/** The last node of the content of a comment end after rule CA3, or the comment end. */
+function lastMovedNode(node: Node): Node {
+  let last = node;
+  for (;;) {
+    const content = last.children ?? [];
+    const child = content[content.length - 1];
+    if (!hasOnlyClass(last, 'comment-end') || child === undefined) return last;
+    last = child;
+  }
+}
+
 /**
  * Step P17, rules CA2 and CA3: a span with exactly the class `comment-end` is the end of a comment.
  * Its content goes directly after it. Gives the new list of children.
+ *
+ * Exception: if the content ends with a citation group and a citation group follows the span, the
+ * two groups become adjacent. The writer cannot write two adjacent groups so that Pandoc reads two
+ * groups. Thus the span keeps the M2a raw node `bracketed-span`.
  */
-function moveCommentEndContent(children: Node[]): Node[] {
+function moveCommentEndContent(children: Node[], state: ParseState): Node[] {
   if (!children.some((child) => hasOnlyClass(child, 'comment-end'))) return children;
+  for (let index = 0; index + 1 < children.length; index += 1) {
+    const child = children[index] as Node;
+    if (children[index + 1]?.type !== 'citationGroup' || !hasOnlyClass(child, 'comment-end')) {
+      continue;
+    }
+    const source = state.commentEndSources.get(child);
+    if (source === undefined || lastMovedNode(child).type !== 'citationGroup') continue;
+    const raw: Node = { type: 'rawInline', value: source(), reason: 'bracketed-span' };
+    if (child.position) raw.position = child.position;
+    children[index] = raw;
+  }
   const result: Node[] = [];
   const stack: { list: Node[]; index: number }[] = [{ list: children, index: 0 }];
   while (stack.length > 0) {
@@ -963,6 +1024,115 @@ function blockReason(node: Node): 'html-block' | 'tex-block' | null {
     return name !== '' && !isMathEnvironment(name) ? 'tex-block' : null;
   }
   return null;
+}
+
+/**
+ * Rule MA5 (docs/M2B-DESIGN.md): text `{#eq:ID}` after display math with no label. Pandoc reads a
+ * `Str`, and pandoc-crossref reads the label from it. Examples: `$$x$$ \{#eq:a}` and
+ * `$$x$$ {#eq:a&#125;`. The step runs after P9, thus each text is one node. The walk uses an
+ * explicit stack.
+ */
+function textMathLabels(root: Node, state: ParseState): void {
+  const stack: Node[] = [root];
+  while (stack.length > 0) {
+    const node = stack.pop() as Node;
+    const children = node.children;
+    if (!children) continue;
+    for (let index = children.length - 1; index >= 0; index -= 1) {
+      const child = children[index] as Node;
+      stack.push(child);
+      const next = children[index + 1];
+      if (child.type !== 'displayMath' || child.attributes !== undefined) continue;
+      if (next?.type !== 'text' || startOffset(next) !== endOffset(child)) continue;
+      const after = children[index + 2];
+      const label = textMathLabel(next.value ?? '', after === undefined || after.type === 'break');
+      if (label === null) continue;
+      const parts = textLabel(state, child, next, label.start, label.end);
+      if (parts !== null) children.splice(index + 1, 1, ...parts);
+    }
+  }
+}
+
+/**
+ * Rule MA5 for one text after display math. The text starts with a label (`start` to `end`). If
+ * the source has spaces, tabs and line ends before and after the label, the label goes to the
+ * display math, as in rule MA1. If a character reference gives the white space, Pandoc reads text:
+ * then the source from the reference to the label becomes a raw inline `math-attributes`. Gives
+ * the nodes that replace the text, or null if the source does not agree with the text.
+ */
+function textLabel(
+  state: ParseState,
+  math: Node,
+  text: Node,
+  start: number,
+  end: number,
+): Node[] | null {
+  const view = inlineView(state);
+  const source = state.source;
+  const value = text.value ?? '';
+  const textStart = startOffset(text);
+  const textEnd = endOffset(text);
+  // The source of the white space, with LF in place of each line end and its container prefixes.
+  let gap = '';
+  let reference = false;
+  let at = textStart;
+  for (;;) {
+    if (source[at] === '\n') {
+      const next = view.next(at);
+      if (next < 0) return null;
+      gap += '\n';
+      at = next;
+      continue;
+    }
+    if (source[at] === ' ' || source[at] === '\t') {
+      gap += source[at];
+      at += 1;
+      continue;
+    }
+    const char = decodedCharAt(view, at);
+    if (!/^[ \t\n]+$/.test(char.value)) break;
+    reference = true;
+    gap += source.slice(at, char.end);
+    at = char.end;
+  }
+  const labelStart = at;
+  for (const expected of value.slice(start, end)) {
+    const char = decodedCharAt(view, at);
+    if (char.value !== expected) return null;
+    at = char.end;
+  }
+  if (at > textEnd) return null;
+  let rest = value.slice(end);
+  const labelEnd = at;
+  // A text that ends with the label can have a backslash after it in the source: a hard break.
+  if (rest !== '' && source[at] !== ' ' && source[at] !== '\t' && source[at] !== '\n') {
+    // A character reference after the label.
+    const char = decodedCharAt(view, at);
+    if (!rest.startsWith(char.value)) return null;
+    rest = rest.slice(char.value.length);
+    reference = true;
+    at = char.end;
+  }
+  const point = (offset: number): MdPosition['start'] => {
+    const line = lineIndexAt(state, offset);
+    return { line: line + 1, column: offset - (state.lineStarts[line] ?? 0) + 1, offset };
+  };
+  const parts: Node[] = [];
+  if (!reference) {
+    math.attributes = { id: value.slice(start + 2, end - 1), classes: [], keyValues: [] };
+    if (math.position) math.position.end = point(labelEnd);
+  } else {
+    parts.push({
+      type: 'rawInline',
+      reason: 'math-attributes',
+      value: gap + source.slice(labelStart, at),
+      position: { start: point(textStart), end: point(at) },
+    });
+  }
+  if (rest !== '') {
+    parts.push({ type: 'text', value: rest, position: { start: point(at), end: point(textEnd) } });
+  }
+  return parts;
 }
 
 /** The fields that the tree types do not have (P10). */

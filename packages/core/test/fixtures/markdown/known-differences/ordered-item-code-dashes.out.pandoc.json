@@ -1,0 +1,20 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "orderedList",
+      "start": 1,
+      "style": "Decimal",
+      "delimiter": "Period",
+      "items": [
+        [
+          {
+            "k": "code",
+            "lang": null,
+            "value": "---\ntitle: Growth\n---"
+          }
+        ]
+      ]
+    }
+  ]
+}

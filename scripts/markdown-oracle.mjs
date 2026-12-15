@@ -38,11 +38,12 @@ const CORE_DIST = join(REPO_ROOT, 'packages', 'core', 'dist', 'index.js');
 const PANDOC_VERSION = '3.14';
 // docs/M2B-DESIGN.md Section 12.2: Panelscribe does not make the automatic heading IDs, and it keeps
 // HTML `<div>` and `<span>` tags as raw nodes. Thus the oracle reads with these extensions off. The
-// export (M7) keeps the Pandoc defaults.
+// export (M7) keeps them on. Panelscribe also does not make implicit header references (lead decision
+// O22): the oracle and the export read `[Imaging]` as text, also if a heading has the text "Imaging".
 const PANDOC_ARGS = [
   '--sandbox',
   '-f',
-  'markdown-smart-auto_identifiers-native_divs-native_spans',
+  'markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references',
   '-t',
   'json',
 ];

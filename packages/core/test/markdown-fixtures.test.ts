@@ -34,17 +34,17 @@ const REQUIRED_RULE_RANGES: ReadonlyArray<readonly [string, number, number?]> = 
   ['P', 18],
   ['N', 20],
   ['W', 9],
-  ['W', 33, 19],
+  ['W', 35, 19],
   ['L', 8],
   ['AT', 10],
   ['D', 14],
-  ['SP', 6],
+  ['SP', 7],
   ['H', 6],
-  ['MA', 4],
+  ['MA', 5],
   ['CA', 6],
   ['LB', 9],
   ['E', 4],
-  ['K', 6],
+  ['K', 11],
 ];
 
 const REQUIRED_RULES = REQUIRED_RULE_RANGES.flatMap(([prefix, last, first = 1]) =>
@@ -136,9 +136,15 @@ describe('the manifest of the Markdown fixtures', () => {
     for (const entry of manifest.filter((item) => item.labels !== undefined)) {
       for (const label of entry.labels ?? []) expect(label, id(entry)).toMatch(LABEL_ITEM);
     }
+    for (const entry of manifest.filter((item) => item.outputLabels !== undefined)) {
+      expect(entry.labels, id(entry)).toBeDefined();
+      expect([...(entry.outputLabels ?? [])].sort(), id(entry)).toEqual(
+        [...(entry.labels ?? [])].sort(),
+      );
+    }
   });
 
-  it('puts each case K1 to K6 in the group "known-differences" with the tag "known-difference"', () => {
+  it('puts each case K1 to K11 in the group "known-differences" with the tag "known-difference"', () => {
     for (const entry of manifest.filter((item) => item.rules.some((rule) => /^K\d+$/.test(rule)))) {
       expect(entry.group, id(entry)).toBe('known-differences');
       expect(entry.tags, id(entry)).toContain('known-difference');

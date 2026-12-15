@@ -4,10 +4,14 @@
 import { findReservedPrefix } from '../../src/ids.js';
 import type {
   MdAlign,
+  MdAttributes,
   MdBlock,
   MdCitationGroup,
   MdCitationItem,
   MdCode,
+  MdCommentEnd,
+  MdCommentStart,
+  MdDiv,
   MdFootnoteDefinition,
   MdHeading,
   MdInline,
@@ -17,6 +21,7 @@ import type {
   MdRawBlock,
   MdRawInline,
   MdRoot,
+  MdSpan,
   MdTable,
   MdTableRow,
   RawBlockReason,
@@ -129,4 +134,55 @@ export const cite = (
   type: 'citationGroup',
   mode,
   items,
+});
+
+// M2b (docs/M2B-DESIGN.md Section 5): attributes, divs, spans, comment anchors, heading attributes
+// and equation labels.
+
+/** Attributes: `#id`, `.class` and `key=value` items in source order. */
+export const attrs = (...items: string[]): MdAttributes => {
+  const attributes: MdAttributes = { id: null, classes: [], keyValues: [] };
+  for (const entry of items) {
+    if (entry.startsWith('#')) attributes.id = entry.slice(1);
+    else if (entry.startsWith('.')) attributes.classes.push(entry.slice(1));
+    else {
+      const at = entry.indexOf('=');
+      attributes.keyValues.push([entry.slice(0, at), entry.slice(at + 1)]);
+    }
+  }
+  return attributes;
+};
+export const div = (attributes: MdAttributes, ...children: MdBlock[]): MdDiv => ({
+  type: 'div',
+  attributes,
+  children,
+});
+export const span = (attributes: MdAttributes, ...children: InlineArgument[]): MdSpan => ({
+  type: 'span',
+  attributes,
+  children: inlines(children),
+});
+export const cstart = (
+  attributes: MdAttributes,
+  ...children: InlineArgument[]
+): MdCommentStart => ({
+  type: 'commentStart',
+  attributes,
+  children: inlines(children),
+});
+export const cend = (attributes: MdAttributes): MdCommentEnd => ({
+  type: 'commentEnd',
+  attributes,
+});
+/** A heading with attributes. */
+export const ha = (
+  depth: MdHeading['depth'],
+  attributes: MdAttributes,
+  ...children: InlineArgument[]
+): MdHeading => ({ type: 'heading', depth, children: inlines(children), attributes });
+/** Display math with a label. */
+export const dmathLabel = (value: string, label: string): MdInline => ({
+  type: 'displayMath',
+  value,
+  attributes: { id: label, classes: [], keyValues: [] },
 });

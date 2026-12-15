@@ -1,10 +1,12 @@
-// The command "panelscribe markdown <file> [--check] [--json]" (docs/M2-DESIGN.md Section 14).
-// The command reads a Markdown file and writes its canonical form. It does not change the file.
+// The command "panelscribe markdown <file> [--check] [--json]" (docs/M2-DESIGN.md Section 14 and
+// docs/M2B-DESIGN.md Section 14). The command reads a Markdown file and writes its canonical form. It
+// does not change the file.
 
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
   listCitations,
+  listLabels,
   listRawNodes,
   MarkdownTreeError,
   readMarkdownFile,
@@ -70,6 +72,7 @@ export async function runMarkdown(
       hadCarriageReturns: parsed.hadCarriageReturns,
       frontMatterUnclosed: parsed.frontMatterUnclosed,
       citations: listCitations(parsed.tree),
+      labels: listLabels(parsed.tree),
       rawNodes: listRawNodes(parsed.tree),
       ...(options.check ? {} : { output }),
     };
@@ -81,6 +84,7 @@ export async function runMarkdown(
     io.stdout(
       t('cli.markdown.summary', {
         citations: listCitations(parsed.tree).length,
+        labels: listLabels(parsed.tree).length,
         raw: listRawNodes(parsed.tree).length,
       }),
     );

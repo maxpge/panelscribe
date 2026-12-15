@@ -17,23 +17,7 @@
       "content": [
         {
           "k": "text",
-          "text": "See ",
-          "marks": []
-        },
-        {
-          "k": "text",
-          "text": "Imaging",
-          "marks": [
-            {
-              "type": "link",
-              "url": "#",
-              "title": null
-            }
-          ]
-        },
-        {
-          "k": "text",
-          "text": ".",
+          "text": "See [Imaging] and [Imaging][] and [the text][Imaging].",
           "marks": []
         }
       ]

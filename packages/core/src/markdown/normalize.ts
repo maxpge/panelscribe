@@ -4,10 +4,17 @@
 // document can have deep nesting (Section 12.5).
 
 import { findReservedPrefix } from '../ids.js';
-import { isEmptyAttributes, normalizeAttributes, sameAttributes } from './attributes.js';
+import { isEmptyAttributes, normalizeAttributes } from './attributes.js';
 import { childPath, type PathLink } from './path.js';
 import { trimMath } from './syntax/math-grammar.js';
-import { collectRuns, joinRuns, releaseSpanSpaces, runsToInline, sameMarks } from './runs.js';
+import {
+  collectRuns,
+  joinRuns,
+  markKey,
+  releaseSpanSpaces,
+  runsToInline,
+  sameMarks,
+} from './runs.js';
 import type {
   MdAttributes,
   MdBlock,
@@ -253,17 +260,18 @@ function optionalAttributes(attributes: MdAttributes | undefined): MdAttributes 
 function normalizeMarks(marks: readonly SemanticMark[]): SemanticMark[] {
   if (!marks.some((mark) => mark.type === 'span')) return [...marks];
   const result: SemanticMark[] = [];
+  // The keys of the span marks in the result: the time is linear in the number of marks.
+  const spans = new Set<string>();
   for (const mark of marks) {
     if (mark.type !== 'span') {
       result.push(mark);
       continue;
     }
-    const attributes = normalizeAttributes(mark.attributes);
-    if (
-      result.some((other) => other.type === 'span' && sameAttributes(other.attributes, attributes))
-    )
-      continue;
-    result.push({ type: 'span', attributes });
+    const span: SemanticMark = { type: 'span', attributes: normalizeAttributes(mark.attributes) };
+    const key = markKey(span);
+    if (spans.has(key)) continue;
+    spans.add(key);
+    result.push(span);
   }
   return result;
 }
@@ -615,10 +623,7 @@ export function normalizeTree(tree: MdRoot, origins?: OriginMap): MdRoot {
     runLists.push(runs);
     if (holder.kind === 'comment') commentRuns.set(holder.node, runs);
   }
-  const references = footnoteReferences(
-    runLists.slice(0, collected.holders.length),
-    commentRuns,
-  );
+  const references = footnoteReferences(runLists.slice(0, collected.holders.length), commentRuns);
   const { labels, ordered } = numberFootnotes(collected.definitions, references);
   holders.forEach((holder, index) => {
     const runs = (runLists[index] ?? []).map((run): MdRun => {

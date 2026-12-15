@@ -2641,6 +2641,30 @@
       "description": "A dollar sign in a braced key starts inline math when Pandoc splits the cells. The math can continue into the next row."
     },
     {
+      "name": "span-key-dollar",
+      "group": "known-differences",
+      "rules": ["K7", "SP1", "C1"],
+      "tags": ["known-difference"],
+      "raw": [],
+      "description": "A dollar sign in a braced key in a span starts inline math to a later dollar sign. Pandoc then reads one link."
+    },
+    {
+      "name": "citation-in-span-column",
+      "group": "known-differences",
+      "rules": ["K8", "SP1", "C1"],
+      "tags": ["known-difference"],
+      "raw": [],
+      "description": "A key in a span is text in Pandoc if it starts at the column where the text of an earlier span ends."
+    },
+    {
+      "name": "ordered-item-code-dashes",
+      "group": "known-differences",
+      "rules": ["K9", "B6", "B16", "L3", "L8", "W34"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads the first line of an ordered list as a table header if the next line has only dashes. Panelscribe reads a code block in the item. The writer gives the item the content indentation 4 (rule W34), thus Pandoc reads a code block in the output."
+    },
+    {
       "name": "hard-break-paragraph-start",
       "group": "known-differences",
       "rules": ["N2"],
@@ -4262,7 +4286,7 @@
       "name": "word-comment",
       "group": "comments",
       "rules": ["CA1", "CA2", "CA4", "CA5", "W29"],
-      "tags": [],
+      "tags": ["not-canonical"],
       "raw": [],
       "description": "A comment from a Word file. The comment start has the comment text. The comment end marks the end of the range."
     },
@@ -4278,7 +4302,7 @@
       "name": "nested",
       "group": "comments",
       "rules": ["CA1", "CA2", "CA6"],
-      "tags": [],
+      "tags": ["not-canonical"],
       "raw": [],
       "description": "A comment in the range of a different comment."
     },
@@ -4350,7 +4374,7 @@
       "name": "in-inline-nodes",
       "group": "comments",
       "rules": ["CA6"],
-      "tags": [],
+      "tags": ["not-canonical"],
       "raw": [],
       "description": "Comment anchors in emphasis, in link text and in a span."
     },
@@ -4688,9 +4712,9 @@
       "name": "implicit-reference",
       "group": "headings",
       "rules": ["H1", "E3"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "tags": ["not-canonical"],
       "raw": [],
-      "description": "Pandoc reads a reference to a heading by its text as a link. Panelscribe reads text with brackets and writes them with backslashes."
+      "description": "A reference to a heading by its text is text (lead decision O22). The oracle and the export read with the extension implicit_header_references off. Panelscribe writes the brackets with backslashes."
     },
     {
       "name": "div-quote-lazy-text",
@@ -4798,7 +4822,7 @@
       "name": "legend-spans",
       "group": "manuscript",
       "rules": ["SP1", "SP5", "W29", "LB5"],
-      "tags": [],
+      "tags": ["not-canonical"],
       "raw": [],
       "labels": ["span fig:x-up.cell fig:"],
       "description": "A legend with a span for a panel label, small capitals for a gene name and a span with an ID."
@@ -4835,6 +4859,33 @@
       "tags": ["not-canonical"],
       "raw": [],
       "description": "An equation label on the next line. The line end before the label is not text."
+    },
+    {
+      "name": "label-escaped-text",
+      "group": "math-labels",
+      "rules": ["MA5", "MA1", "W32"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "labels": ["equation eq:model eq:"],
+      "description": "Escaped label text after display math is a label. Pandoc reads text, and pandoc-crossref reads the label. The writer writes the label with no escape."
+    },
+    {
+      "name": "label-escaped-line-end",
+      "group": "math-labels",
+      "rules": ["MA5", "MA3", "W32"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "labels": ["equation eq:model eq:"],
+      "description": "Escaped label text on the line after display math is a label."
+    },
+    {
+      "name": "label-reference-space",
+      "group": "math-labels",
+      "rules": ["MA5"],
+      "tags": [],
+      "raw": ["math-attributes"],
+      "labels": [],
+      "description": "A character reference for the space before escaped label text gives a raw inline. Pandoc reads text."
     },
     {
       "name": "label-soft-line-end-spaces",
@@ -5023,7 +5074,8 @@
       "tags": ["not-canonical"],
       "raw": [],
       "labels": ["heading sec:a sec:", "span note:used note: footnote", "span note:unused note: unused", "heading sec:b sec:"],
-      "description": "Labels in footnotes. A used footnote comes at its first reference. A footnote with no reference comes at its place in the source."
+      "outputLabels": ["heading sec:a sec:", "span note:used note: footnote", "heading sec:b sec:", "span note:unused note: unused"],
+      "description": "Labels in footnotes. A used footnote comes at its first reference. A footnote with no reference comes at its place in the source. The output has this footnote at the end (rule N8)."
     },
     {
       "name": "span-in-citation-prefix",
@@ -5033,6 +5085,179 @@
       "raw": [],
       "labels": [],
       "description": "A span with an ID in a citation prefix gives no label. The tree keeps the prefix as text."
+    },
+    {
+      "name": "span-image-in-containers",
+      "group": "spans",
+      "rules": ["SP4"],
+      "tags": [],
+      "raw": ["image", "image", "image"],
+      "description": "An image label and an attribute block over two lines, in a block quote, a list item and a footnote. The raw image has no container prefix."
+    },
+    {
+      "name": "span-reference-forms",
+      "group": "spans",
+      "rules": ["SP7", "SP1"],
+      "tags": [],
+      "raw": ["reference-link", "reference-link", "image", "reference-link", "reference-link"],
+      "description": "A reference link form with no definition, then an attribute block. Pandoc reads the text of the form and drops the block. Each form is one raw inline."
+    },
+    {
+      "name": "span-reference-form-in-quote",
+      "group": "spans",
+      "rules": ["SP7"],
+      "tags": [],
+      "raw": ["reference-link"],
+      "description": "A reference link form and an attribute block over two lines in a block quote."
+    },
+    {
+      "name": "span-reference-form-chain",
+      "group": "spans",
+      "rules": ["SP7", "SP1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Pandoc pairs the brackets from left to right. Thus [c]{.d} is a span. A raw attribute block after a reference form is text."
+    },
+    {
+      "name": "span-image-two-ids",
+      "group": "spans",
+      "rules": ["SP4", "AT10"],
+      "tags": [],
+      "raw": ["image", "image"],
+      "description": "An image label and an attribute block with two ID items. Pandoc reads the text of the label and drops the block. Rule SP4 applies."
+    },
+    {
+      "name": "value-scanned-characters",
+      "group": "attributes",
+      "rules": ["W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A quoted value with a bracket, a backtick, a dollar sign or a less-than sign. The writer puts a backslash before these characters. The bracket scan of Pandoc then skips them in a span."
+    },
+    {
+      "name": "span-value-bracket-nested",
+      "group": "known-differences",
+      "rules": ["K11", "SP1", "W22"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bracket in a quoted value of a span in a span. The bracket scan of Pandoc counts the bracket in the value, thus Pandoc reads text. Panelscribe reads two spans. The writer escapes the bracket."
+    },
+    {
+      "name": "span-link-bracket-destination",
+      "group": "known-differences",
+      "rules": ["K10", "SP1", "W35"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A bracket in a link destination or a link title in a span. Pandoc reads text. Panelscribe reads a span with a link. The writer escapes the bracket (W35)."
+    },
+    {
+      "name": "span-link-escaped-bracket",
+      "group": "spans",
+      "rules": ["W35", "SP3"],
+      "tags": [],
+      "raw": [],
+      "description": "An escaped bracket in a link destination or a link title, in a span and in the text of a comment start. The writer keeps the escapes (W35)."
+    },
+    {
+      "name": "heading-attributes-open-emphasis",
+      "group": "known-differences",
+      "rules": ["I1", "H1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "An emphasis opener with no closer before heading attributes. Pandoc reads the rest of the line as text, thus the heading has no ID. Panelscribe reads the attributes (open issue O4)."
+    },
+    {
+      "name": "footnote-first-line-list",
+      "group": "known-differences",
+      "rules": ["F4"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A list on the first line of a note, then a block with 6 spaces. Pandoc keeps the space after the colon, thus the block is after the list. Panelscribe puts the block in the item."
+    },
+    {
+      "name": "footnote-first-line-table",
+      "group": "known-differences",
+      "rules": ["F4", "T1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": ["line-block"],
+      "description": "A pipe table on the first line of a note. Pandoc reads a table. Panelscribe reads a line block and a paragraph."
+    },
+    {
+      "name": "label-trailing-backslash",
+      "group": "math-labels",
+      "rules": ["MA1", "N2"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A label directly after display math, then a backslash at the end of the paragraph. The normal form removes the hard break (N2)."
+    },
+    {
+      "name": "div-name-unicode-space",
+      "group": "divs",
+      "rules": ["D1", "D12", "W26"],
+      "tags": [],
+      "raw": [],
+      "description": "A div name with U+00A0 or U+3000. Pandoc keeps the character in the name. The writer keeps the name form."
+    },
+    {
+      "name": "div-unclosed-outer-raw",
+      "group": "divs",
+      "rules": ["P15", "P18", "D9"],
+      "tags": [],
+      "raw": ["fenced-div"],
+      "description": "An unclosed div that contains an unclosed div with two ID items. The inner div is a raw block, thus the outer div is a raw block too."
+    },
+    {
+      "name": "definition-list-indented",
+      "group": "raw",
+      "rules": ["B18"],
+      "tags": [],
+      "raw": ["definition-list"],
+      "description": "A definition list with an indented first line. The raw block keeps the indentation: without it, the first line is the fence of a div."
+    },
+    {
+      "name": "simple-table-indented",
+      "group": "tables",
+      "rules": ["B16"],
+      "tags": [],
+      "raw": ["pandoc-table"],
+      "description": "A simple table with an indented first line. The raw block keeps the indentation: it gives the column alignment."
+    },
+    {
+      "name": "line-block-indented",
+      "group": "raw",
+      "rules": ["B17"],
+      "tags": [],
+      "raw": ["line-block"],
+      "description": "Indented lines that start with \"|\". Pandoc reads a paragraph. The raw block keeps the indentation."
+    },
+    {
+      "name": "math-attributes-empty-block",
+      "group": "headings",
+      "rules": ["W31", "H4"],
+      "tags": ["not-canonical"],
+      "raw": ["math-attributes", "math-attributes"],
+      "description": "Raw math attributes at the end of a heading, then an empty attribute block. The writer writes \" {}\" after the raw node."
+    },
+    {
+      "name": "comment-end-citation-next-group",
+      "group": "comments",
+      "rules": ["CA3", "C1"],
+      "tags": [],
+      "raw": ["bracketed-span", "bracketed-span"],
+      "description": "A comment end with a citation group, then a citation group. A move of the content would join the two groups. Thus the comment end stays a raw node."
+    },
+    {
+      "name": "reference-definition-trailing-tab",
+      "group": "blocks",
+      "rules": ["B22"],
+      "tags": [],
+      "raw": [
+        "reference-definition",
+        "reference-definition",
+        "reference-definition",
+        "reference-definition"
+      ],
+      "description": "Reference definitions that CommonMark does not read, with a tab at the end of the line."
     }
   ]
 }

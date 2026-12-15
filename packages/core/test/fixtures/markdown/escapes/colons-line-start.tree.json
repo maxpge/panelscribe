@@ -42,7 +42,14 @@
       "children": [
         {
           "type": "text",
-          "value": "Text\n:::"
+          "value": "Text"
+        },
+        {
+          "type": "break"
+        },
+        {
+          "type": "text",
+          "value": ":::"
         }
       ]
     }

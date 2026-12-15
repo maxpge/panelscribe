@@ -1,4 +1,5 @@
-// Tests of the command "panelscribe markdown" (docs/M2-DESIGN.md Section 14).
+// Tests of the command "panelscribe markdown" (docs/M2-DESIGN.md Section 14 and docs/M2B-DESIGN.md
+// Section 14).
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,7 +32,8 @@ interface MarkdownJson {
   hadByteOrderMark: boolean;
   hadCarriageReturns: boolean;
   frontMatterUnclosed: boolean;
-  citations: { key: string; kind: string; mode: string }[];
+  citations: { key: string; kind: string; mode: string; inComment?: boolean }[];
+  labels: { label: string; source: string; prefix: string | null; inFootnote: boolean }[];
   rawNodes: { kind: string; reason: string; value: string }[];
   output?: string;
 }
@@ -73,9 +75,32 @@ describe('panelscribe markdown', () => {
       const result = await run(['markdown', path, '--check']);
       expect(result.code).toBe(EXIT_OK);
       expect(result.stdout).toEqual([
-        t('cli.markdown.summary', { citations: 2, raw: 0 }),
+        t('cli.markdown.summary', { citations: 2, labels: 0, raw: 0 }),
         t('cli.markdown.result_canonical', { path }),
       ]);
+    });
+
+    it('counts the labels of the M2b syntax (M2B-DESIGN Section 14)', async () => {
+      const text = [
+        '## Imaging {#sec:imaging}',
+        '',
+        '::: {#box:terms .box}',
+        'Terms [@smith2020].',
+        ':::',
+        '',
+        '<div>',
+        'raw',
+        '</div>',
+        '',
+      ].join('\n');
+      const path = file('check-labels.md', text);
+      const result = await run(['markdown', path, '--check']);
+      expect(result.code).toBe(EXIT_OK);
+      expect(result.stdout).toEqual([
+        t('cli.markdown.summary', { citations: 1, labels: 2, raw: 1 }),
+        t('cli.markdown.result_canonical', { path }),
+      ]);
+      expect(result.stdout[0]).toBe('Citations: 1. Labels: 2. Raw nodes: 1.');
     });
 
     it('gives exit code 1 for a file that is not in canonical form', async () => {
@@ -119,6 +144,50 @@ describe('panelscribe markdown', () => {
       expect(report.rawNodes.map(({ kind, reason }) => [kind, reason])).toEqual([
         ['block', 'html-block'],
       ]);
+      expect(report.labels).toEqual([]);
+    });
+
+    it('gives the labels in source order, and the citations in comment text (M2b)', async () => {
+      const text = [
+        '## Results {#sec:results}',
+        '',
+        '::: {#fig:growth .legend}',
+        '**Growth.**',
+        '',
+        '::: {.panel ref="volume"}',
+        'Volume[^1].',
+        ':::',
+        ':::',
+        '',
+        'The model $$ V = V_0 e^{kt} $$ {#eq:model} fits[a comment [@lee2021]]{.comment-start comment-id="0"} the',
+        'data[]{.comment-end comment-id="0"} [@smith2020].',
+        '',
+        '[^1]: A note with a [span]{#note:a}.',
+        '',
+      ].join('\n');
+      const path = file('json-labels.md', text);
+      const result = await run(['markdown', path, '--json']);
+      expect(result.code).toBe(EXIT_OK);
+      const report = JSON.parse(result.stdout.join('\n')) as MarkdownJson;
+      expect(
+        report.labels.map(({ label, source, prefix, inFootnote }) => [
+          label,
+          source,
+          prefix,
+          inFootnote,
+        ]),
+      ).toEqual([
+        ['sec:results', 'heading', 'sec:', false],
+        ['fig:growth', 'div', 'fig:', false],
+        ['volume', 'panel', null, false],
+        ['note:a', 'span', 'note:', true],
+        ['eq:model', 'equation', 'eq:', false],
+      ]);
+      expect(report.citations.map(({ key, inComment }) => [key, inComment])).toEqual([
+        ['lee2021', true],
+        ['smith2020', false],
+      ]);
+      expect(report.rawNodes).toEqual([]);
     });
 
     it('reports a byte order mark and CR characters', async () => {

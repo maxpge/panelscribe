@@ -1,4 +1,5 @@
-// Tests of the ProseMirror schema and the mapper (docs/M2-DESIGN.md Section 11).
+// Tests of the ProseMirror schema and the mapper (docs/M2-DESIGN.md Section 11 and docs/M2B-DESIGN.md
+// Section 11).
 // The hand-made trees are in normal form (Section 9.1). Thus the map from the tree to ProseMirror and back
 // gives the same tree.
 
@@ -22,6 +23,7 @@ import {
   readMarkdownFile,
   semanticTree,
   writeMarkdown,
+  type MdAttributes,
   type MdBlock,
   type MdCitationItem,
   type MdInline,
@@ -31,6 +33,7 @@ import {
   type PmMarkJson,
   type PmNodeJson,
 } from '../src/markdown/index.js';
+import { checkNode, nodeFromJson } from '../src/markdown/prosemirror/load.js';
 
 const schema = createProseMirrorSchema();
 
@@ -115,6 +118,52 @@ const cite = (key: string, fields: Partial<MdCitationItem> = {}): MdCitationItem
 });
 
 const CELL = { colspan: 1, rowspan: 1, colwidth: null };
+
+// M2b helpers (docs/M2B-DESIGN.md Section 11).
+const attrs = (fields: Partial<MdAttributes> = {}): MdAttributes => ({
+  id: null,
+  classes: [],
+  keyValues: [],
+  ...fields,
+});
+const EMPTY = attrs();
+const div = (attributes: MdAttributes, ...children: MdBlock[]): MdBlock => ({
+  type: 'div',
+  attributes,
+  children,
+});
+const span = (attributes: MdAttributes, ...children: MdInline[]): MdInline => ({
+  type: 'span',
+  attributes,
+  children,
+});
+const commentStart = (id: string, ...children: MdInline[]): MdInline => ({
+  type: 'commentStart',
+  attributes: attrs({ classes: ['comment-start'], keyValues: [['comment-id', id]] }),
+  children,
+});
+const commentEnd = (id: string): MdInline => ({
+  type: 'commentEnd',
+  attributes: attrs({ classes: ['comment-end'], keyValues: [['comment-id', id]] }),
+});
+const pmSpan = (attributes: MdAttributes): PmMarkJson => ({ type: 'span', attrs: { attributes } });
+const pmDiv = (attributes: MdAttributes, ...content: PmNodeJson[]): PmNodeJson => ({
+  type: 'div',
+  attrs: { attributes },
+  content,
+});
+const pmCommentStart = (id: string, ...content: PmNodeJson[]): PmNodeJson => ({
+  type: 'commentStart',
+  attrs: {
+    attributes: attrs({ classes: ['comment-start'], keyValues: [['comment-id', id]] }),
+    content,
+  },
+});
+const pmCommentEnd = (id: string): PmNodeJson => ({
+  type: 'commentEnd',
+  attrs: { attributes: attrs({ classes: ['comment-end'], keyValues: [['comment-id', id]] }) },
+});
+const LABEL = attrs({ id: 'eq:model' });
 
 // ---------------------------------------------------------------------------------------
 // Cases: a tree in normal form and its ProseMirror JSON
@@ -565,6 +614,318 @@ const CASES: Case[] = [
       ),
     ),
   },
+  // M2b (docs/M2B-DESIGN.md Section 11.2)
+  {
+    name: 'M2b: a heading with attributes',
+    tree: root({
+      type: 'heading',
+      depth: 2,
+      children: [text('Imaging')],
+      attributes: attrs({ id: 'sec:imaging', classes: ['unnumbered'], keyValues: [['k', 'v']] }),
+    }),
+    json: doc({
+      type: 'heading',
+      attrs: {
+        level: 2,
+        attributes: attrs({ id: 'sec:imaging', classes: ['unnumbered'], keyValues: [['k', 'v']] }),
+      },
+      content: [pmText('Imaging')],
+    }),
+  },
+  {
+    name: 'M2b: display math with an equation label',
+    tree: root(
+      para(
+        text('The model '),
+        { type: 'displayMath', value: 'V(t) = V_0 e^{kt}', attributes: LABEL },
+        text(' fits.'),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmText('The model '),
+        { type: 'displayMath', attrs: { latex: 'V(t) = V_0 e^{kt}', attributes: LABEL } },
+        pmText(' fits.'),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: a div with blocks',
+    tree: root(
+      div(attrs({ id: 'box:terms', classes: ['box'] }), para(text('Terms.')), para(text('More.'))),
+    ),
+    json: doc(
+      pmDiv(
+        attrs({ id: 'box:terms', classes: ['box'] }),
+        pmPara(pmText('Terms.')),
+        pmPara(pmText('More.')),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: a div with no blocks (one empty paragraph)',
+    tree: root(div(attrs({ classes: ['note'] }))),
+    json: doc(pmDiv(attrs({ classes: ['note'] }), pmPara())),
+  },
+  {
+    name: 'M2b: a div with empty attributes',
+    tree: root(div(EMPTY, para(text('a')))),
+    json: doc(pmDiv(EMPTY, pmPara(pmText('a')))),
+  },
+  {
+    name: 'M2b: a legend div with two panel divs',
+    tree: root(
+      div(
+        attrs({ classes: ['legend'] }),
+        para(strong(text('Growth.'))),
+        div(attrs({ classes: ['panel'], keyValues: [['ref', 'volume']] }), para(text('Volume.'))),
+        div(attrs({ classes: ['panel'], keyValues: [['ref', 'weight']] }), para(text('Weight.'))),
+      ),
+    ),
+    json: doc(
+      pmDiv(
+        attrs({ classes: ['legend'] }),
+        pmPara(pmText('Growth.', BOLD)),
+        pmDiv(
+          attrs({ classes: ['panel'], keyValues: [['ref', 'volume']] }),
+          pmPara(pmText('Volume.')),
+        ),
+        pmDiv(
+          attrs({ classes: ['panel'], keyValues: [['ref', 'weight']] }),
+          pmPara(pmText('Weight.')),
+        ),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: a div in a list item and a div in a block quote',
+    tree: root(
+      {
+        type: 'list',
+        ordered: false,
+        start: null,
+        delimiter: null,
+        spread: false,
+        children: [item(div(attrs({ classes: ['note'] }), para(text('a'))))],
+      },
+      { type: 'blockquote', children: [div(attrs({ classes: ['note'] }), para(text('b')))] },
+    ),
+    json: doc(
+      {
+        type: 'bulletList',
+        attrs: { tight: true },
+        content: [
+          {
+            type: 'listItem',
+            content: [pmPara(), pmDiv(attrs({ classes: ['note'] }), pmPara(pmText('a')))],
+          },
+        ],
+      },
+      { type: 'blockquote', content: [pmDiv(attrs({ classes: ['note'] }), pmPara(pmText('b')))] },
+    ),
+  },
+  {
+    name: 'M2b: a span with content is the mark span',
+    tree: root(
+      para(text('a '), span(attrs({ classes: ['smallcaps'] }), text('Panelscribe')), text('.')),
+    ),
+    json: doc(
+      pmPara(
+        pmText('a '),
+        pmText('Panelscribe', pmSpan(attrs({ classes: ['smallcaps'] }))),
+        pmText('.'),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: nested spans give the span marks from the outside to the inside',
+    tree: root(
+      para(
+        span(
+          attrs({ classes: ['y'] }),
+          text('a'),
+          span(attrs({ classes: ['x'] }), text('b')),
+          text(' c'),
+        ),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmText('a', pmSpan(attrs({ classes: ['y'] }))),
+        pmText('b', pmSpan(attrs({ classes: ['y'] })), pmSpan(attrs({ classes: ['x'] }))),
+        pmText(' c', pmSpan(attrs({ classes: ['y'] }))),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: two spans of the same length keep their order',
+    tree: root(
+      para(
+        span(attrs({ classes: ['b'] }), span(attrs({ classes: ['a'] }), text('x'))),
+        text(' '),
+        span(attrs({ classes: ['a'] }), span(attrs({ classes: ['b'] }), text('y'))),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmText('x', pmSpan(attrs({ classes: ['b'] })), pmSpan(attrs({ classes: ['a'] }))),
+        pmText(' '),
+        pmText('y', pmSpan(attrs({ classes: ['a'] })), pmSpan(attrs({ classes: ['b'] }))),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: a span is outside the other marks of the same length (N19)',
+    tree: root(
+      para(
+        span(attrs({ classes: ['c'] }), em(text('a'))),
+        text(' '),
+        span(attrs({ id: 'here' }), link('u', null, strong(text('b')))),
+        text(' '),
+        span(attrs({ classes: ['c'] }), code('x')),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmText('a', ITALIC, pmSpan(attrs({ classes: ['c'] }))),
+        pmText(' '),
+        pmText('b', pmLink('u'), BOLD, pmSpan(attrs({ id: 'here' }))),
+        pmText(' '),
+        pmText('x', CODE, pmSpan(attrs({ classes: ['c'] }))),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: an atom in a span keeps the span mark',
+    tree: root(
+      para(
+        span(attrs({ classes: ['c'] }), text('a '), { type: 'inlineMath', value: 'x' }, text(' b')),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmText('a ', pmSpan(attrs({ classes: ['c'] }))),
+        { type: 'inlineMath', attrs: { latex: 'x' }, marks: [pmSpan(attrs({ classes: ['c'] }))] },
+        pmText(' b', pmSpan(attrs({ classes: ['c'] }))),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: an empty span is the node spanAnchor',
+    tree: root(
+      para(text('Here'), span(attrs({ id: 'here' })), text(' and '), span(EMPTY), text('.')),
+    ),
+    json: doc(
+      pmPara(
+        pmText('Here'),
+        { type: 'spanAnchor', attrs: { attributes: attrs({ id: 'here' }) } },
+        pmText(' and '),
+        { type: 'spanAnchor', attrs: { attributes: EMPTY } },
+        pmText('.'),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: an empty span in a span',
+    tree: root(para(span(attrs({ classes: ['y'] }), text('a'), span(attrs({ id: 'x' }))))),
+    json: doc(
+      pmPara(pmText('a', pmSpan(attrs({ classes: ['y'] }))), {
+        type: 'spanAnchor',
+        attrs: { attributes: attrs({ id: 'x' }) },
+        marks: [pmSpan(attrs({ classes: ['y'] }))],
+      }),
+    ),
+  },
+  {
+    name: 'M2b: a comment start with formatted text and a comment end',
+    tree: root(
+      para(
+        commentStart('0', text('Check '), em(text('this')), text(' value.')),
+        text('Volume'),
+        commentEnd('0'),
+        text(' grows.'),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmCommentStart('0', pmText('Check '), pmText('this', ITALIC), pmText(' value.')),
+        pmText('Volume'),
+        pmCommentEnd('0'),
+        pmText(' grows.'),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: a comment with an author, a date, a citation and a nested comment in its text',
+    tree: root(
+      para(
+        {
+          type: 'commentStart',
+          attributes: attrs({
+            classes: ['comment-start'],
+            keyValues: [
+              ['comment-id', '1'],
+              ['author', 'Ada Example'],
+              ['date', '2026-12-01T10:00:00Z'],
+            ],
+          }),
+          children: [
+            text('See '),
+            { type: 'citationGroup', mode: 'bracketed', items: [cite('smith2020')] },
+            text(' and '),
+            commentStart('2', strong(text('reply'))),
+          ],
+        },
+        text('text'),
+        commentEnd('2'),
+        commentEnd('1'),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        {
+          type: 'commentStart',
+          attrs: {
+            attributes: attrs({
+              classes: ['comment-start'],
+              keyValues: [
+                ['comment-id', '1'],
+                ['author', 'Ada Example'],
+                ['date', '2026-12-01T10:00:00Z'],
+              ],
+            }),
+            content: [
+              pmText('See '),
+              { type: 'citation', attrs: { mode: 'bracketed', items: [cite('smith2020')] } },
+              pmText(' and '),
+              pmCommentStart('2', pmText('reply', BOLD)),
+            ],
+          },
+        },
+        pmText('text'),
+        pmCommentEnd('2'),
+        pmCommentEnd('1'),
+      ),
+    ),
+  },
+  {
+    name: 'M2b: a comment start with no text and comment anchors with marks',
+    tree: root(
+      para(
+        commentStart('3'),
+        strong(text('a'), commentEnd('3')),
+        span(attrs({ classes: ['c'] }), commentStart('4', text('b'))),
+      ),
+    ),
+    json: doc(
+      pmPara(
+        pmCommentStart('3'),
+        pmText('a', BOLD),
+        { ...pmCommentEnd('3'), marks: [BOLD] },
+        { ...pmCommentStart('4', pmText('b')), marks: [pmSpan(attrs({ classes: ['c'] }))] },
+      ),
+    ),
+  },
 ];
 
 // ---------------------------------------------------------------------------------------
@@ -572,12 +933,13 @@ const CASES: Case[] = [
 // ---------------------------------------------------------------------------------------
 
 describe('ProseMirror schema', () => {
-  it('has the node names of Section 11.2 in schema order', () => {
+  it('has the node names of Section 11.2 in schema order, with the M2b nodes of M2B-DESIGN 11.1', () => {
     expect(PM_NODE_NAMES).toEqual([
       'doc',
       'paragraph',
       'heading',
       'blockquote',
+      'div',
       'bulletList',
       'orderedList',
       'listItem',
@@ -596,12 +958,15 @@ describe('ProseMirror schema', () => {
       'displayMath',
       'footnoteReference',
       'rawInline',
+      'spanAnchor',
+      'commentStart',
+      'commentEnd',
     ]);
     expect(Object.keys(schema.nodes)).toEqual(PM_NODE_NAMES);
   });
 
-  it('has the marks link, bold, code and italic in rank order', () => {
-    expect(PM_MARK_NAMES).toEqual(['link', 'bold', 'code', 'italic']);
+  it('has the marks link, bold, code, italic and span in rank order', () => {
+    expect(PM_MARK_NAMES).toEqual(['link', 'bold', 'code', 'italic', 'span']);
     const reversed = [...PM_MARK_NAMES]
       .reverse()
       .map((name) => schema.marks[name].create(name === 'link' ? { href: 'u' } : null));
@@ -609,6 +974,27 @@ describe('ProseMirror schema', () => {
     expect(schema.marks.link.spec.inclusive).toBe(false);
     expect(schema.marks.code.excludes(schema.marks.bold)).toBe(false);
     expect(schema.marks.code.excludes(schema.marks.code)).toBe(true);
+  });
+
+  it('lets two or more span marks be on one node, in their order (M2B-DESIGN 11.1)', () => {
+    const span = schema.marks.span;
+    expect(span.spec.excludes).toBe('');
+    expect(span.excludes(span)).toBe(false);
+    for (const name of PM_MARK_NAMES) {
+      expect(schema.marks[name].excludes(span)).toBe(false);
+      if (name !== 'span') expect(span.excludes(schema.marks[name])).toBe(false);
+    }
+    const outer = span.create({ attributes: attrs({ classes: ['outer'] }) });
+    const inner = span.create({ attributes: attrs({ classes: ['inner'] }) });
+    const bold = schema.marks.bold.create();
+    // addToSet puts a mark of the same rank after the marks of that rank.
+    expect(inner.addToSet(bold.addToSet(outer.addToSet(Mark.none)))).toEqual([bold, outer, inner]);
+    expect(Mark.setFrom([outer, bold, inner])).toEqual([bold, outer, inner]);
+    // An equal span mark is one mark. Node.check() refuses two equal marks.
+    const copy = span.create({ attributes: attrs({ classes: ['outer'] }) });
+    expect(copy.addToSet([outer])).toEqual([outer]);
+    expect(() => schema.text('a', [outer, copy]).check()).toThrow(RangeError);
+    schema.text('a', [outer, inner]).check();
   });
 
   it('gives the groups, the content and the default attributes of Section 11.2', () => {
@@ -624,6 +1010,7 @@ describe('ProseMirror schema', () => {
       ['paragraph', 'block', 'inline*', {}],
       ['heading', 'block', 'inline*', { level: 1, attributes: null }],
       ['blockquote', 'block', 'block+', {}],
+      ['div', 'block', 'block+', { attributes: EMPTY }],
       ['bulletList', 'block list', 'listItem+', { tight: true }],
       ['orderedList', 'block list', 'listItem+', { start: 1, delimiter: 'period', tight: true }],
       ['listItem', '', 'paragraph block*', {}],
@@ -642,7 +1029,30 @@ describe('ProseMirror schema', () => {
       ['displayMath', 'inline', '', { latex: '', attributes: null }],
       ['footnoteReference', 'inline', '', { label: '' }],
       ['rawInline', 'inline', '', { value: '', reason: 'html-inline' }],
+      ['spanAnchor', 'inline', '', { attributes: EMPTY }],
+      [
+        'commentStart',
+        'inline',
+        '',
+        { attributes: attrs({ classes: ['comment-start'] }), content: [] },
+      ],
+      ['commentEnd', 'inline', '', { attributes: attrs({ classes: ['comment-end'] }) }],
     ]);
+    expect(schema.marks.span.spec.attrs?.attributes?.default).toEqual(EMPTY);
+  });
+
+  it('gives default values that cannot change', () => {
+    const defaults = [
+      schema.nodes.div.create().attrs.attributes,
+      schema.nodes.spanAnchor.create().attrs.attributes,
+      schema.nodes.commentStart.create().attrs.attributes,
+      schema.nodes.commentStart.create().attrs.content,
+      schema.nodes.commentEnd.create().attrs.attributes,
+    ] as unknown[];
+    for (const value of defaults) expect(Object.isFrozen(value)).toBe(true);
+    const attributes = schema.nodes.div.create().attrs.attributes as MdAttributes;
+    expect(Object.isFrozen(attributes.classes)).toBe(true);
+    expect(Object.isFrozen(attributes.keyValues)).toBe(true);
   });
 
   it('gives the other spec fields of Section 11.2', () => {
@@ -654,7 +1064,7 @@ describe('ProseMirror schema', () => {
     expect(spec('tableCell')).toMatchObject({ tableRole: 'cell', isolating: true });
     expect(spec('footnoteDefinition')).toMatchObject({ defining: true, isolating: true });
     expect(spec('hardBreak')).toMatchObject({ inline: true, selectable: false });
-    for (const name of ['heading', 'blockquote', 'listItem'] as const) {
+    for (const name of ['heading', 'blockquote', 'div', 'listItem'] as const) {
       expect(spec(name).defining).toBe(true);
     }
     for (const name of [
@@ -663,8 +1073,12 @@ describe('ProseMirror schema', () => {
       'displayMath',
       'footnoteReference',
       'rawInline',
+      'spanAnchor',
+      'commentStart',
+      'commentEnd',
     ] as const) {
       expect(spec(name)).toMatchObject({ inline: true, atom: true });
+      expect(schema.nodes[name].isInline).toBe(true);
     }
     expect(spec('rawBlock').atom).toBe(true);
     expect(schema.nodes.rawBlock.isAtom).toBe(true);
@@ -735,6 +1149,138 @@ describe('ProseMirror schema', () => {
       [
         'a heading with incorrect M2b attributes',
         doc({ type: 'heading', attrs: { attributes: { id: 3 } } }),
+      ],
+      [
+        'display math with a class (M2B-DESIGN 11.1: only an equation label)',
+        doc(
+          pmPara({
+            type: 'displayMath',
+            attrs: { latex: 'x', attributes: attrs({ id: 'eq:a', classes: ['c'] }) },
+          }),
+        ),
+      ],
+      [
+        'display math with an ID that has no prefix eq:',
+        doc(pmPara({ type: 'displayMath', attrs: { latex: 'x', attributes: attrs({ id: 'a' }) } })),
+      ],
+      [
+        'display math with an ID that has a space',
+        doc(
+          pmPara({
+            type: 'displayMath',
+            attrs: { latex: 'x', attributes: attrs({ id: 'eq:a b' }) },
+          }),
+        ),
+      ],
+      [
+        'display math with empty attributes in place of null',
+        doc(pmPara({ type: 'displayMath', attrs: { latex: 'x', attributes: EMPTY } })),
+      ],
+      ['a div with null attributes', doc(pmDiv(null as unknown as MdAttributes, pmPara()))],
+      [
+        'a div with a class that is not a string',
+        doc(pmDiv({ id: null, classes: [3], keyValues: [] } as unknown as MdAttributes, pmPara())),
+      ],
+      [
+        'a div with a pair of three strings',
+        doc(
+          pmDiv(
+            { id: null, classes: [], keyValues: [['a', 'b', 'c']] } as unknown as MdAttributes,
+            pmPara(),
+          ),
+        ),
+      ],
+      ['a div with no blocks', doc({ type: 'div', attrs: { attributes: EMPTY } })],
+      ['a div in a paragraph', doc(pmPara(pmDiv(EMPTY, pmPara())))],
+      [
+        'a span mark with no attributes object',
+        doc(
+          pmPara(
+            pmText('a', { type: 'span', attrs: { attributes: 'x' } } as unknown as PmMarkJson),
+          ),
+        ),
+      ],
+      [
+        'two equal span marks on one text node (N17)',
+        doc(pmPara(pmText('a', pmSpan(attrs({ id: 'x' })), pmSpan(attrs({ id: 'x' }))))),
+      ],
+      [
+        'a span anchor with an ID that is not a string',
+        doc(
+          pmPara({
+            type: 'spanAnchor',
+            attrs: { attributes: { id: 1, classes: [], keyValues: [] } },
+          }),
+        ),
+      ],
+      [
+        'a span mark with exactly the class of a comment start (SP6)',
+        doc(pmPara(pmText('a', pmSpan(attrs({ classes: ['comment-start'] }))))),
+      ],
+      [
+        'a span anchor with exactly the class of a comment end (SP6)',
+        doc(
+          pmPara({
+            type: 'spanAnchor',
+            attrs: { attributes: attrs({ classes: ['comment-end'] }) },
+          }),
+        ),
+      ],
+      [
+        'a comment start with another class (CA1)',
+        doc(
+          pmPara({
+            type: 'commentStart',
+            attrs: { attributes: attrs({ classes: ['comment-start', 'x'] }), content: [] },
+          }),
+        ),
+      ],
+      [
+        'a comment end with the class of a comment start (CA2)',
+        doc(
+          pmPara({
+            type: 'commentEnd',
+            attrs: { attributes: attrs({ classes: ['comment-start'] }) },
+          }),
+        ),
+      ],
+      [
+        'a comment start with a text that is not a list',
+        doc(
+          pmPara({
+            type: 'commentStart',
+            attrs: { attributes: attrs({ classes: ['comment-start'] }), content: 'text' },
+          }),
+        ),
+      ],
+      [
+        'a comment start with a block in its text',
+        doc(
+          pmPara({
+            type: 'commentStart',
+            attrs: {
+              attributes: attrs({ classes: ['comment-start'] }),
+              content: [pmPara(pmText('a'))],
+            },
+          }),
+        ),
+      ],
+      [
+        'a comment start with an empty text node in its text',
+        doc(
+          pmPara({
+            type: 'commentStart',
+            attrs: { attributes: attrs({ classes: ['comment-start'] }), content: [pmText('')] },
+          }),
+        ),
+      ],
+      [
+        'a nested comment start with an unknown node in its text',
+        doc(
+          pmPara(
+            pmCommentStart('0', pmCommentStart('1', { type: 'mention' } as unknown as PmNodeJson)),
+          ),
+        ),
       ],
       [
         'an ordered list with a negative start',
@@ -903,6 +1449,27 @@ describe('a document with every node type', () => {
       text('and a new line.'),
     ),
     { type: 'thematicBreak' },
+    div(
+      attrs({ id: 'box:terms', classes: ['box'] }),
+      {
+        type: 'heading',
+        depth: 2,
+        children: [text('Terms')],
+        attributes: attrs({ id: 'sec:terms' }),
+      },
+      para(
+        span(attrs({ classes: ['smallcaps'] }), text('Volume')),
+        span(attrs({ id: 'here' })),
+        text(' is '),
+        commentStart('0', text('Check '), em(text('this')), text('.')),
+        text('in mm³'),
+        commentEnd('0'),
+        text(': '),
+        { type: 'displayMath', value: 'V = l w^2 / 2', attributes: LABEL },
+        text(' holds.'),
+      ),
+      div(attrs({ classes: ['note'] })),
+    ),
     { type: 'blockquote', children: [para(text('Quote.'))] },
     {
       type: 'list',
@@ -1070,21 +1637,101 @@ describe('ProseMirror JSON to the tree', () => {
 
   it('keeps the M2b attributes of a heading and of display math', () => {
     const attributes = {
-      id: 'eq:model',
+      id: 'sec:model',
       classes: ['a'],
       keyValues: [['k', 'v']] as [string, string][],
     };
     const json = doc(
       { type: 'heading', attrs: { level: 2, attributes }, content: [pmText('Model')] },
-      pmPara({ type: 'displayMath', attrs: { latex: 'x', attributes } }),
+      pmPara({ type: 'displayMath', attrs: { latex: 'x', attributes: LABEL } }),
     );
     load(json);
     expect(proseMirrorToMdast(json)).toEqual(
       root(
         { type: 'heading', depth: 2, children: [text('Model')], attributes },
-        para({ type: 'displayMath', value: 'x', attributes }),
+        para({ type: 'displayMath', value: 'x', attributes: LABEL }),
       ),
     );
+  });
+
+  it('copies the attributes of the M2b nodes and marks: the tree shares no object with the JSON', () => {
+    const json = deepFreeze(
+      doc(
+        pmDiv(
+          attrs({ id: 'box:a', classes: ['box'], keyValues: [['k', 'v']] }),
+          pmPara(
+            pmText('a', pmSpan(attrs({ classes: ['c'] }))),
+            { type: 'spanAnchor', attrs: { attributes: attrs({ id: 'x' }) } },
+            pmCommentStart('0', pmText('b')),
+            pmCommentEnd('0'),
+          ),
+        ),
+      ),
+    );
+    const tree = proseMirrorToMdast(json);
+    const objects = new Set<unknown>();
+    const stack: unknown[] = [json];
+    for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+      if (typeof item !== 'object' || item === null) continue;
+      objects.add(item);
+      stack.push(...Object.values(item));
+    }
+    stack.push(tree);
+    for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+      if (typeof item !== 'object' || item === null) continue;
+      expect(objects.has(item)).toBe(false);
+      stack.push(...Object.values(item));
+    }
+    // The tree is not frozen: a change to it does not change the JSON.
+    const first = tree.children[0] as { attributes: MdAttributes };
+    first.attributes.classes.push('other');
+    expect((json.content[0]?.attrs?.attributes as MdAttributes).classes).toEqual(['box']);
+  });
+
+  it('maps a div with only empty paragraphs to a div with no children', () => {
+    const json = doc(pmDiv(attrs({ classes: ['note'] }), pmPara(), pmPara()));
+    expect(proseMirrorToMdast(json)).toEqual(root(div(attrs({ classes: ['note'] }))));
+  });
+
+  it('reads the span marks in the JSON order and gives the tree from the outside to the inside', () => {
+    const a = pmSpan(attrs({ classes: ['a'] }));
+    const b = pmSpan(attrs({ classes: ['b'] }));
+    const json = doc(pmPara(pmText('x', b, ITALIC, a), pmText('y', b)));
+    expect(proseMirrorToMdast(json)).toEqual(
+      root(
+        para(
+          span(
+            attrs({ classes: ['b'] }),
+            span(attrs({ classes: ['a'] }), em(text('x'))),
+            text('y'),
+          ),
+        ),
+      ),
+    );
+  });
+
+  it('removes the code mark from a comment anchor and keeps its span marks', () => {
+    const json = doc(
+      pmPara({ ...pmCommentEnd('0'), marks: [CODE, pmSpan(attrs({ classes: ['c'] }))] }),
+    );
+    expect(proseMirrorToMdast(json)).toEqual(
+      root(para(span(attrs({ classes: ['c'] }), commentEnd('0')))),
+    );
+  });
+
+  it('reads nested comments of 2000 levels', () => {
+    let content: PmNodeJson[] = [pmText('inner')];
+    for (let level = 0; level < 2000; level += 1)
+      content = [pmCommentStart(String(level), ...content)];
+    const tree = proseMirrorToMdast(doc(pmPara(...content)));
+    let depth = 0;
+    let node = (tree.children[0] as { children: MdInline[] }).children[0];
+    while (node?.type === 'commentStart') {
+      depth += 1;
+      node = node.children[0];
+    }
+    expect(depth).toBe(2000);
+    expect(node).toEqual(text('inner'));
   });
 
   it('takes the alignment of each column from the first row', () => {
@@ -1228,6 +1875,109 @@ describe('tree to ProseMirror JSON', () => {
 });
 
 // ---------------------------------------------------------------------------------------
+// The loader with no recursion (prosemirror/load.ts)
+// ---------------------------------------------------------------------------------------
+
+describe('the loader with no recursion: the same result as Node.fromJSON and Node.check()', () => {
+  /** The result of a load: the node, or the class of the error. */
+  const outcome = (run: () => PmNode): PmNode | string => {
+    try {
+      return run();
+    } catch (error) {
+      return error instanceof Error ? error.constructor.name : 'other';
+    }
+  };
+  const agree = (json: unknown): void => {
+    const library = outcome(() => {
+      const node = PmNode.fromJSON(schema, json as PmDocJson);
+      node.check();
+      return node;
+    });
+    const ours = outcome(() => {
+      const node = nodeFromJson(schema, json);
+      checkNode(node);
+      return node;
+    });
+    if (typeof library === 'string' || typeof ours === 'string') {
+      expect(ours).toBe(library);
+    } else {
+      expect(ours.eq(library)).toBe(true);
+      expect(ours.toJSON()).toEqual(library.toJSON());
+    }
+  };
+
+  it('gives the same node for each mapper case', () => {
+    for (const { json } of CASES) agree(json);
+  });
+
+  it('joins adjacent text nodes with the same marks, as Fragment.fromArray does', () => {
+    const json = doc(pmPara(pmText('a', BOLD), pmText('b', BOLD), pmText('c')));
+    agree(json);
+    expect(nodeFromJson(schema, json).firstChild?.childCount).toBe(2);
+  });
+
+  it('refuses the same JSON as prosemirror-model', () => {
+    const invalid: unknown[] = [
+      null,
+      'doc',
+      { type: 'doc', content: 'x' },
+      { type: 'doc', content: [] },
+      doc(pmPara({ type: 'text' } as unknown as PmNodeJson)),
+      doc(pmPara(pmText(''))),
+      doc(pmPara({ type: 'mention' } as unknown as PmNodeJson)),
+      doc(pmPara({ type: 'text', text: 'a', marks: 'bold' } as unknown as PmNodeJson)),
+      doc(pmPara(pmText('a', { type: 'underline' } as unknown as PmMarkJson))),
+      doc(pmPara({ type: 'horizontalRule' })),
+      doc({ type: 'codeBlock', content: [pmText('x', BOLD)] }),
+      doc({ type: 'heading', attrs: { level: 9 } }),
+      doc(pmPara(pmText('a', { type: 'link', attrs: { href: 3 } } as unknown as PmMarkJson))),
+    ];
+    for (const json of invalid) agree(json);
+  });
+
+  it('gives the same result as Node.check() for each sequence of three marks', () => {
+    const marks: PmMarkJson[] = [
+      pmLink('u'),
+      pmLink('v'),
+      BOLD,
+      CODE,
+      ITALIC,
+      pmSpan(attrs({ classes: ['a'] })),
+      pmSpan(attrs({ classes: ['b'] })),
+      pmSpan({ keyValues: [], classes: ['a'], id: null }),
+    ];
+    let count = 0;
+    for (const first of marks) {
+      for (const second of marks) {
+        for (const third of marks) {
+          // Node.fromJSON sorts the marks. The node of `schema.text` keeps the given order.
+          agree(doc(pmPara(pmText('x', first, second, third))));
+          const marksOf = [first, second, third].map((mark) => schema.markFromJSON(mark));
+          const node = schema.node('paragraph', null, [schema.text('x', marksOf)]);
+          const library = outcome(() => (node.check(), node));
+          const ours = outcome(() => (checkNode(node), node));
+          expect(typeof ours === 'string' ? ours : 'valid').toBe(
+            typeof library === 'string' ? library : 'valid',
+          );
+          count += 1;
+        }
+      }
+    }
+    expect(count).toBe(marks.length ** 3);
+  });
+
+  it('loads and checks 10000 levels of block quotes and 10000 span marks on one text', () => {
+    let inner: PmNodeJson = pmPara(pmText('deep'));
+    for (let i = 0; i < 10000; i += 1) inner = { type: 'blockquote', content: [inner] };
+    checkNode(nodeFromJson(schema, doc(inner)));
+    const spans = Array.from({ length: 10000 }, (_, i) => pmSpan(attrs({ classes: [`c${i}`] })));
+    const node = nodeFromJson(schema, doc(pmPara(pmText('x', ...spans))));
+    checkNode(node);
+    expect(node.firstChild?.firstChild?.marks).toHaveLength(10000);
+  });
+});
+
+// ---------------------------------------------------------------------------------------
 // The editor path with the parser: Markdown -> tree -> ProseMirror JSON -> tree -> Markdown
 // ---------------------------------------------------------------------------------------
 
@@ -1254,6 +2004,17 @@ const MARKDOWN_INPUTS: string[] = [
   'A [reference link][ref].\n\n[ref]: https://example.org\n',
   'H~2~O and x^2^ and ~~old~~.\n',
   '![image](a.png)\n',
+  // M2b (docs/M2B-DESIGN.md)
+  '::: {#box:terms .box}\n**Terms.** Tumour volume is in mm³.\n\n::: note\nA note.\n:::\n:::\n',
+  '::: {.legend}\n**Growth.**\n\n::: {.panel ref="volume"}\nVolume [@smith2020].\n:::\n\n::: {.panel ref="weight"}\nWeight.\n:::\n:::\n',
+  '## Imaging {#sec:imaging}\n\nText [in small caps]{.smallcaps} and []{#here} anchor.\n\n# Summary {-}\n',
+  'The model $$ V(t) = V_0 e^{kt} $$ {#eq:model} fits.\n',
+  'Text [comment with *emphasis* and [@smith2020]]{.comment-start comment-id="0" author="Ada Example" date="2026-12-01T10:00:00Z"}marked text[]{.comment-end comment-id="0"} more.\n',
+  '- ::: note\n  In a list item.\n  :::\n\n> ::: note\n> In a quote.\n> :::\n',
+  '| a | b |\n|---|---|\n| [x]{.c} | []{.comment-end comment-id="1"} |\n',
+  '[[a]{.x} b]{.y} and [*a*]{.c} and [`x`]{.c} and [[a](u)]{.c}\n',
+  '::: note\n:::\n\nUnclosed:\n\n::: {#a .b k="v"}\ntext\n',
+  '[outer [inner]{.comment-start comment-id="2"}]{.comment-start comment-id="1"}x[]{.comment-end comment-id="2"}[]{.comment-end comment-id="1"}\n',
 ];
 
 function projectMarkdownFiles(): string[] {

@@ -21,10 +21,10 @@ import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { Node as PmNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
-import * as markdown from '../src/markdown/index.js';
 import {
   checkMarkdownTree,
   createProseMirrorSchema,
+  listLabels,
   listRawNodes,
   mdastToProseMirror,
   normalizeMarkdownText,
@@ -57,12 +57,6 @@ import {
 const schema = createProseMirrorSchema();
 const parseAffix = affixParser(parseMarkdown);
 
-/**
- * `listLabels` of part A (docs/M2B-DESIGN.md Section 9). The test reads it from the module, so that
- * this file compiles before part A adds the export.
- */
-const listLabels = (markdown as { listLabels?: (tree: MdRoot) => LabelOccurrence[] }).listLabels;
-
 /** A label in the form of the field "labels" of the manifest (helpers/markdown-fixtures.ts). */
 function labelItem(occurrence: LabelOccurrence): string {
   const place = occurrence.inUnusedFootnote ? ' unused' : occurrence.inFootnote ? ' footnote' : '';
@@ -71,7 +65,6 @@ function labelItem(occurrence: LabelOccurrence): string {
 
 /** The labels of a tree in the form of the manifest. */
 function labelsOf(tree: MdRoot): string[] {
-  if (listLabels === undefined) throw new Error('The module does not export listLabels.');
   return listLabels(tree).map(labelItem);
 }
 
@@ -147,6 +140,27 @@ function expectRawBytesKept(doc: Doc): void {
   }
 }
 
+/**
+ * The position points of a tree that have a field other than line, column and offset. A micromark
+ * point also has the fields `_index` and `_bufferIndex`. The API (for example `listLabels` and the
+ * CLI output) must not show them.
+ */
+function pointsWithOtherFields(tree: MdRoot): string[] {
+  const found: string[] = [];
+  const stack: unknown[] = [tree];
+  while (stack.length > 0) {
+    const node = stack.pop() as { type?: string; position?: unknown; children?: unknown[] };
+    const position = node.position as { start?: object; end?: object } | undefined;
+    for (const point of [position?.start, position?.end]) {
+      if (point === undefined) continue;
+      const keys = Object.keys(point).sort();
+      if (keys.join(' ') !== 'column line offset') found.push(`${node.type}: ${keys.join(' ')}`);
+    }
+    if (Array.isArray(node.children)) stack.push(...node.children);
+  }
+  return found;
+}
+
 /** Run a function once, when a test needs its result. */
 function lazy<T>(make: () => T): () => T {
   let done = false;
@@ -188,6 +202,10 @@ function fixtureTests(fixture: Fixture): void {
     it('keeps the bytes of each raw node of the input (A5)', () => {
       expectRawBytesKept(input());
     });
+
+    it('gives position points with only the fields line, column and offset', () => {
+      expect(pointsWithOtherFields(input().tree)).toEqual([]);
+    });
   }
 
   it('keeps the bytes of each raw node of the output (A5)', () => {
@@ -198,7 +216,7 @@ function fixtureTests(fixture: Fixture): void {
   if (labels !== undefined) {
     it('gives the labels of the manifest in source order, for the input and the output (A15)', () => {
       expect(labelsOf(input().tree)).toEqual(labels);
-      expect(labelsOf(codec.read(fixture.output).tree)).toEqual(labels);
+      expect(labelsOf(codec.read(fixture.output).tree)).toEqual(fixture.outputLabels ?? labels);
     });
   }
 

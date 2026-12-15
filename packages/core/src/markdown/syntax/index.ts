@@ -127,7 +127,7 @@ export function pandocSyntax(state: ParseState): Extension {
       64: [citations.textual],
       91: [...footnoteCall, noteMarker.bracket, citations.group, raw.span],
       92: [raw.tex, raw.escape],
-      93: [spans.end, ...potentialCall],
+      93: [spans.reference, spans.end, ...potentialCall],
       94: raw.caret,
       95: [spans.attention],
       123: [raw.attributes],
@@ -213,8 +213,20 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
 
   function rawBlockCloser(this: Context, token: Token): undefined {
     this.resume();
-    top(this).value = this.sliceSerialize(token);
+    top(this).value = indentBefore(token) + this.sliceSerialize(token);
     this.exit(token);
+  }
+
+  /**
+   * The spaces between the container prefixes and the start of a raw block on its first line. The
+   * raw block keeps them: they can change the meaning, for example the alignment of a simple table,
+   * or a `:::` line that is not a fence (rule D1).
+   */
+  function indentBefore(token: Token): string {
+    const start = state.lineContent.get(token.start.line);
+    if (start === undefined || start >= token.start.offset) return '';
+    const indent = state.source.slice(start, token.start.offset);
+    return /^ {1,3}$/.test(indent) ? indent : '';
   }
 
   /** A fence of a fenced div. Step P15 makes the `div` nodes from the fences. */
@@ -251,9 +263,23 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
     const node = top(this);
     const start = open.start.offset;
     if (open.type === 'pandocSpanImage') {
-      node.value = state.source.slice(start, token.end.offset);
+      // The chunks of the text tokenizer do not contain the container prefixes of the next lines
+      // (`> ` and the indentation of list items and footnotes), as the M2a raw inlines.
+      node.value = this.sliceSerialize({ start: open.start, end: token.end });
     } else {
       const attributes = state.spans.get(start)?.attributes;
+      const children = node.children as unknown[] | undefined;
+      if (
+        attributes?.classes.length === 1 &&
+        attributes.classes[0] === 'comment-end' &&
+        children !== undefined &&
+        children.length > 0
+      ) {
+        // The source without container prefixes, for the exception of rule CA3 (step P17).
+        const slice = this.sliceSerialize;
+        const range = { start: open.start, end: token.end };
+        state.commentEndSources.set(node, () => slice(range));
+      }
       node.attributes = attributes
         ? {
             id: attributes.id,
@@ -263,8 +289,11 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
         : { id: null, classes: [], keyValues: [] };
     }
     this.exit(open);
+    // Copy only the public fields of the point. The micromark point also has private fields.
     const position = node.position as { end: unknown } | undefined;
-    if (position) position.end = { ...token.end };
+    if (position) {
+      position.end = { line: token.end.line, column: token.end.column, offset: token.end.offset };
+    }
   }
 
   function tableCloser(this: Context, token: Token): undefined {

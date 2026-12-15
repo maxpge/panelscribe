@@ -1,8 +1,11 @@
-// Map a Markdown tree to ProseMirror JSON (docs/M2-DESIGN.md Section 11.4).
+// Map a Markdown tree to ProseMirror JSON (docs/M2-DESIGN.md Section 11.4 and docs/M2B-DESIGN.md
+// Section 11.2).
 //
-// The mapper uses an explicit stack, not recursion, for the blocks. Thus deep nesting does not
-// overflow the call stack in this module. Inline content is a flat list of runs (Section 9.3).
+// The mapper uses an explicit stack, not recursion, for the blocks and for the text of comment
+// starts. Thus deep nesting does not overflow the call stack in this module. Inline content is a
+// flat list of runs (Section 9.3).
 
+import { sameAttributes } from '../attributes.js';
 import { MarkdownTreeError, ProseMirrorMapError } from '../errors.js';
 import { normalizeMarkdownTree } from '../index.js';
 import { inlineToRuns } from '../runs.js';
@@ -21,11 +24,19 @@ import type {
   PmMarkName,
   PmNodeJson,
   SemanticMark,
-  SemanticSpanMark,
 } from '../types.js';
 
-/** The rank of each mark in the schema. The mapper writes the marks of a node in this order. */
-const MARK_RANK: Readonly<Record<PmMarkName, number>> = { link: 0, bold: 1, code: 2, italic: 3 };
+/**
+ * The rank of each mark in the schema. The mapper writes the marks of a node in this order. The
+ * sort is stable, thus the span marks keep their order from the outside to the inside (rule N19).
+ */
+const MARK_RANK: Readonly<Record<PmMarkName, number>> = {
+  link: 0,
+  bold: 1,
+  code: 2,
+  italic: 3,
+  span: 4,
+};
 
 /** Copy a Pandoc attribute block. The JSON then shares no object with the tree. */
 export function copyAttributes(attributes: MdAttributes): MdAttributes {
@@ -47,35 +58,47 @@ export function copyCitationItem(item: MdCitationItem): MdCitationItem {
   };
 }
 
-/** The marks of M2a. M2b (part A): a default branch removes the span mark until part B maps it. */
-type PmM2aMark = Exclude<SemanticMark, SemanticSpanMark>;
-
-function markJson(mark: PmM2aMark): PmMarkJson {
-  if (mark.type === 'link') return { type: 'link', attrs: { href: mark.url, title: mark.title } };
-  return { type: mark.type };
+function markJson(mark: SemanticMark): PmMarkJson {
+  switch (mark.type) {
+    case 'link':
+      return { type: 'link', attrs: { href: mark.url, title: mark.title } };
+    case 'span':
+      return { type: 'span', attrs: { attributes: copyAttributes(mark.attributes) } };
+    default:
+      return { type: mark.type };
+  }
 }
 
 /** Make the JSON marks of a run, in rank order. */
 function marksJson(marks: readonly SemanticMark[]): PmMarkJson[] {
-  return marks
-    .filter((mark): mark is PmM2aMark => mark.type !== 'span')
-    .sort((a, b) => MARK_RANK[a.type] - MARK_RANK[b.type])
-    .map(markJson);
+  return [...marks].sort((a, b) => MARK_RANK[a.type] - MARK_RANK[b.type]).map(markJson);
+}
+
+function sameMark(mark: PmMarkJson, other: PmMarkJson | undefined): boolean {
+  if (other === undefined || other.type !== mark.type) return false;
+  if (mark.type === 'link' && other.type === 'link') {
+    return mark.attrs.href === other.attrs.href && mark.attrs.title === other.attrs.title;
+  }
+  if (mark.type === 'span' && other.type === 'span') {
+    return sameAttributes(mark.attrs.attributes, other.attrs.attributes);
+  }
+  return true;
 }
 
 function sameMarks(a: readonly PmMarkJson[] | undefined, b: readonly PmMarkJson[]): boolean {
   const left = a ?? [];
   if (left.length !== b.length) return false;
-  return left.every((mark, index) => {
-    const other = b[index];
-    if (other === undefined || other.type !== mark.type) return false;
-    if (mark.type !== 'link' || other.type !== 'link') return true;
-    return mark.attrs.href === other.attrs.href && mark.attrs.title === other.attrs.title;
-  });
+  return left.every((mark, index) => sameMark(mark, b[index]));
 }
 
+/**
+ * Add the JSON of the text of a comment start to the list of jobs. The JSON array `content` gets
+ * the nodes later. Thus nested comments do not use recursion.
+ */
+type AddCommentJob = (children: MdInline[], content: PmNodeJson[]) => void;
+
 /** Map an inline atom to its ProseMirror node, with no marks. */
-function atomJson(node: MdInlineAtom, path: PathLink | null): PmNodeJson {
+function atomJson(node: MdInlineAtom, path: PathLink | null, addJob: AddCommentJob): PmNodeJson {
   switch (node.type) {
     case 'break':
       return { type: 'hardBreak' };
@@ -98,6 +121,19 @@ function atomJson(node: MdInlineAtom, path: PathLink | null): PmNodeJson {
       return { type: 'footnoteReference', attrs: { label: node.label } };
     case 'rawInline':
       return { type: 'rawInline', attrs: { value: node.value, reason: node.reason } };
+    case 'span':
+      // Rule N16: a span with no content is an atom.
+      return { type: 'spanAnchor', attrs: { attributes: copyAttributes(node.attributes) } };
+    case 'commentStart': {
+      const content: PmNodeJson[] = [];
+      addJob(node.children, content);
+      return {
+        type: 'commentStart',
+        attrs: { attributes: copyAttributes(node.attributes), content },
+      };
+    }
+    case 'commentEnd':
+      return { type: 'commentEnd', attrs: { attributes: copyAttributes(node.attributes) } };
     default:
       throw unknownNode((node as { type: unknown }).type, path);
   }
@@ -112,25 +148,31 @@ function unknownNode(type: unknown, path: PathLink | null): ProseMirrorMapError 
 
 /**
  * Map inline content to ProseMirror inline nodes. Each run becomes one node with the marks of the run.
- * Adjacent text nodes with the same marks become one node, as in `Node.toJSON()`.
+ * Adjacent text nodes with the same marks become one node, as in `Node.toJSON()`. The text of a
+ * comment start becomes the attribute `content` of its node (docs/M2B-DESIGN.md Section 11.2).
  */
 function inlineJson(children: MdInline[], path: PathLink | null): PmNodeJson[] {
-  const out: PmNodeJson[] = [];
-  for (const run of inlineToRuns(children)) {
-    const marks = marksJson(run.marks);
-    if (run.kind === 'text') {
-      if (run.text === '') continue;
-      const last = out.at(-1);
-      if (last?.type === 'text' && sameMarks(last.marks, marks)) {
-        last.text = `${last.text ?? ''}${run.text}`;
-        continue;
+  const result: PmNodeJson[] = [];
+  const jobs: { children: MdInline[]; out: PmNodeJson[] }[] = [{ children, out: result }];
+  const addJob: AddCommentJob = (content, out) => jobs.push({ children: content, out });
+  for (let job = jobs.pop(); job !== undefined; job = jobs.pop()) {
+    const out = job.out;
+    for (const run of inlineToRuns(job.children)) {
+      const marks = marksJson(run.marks);
+      if (run.kind === 'text') {
+        if (run.text === '') continue;
+        const last = out.at(-1);
+        if (last?.type === 'text' && sameMarks(last.marks, marks)) {
+          last.text = `${last.text ?? ''}${run.text}`;
+          continue;
+        }
+        out.push(withMarks({ type: 'text', text: run.text }, marks));
+      } else {
+        out.push(withMarks(atomJson(run.node, path, addJob), marks));
       }
-      out.push(withMarks({ type: 'text', text: run.text }, marks));
-    } else {
-      out.push(withMarks(atomJson(run.node, path), marks));
     }
   }
-  return out;
+  return result;
 }
 
 function withMarks(node: PmNodeJson, marks: PmMarkJson[]): PmNodeJson {
@@ -253,6 +295,16 @@ export function mdastToProseMirror(tree: MdRoot): PmDocJson {
         );
       case 'thematicBreak':
         return { type: 'horizontalRule' };
+      case 'div': {
+        const kept = keptBlocks(node.children);
+        // The schema needs one or more blocks. An empty paragraph keeps a div with no blocks.
+        return container(
+          { type: 'div', attrs: { attributes: copyAttributes(node.attributes) } },
+          kept,
+          path,
+          kept.length === 0 ? [emptyParagraph()] : [],
+        );
+      }
       case 'blockquote': {
         const kept = keptBlocks(node.children);
         // The schema needs one or more blocks. An empty paragraph keeps an empty block quote.

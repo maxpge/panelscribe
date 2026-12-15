@@ -1,4 +1,6 @@
 // The ProseMirror schema of the Markdown mapper (docs/M2-DESIGN.md Section 11.2 and Section 11.3).
+// M2b adds the nodes div, spanAnchor, commentStart and commentEnd, and the mark span
+// (docs/M2B-DESIGN.md Section 11.1).
 //
 // The node names and the mark names are the names of Tiptap v3 (StarterKit, the table extension and the
 // Mathematics extension). M3 uses this schema as the reference for the editor schema (Section 11.6).
@@ -8,9 +10,12 @@ import {
   Schema,
   type AttributeSpec,
   type MarkSpec,
+  type Node as PmNode,
   type NodeSpec,
   type SchemaSpec,
 } from 'prosemirror-model';
+import { isMathLabel } from '../syntax/attributes.js';
+import { checkNode, nodeFromJson } from './load.js';
 import { RAW_BLOCK_REASONS, RAW_INLINE_REASONS } from '../types.js';
 import type { MdAttributes, MdCitationItem, PmMarkName, PmNodeName } from '../types.js';
 
@@ -110,6 +115,109 @@ function attributesAttr(node: string): AttributeSpec {
   );
 }
 
+/** Make attributes that cannot change. The default values of the schema use them. */
+function frozenAttributes(classes: string[]): MdAttributes {
+  return Object.freeze({
+    id: null,
+    classes: Object.freeze(classes) as string[],
+    keyValues: Object.freeze([]) as unknown as [string, string][],
+  });
+}
+
+const EMPTY_ATTRIBUTES = frozenAttributes([]);
+
+/**
+ * The attribute `attributes` of the M2b nodes and of the mark `span` (docs/M2B-DESIGN.md Section
+ * 11.1). If `className` is given, the classes must be exactly this class (rules CA1 and CA2). With
+ * `className` "span", the classes must not be exactly `comment-start` or `comment-end` (rule SP6):
+ * such a span is a comment anchor.
+ */
+function requiredAttributesAttr(node: string, className?: string): AttributeSpec {
+  if (className === 'span') {
+    return attr(
+      node,
+      'attributes',
+      EMPTY_ATTRIBUTES,
+      'a Pandoc attribute block that is not the block of a comment anchor',
+      (v) => isMdAttributes(v) && !isCommentAnchorClasses(v.classes),
+    );
+  }
+  if (className === undefined) {
+    return attr(node, 'attributes', EMPTY_ATTRIBUTES, 'a Pandoc attribute block', isMdAttributes);
+  }
+  return attr(
+    node,
+    'attributes',
+    frozenAttributes([className]),
+    `a Pandoc attribute block with only the class ${className}`,
+    (v) => isMdAttributes(v) && v.classes.length === 1 && v.classes[0] === className,
+  );
+}
+
+/** True if the classes are exactly `comment-start` or exactly `comment-end` (rule SP6). */
+function isCommentAnchorClasses(classes: readonly string[]): boolean {
+  return classes.length === 1 && (classes[0] === 'comment-start' || classes[0] === 'comment-end');
+}
+
+/** True for an equation label of rule MA1: one ID `eq:...`, no class and no pair. */
+function isEquationLabel(value: unknown): boolean {
+  return (
+    isMdAttributes(value) &&
+    value.id !== null &&
+    isMathLabel(`{#${value.id}}`) &&
+    value.classes.length === 0 &&
+    value.keyValues.length === 0
+  );
+}
+
+/**
+ * True while `isCommentContent` checks a comment text. The nested comment starts in that text
+ * then get only a short check, and the first call checks their text with its explicit stack.
+ * Thus the time is linear, also for nested comments.
+ */
+let checkingCommentText = false;
+
+/**
+ * True for the text of a comment start: a JSON array of inline nodes that agrees with the schema as
+ * the content of a paragraph (docs/M2B-DESIGN.md Section 11.1).
+ */
+function isCommentContent(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  if (checkingCommentText) return true;
+  checkingCommentText = true;
+  try {
+    const schema = mapperSchema();
+    const stack: unknown[] = [value];
+    for (let content = stack.pop(); content !== undefined; content = stack.pop()) {
+      if (!Array.isArray(content)) return false;
+      const paragraph = nodeFromJson(schema, { type: 'paragraph', content });
+      checkNode(paragraph);
+      paragraph.forEach((child) => {
+        if (child.type.name === 'commentStart') stack.push(child.attrs.content);
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    checkingCommentText = false;
+  }
+}
+
+/**
+ * Make the paragraph node of a comment text that the schema check accepted. The function does not
+ * check the text again.
+ */
+export function commentTextNode(content: unknown): PmNode {
+  const outer = checkingCommentText;
+  checkingCommentText = true;
+  try {
+    return nodeFromJson(mapperSchema(), { type: 'paragraph', content });
+  } finally {
+    checkingCommentText = outer;
+  }
+}
+
 function stringAttr(node: string, name: string, defaultValue: string): AttributeSpec {
   return attr(node, name, defaultValue, 'a string', isString);
 }
@@ -145,6 +253,12 @@ const NODES: Record<PmNodeName, NodeSpec> = {
     },
   },
   blockquote: { group: 'block', content: 'block+', defining: true },
+  div: {
+    group: 'block',
+    content: 'block+',
+    defining: true,
+    attrs: { attributes: requiredAttributesAttr('div') },
+  },
   bulletList: {
     group: 'block list',
     content: 'listItem+',
@@ -261,7 +375,13 @@ const NODES: Record<PmNodeName, NodeSpec> = {
     atom: true,
     attrs: {
       latex: stringAttr('displayMath', 'latex', ''),
-      attributes: attributesAttr('displayMath'),
+      attributes: attr(
+        'displayMath',
+        'attributes',
+        null,
+        'null or an equation label {#eq:ID}',
+        (v) => v === null || isEquationLabel(v),
+      ),
     },
   },
   footnoteReference: {
@@ -285,11 +405,40 @@ const NODES: Record<PmNodeName, NodeSpec> = {
       ),
     },
   },
+  spanAnchor: {
+    group: 'inline',
+    inline: true,
+    atom: true,
+    attrs: { attributes: requiredAttributesAttr('spanAnchor', 'span') },
+  },
+  commentStart: {
+    group: 'inline',
+    inline: true,
+    atom: true,
+    attrs: {
+      attributes: requiredAttributesAttr('commentStart', 'comment-start'),
+      content: attr(
+        'commentStart',
+        'content',
+        Object.freeze([]),
+        'a list of inline nodes that agrees with the schema',
+        isCommentContent,
+      ),
+    },
+  },
+  commentEnd: {
+    group: 'inline',
+    inline: true,
+    atom: true,
+    attrs: { attributes: requiredAttributesAttr('commentEnd', 'comment-end') },
+  },
 };
 
 /**
  * The mark specs. The order is the mark rank: link, bold, code, italic (the order of the Tiptap v3
- * StarterKit schema). M2b adds new marks at the end, so the rank of these marks does not change.
+ * StarterKit schema), then the M2b mark span. M2b adds new marks at the end, so the rank of the M2a
+ * marks does not change. Two or more span marks can be on one node (`excludes: ''`). They keep their
+ * order from the outside to the inside (docs/M2B-DESIGN.md Section 11.1).
  */
 const MARKS: Record<PmMarkName, MarkSpec> = {
   link: {
@@ -302,6 +451,10 @@ const MARKS: Record<PmMarkName, MarkSpec> = {
   bold: {},
   code: {},
   italic: {},
+  span: {
+    excludes: '',
+    attrs: { attributes: requiredAttributesAttr('span', 'span') },
+  },
 };
 
 /** The node names in schema order. */

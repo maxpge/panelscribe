@@ -1,0 +1,39 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " {}",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " {#a}",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

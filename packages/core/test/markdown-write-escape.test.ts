@@ -3,8 +3,9 @@
 // Each row of the escape table has one or more cases, and each case checks the row in two directions.
 // First: the writer escapes the character, the output parses back to the same tree, and Pandoc reads
 // the output as the tree. Second: the output with no escape ("plain") gives the syntax. The parser and
-// Pandoc then read a different tree. The pinned Pandoc 3.14 (options "--sandbox -f markdown-smart")
-// gave the JSON blocks. The test does not run Pandoc.
+// Pandoc then read a different tree. The pinned Pandoc 3.14 gave the JSON blocks, with the reader
+// format of the oracle (docs/M2B-DESIGN.md Section 12.2): "--sandbox -f
+// markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references". The test does not run Pandoc.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -285,7 +286,7 @@ const WRITE_CASES: WriteCase[] = [
       '[{"t":"Para","c":[{"t":"Str","c":"#"},{"t":"Space"},{"t":"Str","c":"a"}]},{"t":"Para","c":[{"t":"Str","c":"#hashtag"}]}]',
     plain: '# a\n\n#hashtag\n',
     plainPandoc:
-      '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"a"}]]},{"t":"Para","c":[{"t":"Str","c":"#hashtag"}]}]',
+      '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"a"}]]},{"t":"Para","c":[{"t":"Str","c":"#hashtag"}]}]',
   },
   {
     rule: '10.3',
@@ -294,9 +295,9 @@ const WRITE_CASES: WriteCase[] = [
     tree: doc(h(1, 'C#')),
     normal: 'h1("C#")',
     output: '# C\\#\n',
-    pandoc: '[{"t":"Header","c":[1,["c",[],[]],[{"t":"Str","c":"C#"}]]}]',
+    pandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"C#"}]]}]',
     plain: '# C#\n',
-    plainPandoc: '[{"t":"Header","c":[1,["c",[],[]],[{"t":"Str","c":"C"}]]}]',
+    plainPandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"C"}]]}]',
   },
   {
     rule: '10.3',
@@ -351,7 +352,7 @@ const WRITE_CASES: WriteCase[] = [
     output: 'a\\\n\\==\n',
     pandoc: '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"LineBreak"},{"t":"Str","c":"=="}]}]',
     plain: 'a\\\n==\n',
-    plainPandoc: '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"a"},{"t":"LineBreak"}]]}]',
+    plainPandoc: '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"a"},{"t":"LineBreak"}]]}]',
   },
   {
     rule: '10.3',
@@ -406,12 +407,13 @@ const WRITE_CASES: WriteCase[] = [
       '[{"t":"Table","c":[["",[],[]],[null,[{"t":"Plain","c":[{"t":"Str","c":"b"}]}]],[[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]],[["",[],[]],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"a"}]}]]]]]],[[["",[],[]],0,[],[]]],[["",[],[]],[]]]}]',
   },
   {
-    rule: '10.3',
+    rule: 'E1',
     row: 'fenced-div',
-    title: 'a colon at the start of a line that opens a fenced div gets a backslash',
+    title:
+      'three colons at the start of a line get a backslash (M2b rule E1 replaces the row of Section 10.3)',
     tree: doc(p('::: note'), p('b'), p(':::')),
     normal: 'p("::: note") p("b") p(":::")',
-    output: '\\::: note\n\nb\n\n:::\n',
+    output: '\\::: note\n\nb\n\n\\:::\n',
     pandoc:
       '[{"t":"Para","c":[{"t":"Str","c":":::"},{"t":"Space"},{"t":"Str","c":"note"}]},{"t":"Para","c":[{"t":"Str","c":"b"}]},{"t":"Para","c":[{"t":"Str","c":":::"}]}]',
     plain: '::: note\n\nb\n\n:::\n',

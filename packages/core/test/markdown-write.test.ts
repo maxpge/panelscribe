@@ -2,8 +2,10 @@
 //
 // Each case has a tree (helpers/tree-build.ts) and the short text of its normal form
 // (helpers/tree-text.ts). It also has the canonical output and the Pandoc JSON blocks of the output.
-// The pinned Pandoc 3.14 (options "--sandbox -f markdown-smart") gave the JSON. The test does not
-// run Pandoc. For each case, the test makes these checks:
+// The pinned Pandoc 3.14 gave the JSON, with the reader format of the oracle (docs/M2B-DESIGN.md
+// Section 12.2): "--sandbox -f
+// markdown-smart-auto_identifiers-native_divs-native_spans-implicit_header_references". The test
+// does not run Pandoc. For each case, the test makes these checks:
 //
 // - The writer gives the output.
 // - A new parse of the output gives the same semantic tree.
@@ -140,7 +142,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'h2("a b")',
     output: '## a b\n',
     pandoc:
-      '[{"t":"Header","c":[2,["a-b",[],[]],[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Str","c":"b"}]]}]',
+      '[{"t":"Header","c":[2,["",[],[]],[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Str","c":"b"}]]}]',
   },
   {
     rule: 'N2',
@@ -288,7 +290,7 @@ const WRITE_CASES: WriteCase[] = [
     tree: doc(p(), p(''), h(1)),
     normal: 'h1()',
     output: '#\n',
-    pandoc: '[{"t":"Header","c":[1,["section",[],[]],[]]}]',
+    pandoc: '[{"t":"Header","c":[1,["",[],[]],[]]}]',
   },
   {
     rule: 'N11',
@@ -419,7 +421,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'p("a") h1("b") hr p("c")',
     output: 'a\n\n# b\n\n***\n\nc\n',
     pandoc:
-      '[{"t":"Para","c":[{"t":"Str","c":"a"}]},{"t":"Header","c":[1,["b",[],[]],[{"t":"Str","c":"b"}]]},{"t":"HorizontalRule"},{"t":"Para","c":[{"t":"Str","c":"c"}]}]',
+      '[{"t":"Para","c":[{"t":"Str","c":"a"}]},{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"b"}]]},{"t":"HorizontalRule"},{"t":"Para","c":[{"t":"Str","c":"c"}]}]',
   },
   {
     rule: 'W2',
@@ -496,7 +498,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'p("a " raw:html-inline"<span\\nclass=\\"x\\">" "b" raw:html-inline"</span>")',
     output: 'a <span\nclass="x">b</span>\n',
     pandoc:
-      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Span","c":[["",["x"],[]],[{"t":"Str","c":"b"}]]}]}]',
+      '[{"t":"Para","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"RawInline","c":["html","<span\\nclass=\\"x\\">"]},{"t":"Str","c":"b"},{"t":"RawInline","c":["html","</span>"]}]}]',
   },
   {
     rule: 'W5',
@@ -505,7 +507,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'h1("a") h6("b")',
     output: '# a\n\n###### b\n',
     pandoc:
-      '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"a"}]]},{"t":"Header","c":[6,["b",[],[]],[{"t":"Str","c":"b"}]]}]',
+      '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"a"}]]},{"t":"Header","c":[6,["",[],[]],[{"t":"Str","c":"b"}]]}]',
   },
   {
     rule: 'W5',
@@ -513,7 +515,7 @@ const WRITE_CASES: WriteCase[] = [
     tree: doc(h(3)),
     normal: 'h3()',
     output: '###\n',
-    pandoc: '[{"t":"Header","c":[3,["section",[],[]],[]]}]',
+    pandoc: '[{"t":"Header","c":[3,["",[],[]],[]]}]',
   },
   {
     rule: 'W6',
@@ -559,7 +561,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'h1("Title") raw:table-caption": Caption\\n\\n| a | b |\\n|---|---|\\n| 1 | 2 |"',
     output: '# Title\n\n\n: Caption\n\n| a | b |\n|---|---|\n| 1 | 2 |\n',
     pandoc:
-      '[{"t":"Header","c":[1,["title",[],[]],[{"t":"Str","c":"Title"}]]},{"t":"Table","c":[["",[],[]],[null,[{"t":"Plain","c":[{"t":"Str","c":"Caption"}]}]],[[{"t":"AlignDefault"},{"t":"ColWidthDefault"}],[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]],[["",[],[]],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"a"}]}]],[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"b"}]}]]]]]],[[["",[],[]],0,[],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"1"}]}]],[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"2"}]}]]]]]]],[["",[],[]],[]]]}]',
+      '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"Title"}]]},{"t":"Table","c":[["",[],[]],[null,[{"t":"Plain","c":[{"t":"Str","c":"Caption"}]}]],[[{"t":"AlignDefault"},{"t":"ColWidthDefault"}],[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]],[["",[],[]],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"a"}]}]],[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"b"}]}]]]]]],[[["",[],[]],0,[],[[["",[],[]],[[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"1"}]}]],[["",[],[]],{"t":"AlignDefault"},1,1,[{"t":"Plain","c":[{"t":"Str","c":"2"}]}]]]]]]],[["",[],[]],[]]]}]',
   },
   {
     rule: 'W11',
@@ -577,7 +579,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'raw:html-block"<div>\\n```\\n</div>" code()"code"',
     output: '<div>\n```\n</div>\n\n~~~\ncode\n~~~\n',
     pandoc:
-      '[{"t":"Div","c":[["",[],[]],[{"t":"Para","c":[{"t":"Str","c":"```"}]}]]},{"t":"CodeBlock","c":[["",[],[]],"code"]}]',
+      '[{"t":"RawBlock","c":["html","<div>"]},{"t":"Plain","c":[{"t":"Str","c":"```"}]},{"t":"RawBlock","c":["html","</div>"]},{"t":"CodeBlock","c":[["",[],[]],"code"]}]',
   },
   {
     rule: 'W14',
@@ -624,7 +626,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'raw:html-block"% <div>x</div>"',
     output: '\n% <div>x</div>\n',
     pandoc:
-      '[{"t":"Plain","c":[{"t":"Str","c":"%"}]},{"t":"Div","c":[["",[],[]],[{"t":"Plain","c":[{"t":"Str","c":"x"}]}]]}]',
+      '[{"t":"Plain","c":[{"t":"Str","c":"%"}]},{"t":"RawBlock","c":["html","<div>"]},{"t":"Plain","c":[{"t":"Str","c":"x"}]},{"t":"RawBlock","c":["html","</div>"]}]',
   },
   {
     rule: '10.2',
@@ -906,7 +908,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'ul(li(h2("a") code()"x"))',
     output: '- ## a\n  ```\n  x\n  ```\n',
     pandoc:
-      '[{"t":"BulletList","c":[[{"t":"Header","c":[2,["a",[],[]],[{"t":"Str","c":"a"}]]},{"t":"CodeBlock","c":[["",[],[]],"x"]}]]}]',
+      '[{"t":"BulletList","c":[[{"t":"Header","c":[2,["",[],[]],[{"t":"Str","c":"a"}]]},{"t":"CodeBlock","c":[["",[],[]],"x"]}]]}]',
   },
   {
     rule: 'L6',
@@ -1139,7 +1141,7 @@ const WRITE_CASES: WriteCase[] = [
     normal: 'ul(li(p("a " raw:html-inline"<span\\nclass=\\"x\\">" "b" raw:html-inline"</span>")))',
     output: '- a <span\n  class="x">b</span>\n',
     pandoc:
-      '[{"t":"BulletList","c":[[{"t":"Plain","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"Span","c":[["",["x"],[]],[{"t":"Str","c":"b"}]]}]}]]}]',
+      '[{"t":"BulletList","c":[[{"t":"Plain","c":[{"t":"Str","c":"a"},{"t":"Space"},{"t":"RawInline","c":["html","<span\\nclass=\\"x\\">"]},{"t":"Str","c":"b"},{"t":"RawInline","c":["html","</span>"]}]}]]}]',
   },
   {
     rule: '10.9',
@@ -1158,7 +1160,7 @@ const WRITE_CASES: WriteCase[] = [
       'h1("A") p("Some " em("b") " and " strong("c") " text with " em("d") ".") ul(li(p("x")) li(p("y"))) hr',
     output: '# A\n\nSome *b* and **c** text with *d*.\n\n- x\n- y\n\n***\n',
     pandoc:
-      '[{"t":"Header","c":[1,["a",[],[]],[{"t":"Str","c":"A"}]]},{"t":"Para","c":[{"t":"Str","c":"Some"},{"t":"Space"},{"t":"Emph","c":[{"t":"Str","c":"b"}]},{"t":"Space"},{"t":"Str","c":"and"},{"t":"Space"},{"t":"Strong","c":[{"t":"Str","c":"c"}]},{"t":"Space"},{"t":"Str","c":"text"},{"t":"Space"},{"t":"Str","c":"with"},{"t":"Space"},{"t":"Emph","c":[{"t":"Str","c":"d"}]},{"t":"Str","c":"."}]},{"t":"BulletList","c":[[{"t":"Plain","c":[{"t":"Str","c":"x"}]}],[{"t":"Plain","c":[{"t":"Str","c":"y"}]}]]},{"t":"HorizontalRule"}]',
+      '[{"t":"Header","c":[1,["",[],[]],[{"t":"Str","c":"A"}]]},{"t":"Para","c":[{"t":"Str","c":"Some"},{"t":"Space"},{"t":"Emph","c":[{"t":"Str","c":"b"}]},{"t":"Space"},{"t":"Str","c":"and"},{"t":"Space"},{"t":"Strong","c":[{"t":"Str","c":"c"}]},{"t":"Space"},{"t":"Str","c":"text"},{"t":"Space"},{"t":"Str","c":"with"},{"t":"Space"},{"t":"Emph","c":[{"t":"Str","c":"d"}]},{"t":"Str","c":"."}]},{"t":"BulletList","c":[[{"t":"Plain","c":[{"t":"Str","c":"x"}]}],[{"t":"Plain","c":[{"t":"Str","c":"y"}]}]]},{"t":"HorizontalRule"}]',
   },
 ];
 

@@ -1,4 +1,5 @@
-// The inline writer (docs/M2-DESIGN.md Sections 10.2, 10.3 and 10.8).
+// The inline writer (docs/M2-DESIGN.md Sections 10.2, 10.3 and 10.8, and docs/M2B-DESIGN.md
+// Section 10.3 for spans, comment anchors and equation labels).
 //
 // The writer makes a list of pieces: one piece for each character of a text node, and one piece
 // for each syntax item. Then it finds the escapes from the right to the left, because a rule can
@@ -8,6 +9,7 @@ import { isLetter, isLetterOrDigit } from '../syntax/chars.js';
 import { keyNeedsBraces } from '../syntax/citation-grammar.js';
 import { hasPandocScheme } from '../syntax/raw.js';
 import type { MdCitationGroup, MdCitationItem, MdInline, MdLink } from '../types.js';
+import { writeAttributeBlock } from './attributes.js';
 import { isExampleLabel, needsEscape, type EscapeView } from './escape.js';
 
 /** The kind of inline content. */
@@ -33,7 +35,9 @@ type Role =
   | 'atom'
   | 'break'
   | 'textual'
-  | 'bracketed';
+  | 'bracketed'
+  | 'spanOpen'
+  | 'spanEnd';
 
 interface Piece {
   role: Role;
@@ -103,8 +107,11 @@ function escapeReferencesAndPipes(text: string, inCell: boolean): string {
   return result;
 }
 
-/** Write a link destination (Section 10.2). */
-export function writeDestination(url: string, inCell: boolean): string {
+/**
+ * Write a link destination (Section 10.2). With `inSpan` (rule W35 of docs/M2B-DESIGN.md: a link
+ * in a span or in the text of a comment start), `[` and `]` get a `\` before them.
+ */
+export function writeDestination(url: string, inCell: boolean, inSpan = false): string {
   if (url === '') return '<>';
   const plain =
     !/\s/u.test(url) && !hasControl(url) && !/[<>]/.test(url) && balancedParentheses(url);
@@ -115,20 +122,31 @@ export function writeDestination(url: string, inCell: boolean): string {
       const char = url[at] ?? '';
       if (char === '\\' && (at + 1 === url.length || isAsciiPunctuation(url[at + 1])))
         result += '\\\\';
+      else if (inSpan && (char === '[' || char === ']')) result += `\\${char}`;
       else result += char;
     }
     return escapeReferencesAndPipes(result, inCell);
   }
   let result = '';
-  for (const char of url)
-    result += char === '<' || char === '>' || char === '\\' ? `\\${char}` : char;
+  for (const char of url) result += isDestinationEscape(char, inSpan) ? `\\${char}` : char;
   return `<${escapeReferencesAndPipes(result, inCell)}>`;
 }
 
-/** Write a link title in double quotes (Section 10.2). */
-export function writeTitle(title: string, inCell: boolean): string {
+function isDestinationEscape(char: string, inSpan: boolean): boolean {
+  if (char === '<' || char === '>' || char === '\\') return true;
+  return inSpan && (char === '[' || char === ']');
+}
+
+/**
+ * Write a link title in double quotes (Section 10.2). With `inSpan` (rule W35), `[` and `]` get a
+ * `\` before them.
+ */
+export function writeTitle(title: string, inCell: boolean, inSpan = false): string {
   let result = '';
-  for (const char of title) result += char === '"' || char === '\\' ? `\\${char}` : char;
+  for (const char of title) {
+    const escape = char === '"' || char === '\\' || (inSpan && (char === '[' || char === ']'));
+    result += escape ? `\\${char}` : char;
+  }
   return `"${escapeReferencesAndPipes(result, inCell)}"`;
 }
 
@@ -283,15 +301,21 @@ function syntax(role: Role, text: string): Piece {
 /** Make the pieces of inline content. The walk uses an explicit stack. */
 function makePieces(children: readonly MdInline[], inCell: boolean): Piece[] {
   const pieces: Piece[] = [];
-  const stack: { nodes: readonly MdInline[]; index: number; close: Piece | null }[] = [
-    { nodes: children, index: 0, close: null },
-  ];
+  const stack: {
+    nodes: readonly MdInline[];
+    index: number;
+    close: Piece | null;
+    span?: boolean;
+  }[] = [{ nodes: children, index: 0, close: null }];
+  // The number of open spans and comment starts in the stack (rule W35).
+  let spans = 0;
   while (stack.length > 0) {
     const frame = stack[stack.length - 1];
     if (frame === undefined) break;
     const node = frame.nodes[frame.index];
     if (node === undefined) {
       stack.pop();
+      if (frame.span === true) spans -= 1;
       if (frame.close) pieces.push(frame.close);
       continue;
     }
@@ -310,17 +334,21 @@ function makePieces(children: readonly MdInline[], inCell: boolean): Piece[] {
         break;
       }
       case 'link': {
+        // Rule W35: in a span, an autolink with a bracket gets the link form. An autolink has
+        // no escapes.
+        const inSpan = spans > 0;
         const autolink = autolinkOf(node);
-        if (autolink !== null) {
+        if (autolink !== null && !(inSpan && /[[\]]/.test(autolink))) {
           pieces.push(syntax('autolink', autolink));
           break;
         }
-        const title = node.title === null ? '' : ` ${writeTitle(node.title, inCell)}`;
+        const title = node.title === null ? '' : ` ${writeTitle(node.title, inCell, inSpan)}`;
+        const destination = writeDestination(node.url, inCell, inSpan);
         pieces.push(syntax('linkOpen', '['));
         stack.push({
           nodes: node.children,
           index: 0,
-          close: syntax('linkEnd', `](${writeDestination(node.url, inCell)}${title})`),
+          close: syntax('linkEnd', `](${destination}${title})`),
         });
         break;
       }
@@ -333,8 +361,28 @@ function makePieces(children: readonly MdInline[], inCell: boolean): Piece[] {
       case 'inlineMath':
         pieces.push(syntax('atom', writeMath(node.value, false)));
         break;
-      case 'displayMath':
-        pieces.push(syntax('atom', writeMath(node.value, true)));
+      case 'displayMath': {
+        // Rule W32 (docs/M2B-DESIGN.md): the label follows the closing "$$" after one space.
+        const label =
+          node.attributes === undefined ? '' : ` ${writeAttributeBlock(node.attributes, inCell)}`;
+        pieces.push(syntax('atom', `${writeMath(node.value, true)}${label}`));
+        break;
+      }
+      case 'span':
+      case 'commentStart': {
+        // Rule W29: "[", the content (or the comment text), "]", then the attribute block.
+        const end = `]${writeAttributeBlock(node.attributes, inCell)}`;
+        if (node.children.length === 0) {
+          pieces.push(syntax('atom', `[${end}`));
+          break;
+        }
+        pieces.push(syntax('spanOpen', '['));
+        stack.push({ nodes: node.children, index: 0, close: syntax('spanEnd', end), span: true });
+        spans += 1;
+        break;
+      }
+      case 'commentEnd':
+        pieces.push(syntax('atom', `[]${writeAttributeBlock(node.attributes, inCell)}`));
         break;
       case 'citationGroup':
         if (node.mode === 'textual') {

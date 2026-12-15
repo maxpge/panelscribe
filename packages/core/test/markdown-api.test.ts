@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import * as core from '../src/index.js';
 
-/** The functions of Section 6.2 that the package index exports. */
+/** The functions of Section 6.2 (and of docs/M2B-DESIGN.md Section 9.1) that the package index exports. */
 const PUBLIC_FUNCTIONS = [
   'normalizeMarkdownText',
   'parseMarkdown',
@@ -17,6 +17,7 @@ const PUBLIC_FUNCTIONS = [
   'isCanonicalMarkdown',
   'listCitations',
   'listRawNodes',
+  'listLabels',
   'mdastToProseMirror',
   'proseMirrorToMdast',
   'createProseMirrorSchema',
@@ -58,7 +59,14 @@ describe('public API of the Markdown mapper', () => {
     expect(core.RAW_BLOCK_REASONS).toContain('fenced-div');
     expect(core.RAW_INLINE_REASONS).toContain('bracketed-span');
     expect(core.PM_NODE_NAMES).toContain('citation');
-    expect(core.PM_MARK_NAMES).toEqual(['link', 'bold', 'code', 'italic']);
+    // M2b keeps each raw reason (decision LD6) and adds the nodes and the mark of M2B-DESIGN 11.1.
+    for (const reason of ['bracketed-span', 'heading-attributes', 'math-attributes'] as const) {
+      expect(core.RAW_INLINE_REASONS).toContain(reason);
+    }
+    for (const name of ['div', 'spanAnchor', 'commentStart', 'commentEnd'] as const) {
+      expect(core.PM_NODE_NAMES).toContain(name);
+    }
+    expect(core.PM_MARK_NAMES).toEqual(['link', 'bold', 'code', 'italic', 'span']);
   });
 
   it('reads and writes a result file with no change, through the editor path too', () => {
@@ -69,16 +77,17 @@ describe('public API of the Markdown mapper', () => {
     expect(core.writeMarkdownFile({ frontMatter: file.frontMatter, tree })).toBe(RESULT_FILE);
   });
 
-  it('keeps the fenced div of a legend as a raw block with its bytes (M2b syntax)', () => {
+  it('reads the fenced div of a legend as a div with its attributes (M2b rules D1 and LB4)', () => {
     const file = core.readMarkdownFile(RESULT_FILE);
-    expect(
-      core.listRawNodes(file.tree).map(({ kind, reason, value }) => ({ kind, reason, value })),
-    ).toEqual([
-      {
-        kind: 'block',
-        reason: 'fenced-div',
-        value: '::: {.panel ref="volume"}\nTumour volume over 21 days.\n:::',
-      },
+    expect(core.listRawNodes(file.tree)).toEqual([]);
+    const div = file.tree.children[1];
+    expect(div?.type === 'div' ? div.attributes : null).toEqual({
+      id: null,
+      classes: ['panel'],
+      keyValues: [['ref', 'volume']],
+    });
+    expect(core.listLabels(file.tree).map(({ label, source }) => ({ label, source }))).toEqual([
+      { label: 'volume', source: 'panel' },
     ]);
   });
 

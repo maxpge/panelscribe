@@ -6,5 +6,5 @@
 
 :: and a ::: b
 
-Text
+Text\
 \:::

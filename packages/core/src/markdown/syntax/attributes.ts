@@ -180,6 +180,50 @@ export function isMathLabel(text: string): boolean {
   return true;
 }
 
+const TEXT_LABEL = /^([ \t]*(?:\n[ \t]*)?)\{#eq:[^{}\s]*\}/u;
+
+/**
+ * Rule MA5 (docs/M2B-DESIGN.md): the text after display math with no label starts with white
+ * space (spaces and tabs with at most one line end), then a label of rule MA1, then a space, a tab
+ * or a line end. Or the label ends the text, and `atEnd` is true: no node or a hard break comes
+ * after the text. pandoc-crossref reads this text as a label. Gives the start and the end of the
+ * label in the text, or null.
+ */
+export function textMathLabel(text: string, atEnd: boolean): { start: number; end: number } | null {
+  const match = TEXT_LABEL.exec(text);
+  if (match === null) return null;
+  const start = (match[1] ?? '').length;
+  const end = match[0].length;
+  if (!isMathLabel(text.slice(start, end))) return null;
+  const next = text[end];
+  if (next === undefined ? !atEnd : next !== ' ' && next !== '\t' && next !== '\n') return null;
+  return { start, end };
+}
+
+/**
+ * One character of inline text as the CommonMark parser decodes it: a backslash escape of ASCII
+ * punctuation, a character reference, or one code point. Gives the value and the offset after the
+ * source text. A line end gives "\n".
+ */
+export function decodedCharAt(view: TextView, at: number): { value: string; end: number } {
+  const source = view.source;
+  const char = charAt(source, at) ?? '';
+  if (char === '\\' && /^[!-/:-@[-`{-~]$/.test(source[at + 1] ?? '')) {
+    return { value: source[at + 1] as string, end: at + 2 };
+  }
+  if (char === '&') {
+    const match = /^&(#[xX][0-9A-Fa-f]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{0,31});/.exec(
+      source.slice(at, at + 34),
+    );
+    const name = match?.[1];
+    if (name !== undefined) {
+      const value = name.startsWith('#') ? numericReference(name) : namedReference(view, name);
+      if (value !== null) return { value, end: at + name.length + 2 };
+    }
+  }
+  return { value: char, end: at + char.length };
+}
+
 /** Pandoc `identifier`: a letter, then letters, digits and "-_:.". Returns the text or null. */
 function scanIdentifier(cursor: Cursor): string | null {
   const first = cursor.peek();

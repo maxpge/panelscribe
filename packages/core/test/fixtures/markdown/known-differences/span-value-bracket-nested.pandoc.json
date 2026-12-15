@@ -1,0 +1,15 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "[[a]{k=\"x]y\"}]{.c}",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

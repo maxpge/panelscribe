@@ -1,0 +1,26 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "x"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "div",
+          "attributes": {
+            "id": "b",
+            "classes": [],
+            "keyValues": []
+          },
+          "blocks": []
+        }
+      ]
+    }
+  ]
+}

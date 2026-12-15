@@ -71,8 +71,18 @@ export type OracleInline =
 /** A normalized block. `raw` occurs only on the Panelscribe side: it is a wildcard. */
 export type OracleBlock =
   | { k: 'para'; content: OracleInline[] }
-  /** `attributes` is present only if the heading has attributes (rule 12). */
-  | { k: 'heading'; level: number; content: OracleInline[]; attributes?: OracleAttributes }
+  /**
+   * `attributes` is present only if the heading has attributes (rule 12). `anyAttributes` occurs
+   * only on the Panelscribe side: the heading has a raw `heading-attributes` inline, thus the
+   * Pandoc attributes are a wildcard (rule 20).
+   */
+  | {
+      k: 'heading';
+      level: number;
+      content: OracleInline[];
+      attributes?: OracleAttributes;
+      anyAttributes?: true;
+    }
   /** A fenced div (rule 13). */
   | { k: 'div'; attributes: OracleAttributes; blocks: OracleBlock[] }
   | { k: 'quote'; blocks: OracleBlock[] }
@@ -980,11 +990,17 @@ function treeBlocks(nodes: readonly MdBlock[], context: TreeContext): OracleBloc
         // Rule 12: the heading attributes (rule H1). Empty attributes are no attributes (N15).
         const attributes =
           node.attributes === undefined ? undefined : treeAttributes(node.attributes);
+        // Rule 20: a raw attribute block (for example two IDs, rule AT10) is a wildcard for the
+        // Pandoc attributes, as it is for the Pandoc content.
+        const rawAttributes = node.children.some(
+          (child) => child.type === 'rawInline' && child.reason === 'heading-attributes',
+        );
         result.push({
           k: 'heading',
           level: node.depth,
           content: treeInlines(node.children, context),
           ...(attributes === undefined || isEmptyAttributes(attributes) ? {} : { attributes }),
+          ...(rawAttributes ? { anyAttributes: true as const } : {}),
         });
         break;
       }
@@ -1240,7 +1256,7 @@ function matchItem(left: OracleInline | OracleBlock, right: OracleInline | Oracl
       return (
         right.k === 'heading' &&
         left.level === right.level &&
-        sameAttributes(left.attributes, right.attributes) &&
+        (left.anyAttributes === true || sameAttributes(left.attributes, right.attributes)) &&
         matchInlines(left.content, right.content)
       );
     case 'div':

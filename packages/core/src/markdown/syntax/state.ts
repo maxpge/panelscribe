@@ -6,7 +6,7 @@
 import type { MdAlign, RawBlockReason, RawInlineReason } from '../types.js';
 import { scanAttributeBlock, type AttributeBlock, type TextView } from './attributes.js';
 import { createMathMemo, type MathMemo } from './math-grammar.js';
-import type { TokenizeContext } from 'micromark-util-types';
+import type { Token, TokenizeContext } from 'micromark-util-types';
 
 /** The list containers that a line continues or opens (rule M5). */
 export interface ListLineRecord {
@@ -118,10 +118,37 @@ export interface ParseState {
   attributeScans: Map<number, AttributeBlock | null>;
   /** The attribute block of each span, by the offset of its "[" (rule SP1). */
   spans: Map<number, AttributeBlock>;
+  /** The label start that each "]" can end, by the offset of the "]" (rule SP7). */
+  labelCloses: Map<number, LabelClose>;
+  /**
+   * The source text of each span with exactly the class `comment-end` and with content, as a
+   * function. Step P17 calls it only for the exception of rule CA3.
+   */
+  commentEndSources: WeakMap<object, () => string>;
   /** The fenced divs (rules D6 and D7). */
   divs: DivState;
   /** The attribute block or the name of each opening fence, by its start offset (rule D1). */
   divOpeners: Map<number, AttributeBlock>;
+}
+
+/** A "]" and the label start that it can end (rule SP7). */
+export interface LabelClose {
+  label: Token;
+  /** True if the label is the second label of a reference link form (`[a][b]`). */
+  referencePart: boolean;
+}
+
+/**
+ * Rule SP7: if the "[" at `offset` starts the second label of a reference link form (`[a][b]` or
+ * `[a][]`), give the label start of the first label. The "]" directly before the "[" must end the
+ * first label, the first label must not be a link or a span, and it must not be the second label
+ * of an earlier form. Thus in `[a][b][c]{.d}`, `[c]` does not start a second label (Pandoc).
+ */
+export function referenceFormStart(state: ParseState, offset: number): Token | undefined {
+  if (state.source[offset - 1] !== ']') return undefined;
+  const close = state.labelCloses.get(offset - 1);
+  if (!close || close.referencePart || close.label._balanced !== true) return undefined;
+  return close.label;
 }
 
 /** The containers of a line (rule D6). */
@@ -236,6 +263,8 @@ export function createParseState(source: string, disabled: Set<number>): ParseSt
     inlineView: null,
     attributeScans: new Map(),
     spans: new Map(),
+    labelCloses: new Map(),
+    commentEndSources: new WeakMap(),
     divs: { open: [], generations: [], nextGeneration: 1, line: 0, lines: new Map() },
     divOpeners: new Map(),
   };

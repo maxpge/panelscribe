@@ -1,4 +1,5 @@
-// Citations and raw nodes in source order (docs/M2-DESIGN.md Section 6.4).
+// Citations, labels and raw nodes in source order (docs/M2-DESIGN.md Section 6.4 and
+// docs/M2B-DESIGN.md Section 9).
 //
 // The walks use explicit stacks, not recursion. Labels are keys of a `Map`, never of a plain object (S4).
 
@@ -6,10 +7,13 @@ import { findReservedPrefix } from '../ids.js';
 import { parseBody } from './parse.js';
 import type {
   CitationOccurrence,
+  LabelOccurrence,
+  MdAttributes,
   MdBlock,
   MdCitationGroup,
   MdFootnoteDefinition,
   MdInline,
+  MdPosition,
   MdRoot,
   RawNodeOccurrence,
 } from './types.js';
@@ -22,6 +26,15 @@ interface Frame {
   inFootnote: boolean;
   /** True in a footnote definition that the walk visits at its place: it has no reference. */
   unused: boolean;
+  /** True in the text of a comment start, and in a definition that a reference there gives. */
+  inComment: boolean;
+}
+
+/** The place of a node in the walk. */
+interface WalkContext {
+  inFootnote: boolean;
+  unused: boolean;
+  inComment: boolean;
 }
 
 function childrenOf(node: AnyNode): AnyNode[] | null {
@@ -32,14 +45,17 @@ function childrenOf(node: AnyNode): AnyNode[] | null {
 /**
  * Visit each node in document order: depth first, children in order. If `visit` gives a list of
  * blocks, the walk visits them next (a footnote definition at its first reference, rule F2).
- * The walk does not visit the definitions of `skipped` at their place.
+ * The walk does not visit the definitions of `skipped` at their place. The walk enters divs, spans
+ * and the text of comment starts (docs/M2B-DESIGN.md Section 9.2).
  */
 function walk(
   root: MdRoot,
   skipped: ReadonlySet<MdFootnoteDefinition>,
-  visit: (node: AnyNode, inFootnote: boolean, unused: boolean) => readonly AnyNode[] | null,
+  visit: (node: AnyNode, context: WalkContext) => readonly AnyNode[] | null,
 ): void {
-  const stack: Frame[] = [{ nodes: root.children, index: 0, inFootnote: false, unused: false }];
+  const stack: Frame[] = [
+    { nodes: root.children, index: 0, inFootnote: false, unused: false, inComment: false },
+  ];
   while (stack.length > 0) {
     const frame = stack[stack.length - 1];
     if (frame === undefined) break;
@@ -49,9 +65,15 @@ function walk(
       continue;
     }
     frame.index += 1;
-    const inserted = visit(node, frame.inFootnote, frame.unused);
+    const inserted = visit(node, frame);
     if (inserted !== null) {
-      stack.push({ nodes: inserted, index: 0, inFootnote: true, unused: false });
+      stack.push({
+        nodes: inserted,
+        index: 0,
+        inFootnote: true,
+        unused: false,
+        inComment: frame.inComment,
+      });
       continue;
     }
     if (node.type === 'footnoteDefinition' && skipped.has(node as MdFootnoteDefinition)) continue;
@@ -63,8 +85,26 @@ function walk(
       index: 0,
       inFootnote: frame.inFootnote || node.type === 'footnoteDefinition',
       unused: frame.unused || node.type === 'footnoteDefinition',
+      inComment: frame.inComment || node.type === 'commentStart',
     });
   }
+}
+
+/**
+ * The definition to visit at a footnote reference: the referenced definition at its first
+ * reference outside a footnote (rule F2), else null.
+ */
+function insertedDefinition(
+  node: AnyNode,
+  context: WalkContext,
+  referenced: ReadonlyMap<string, MdFootnoteDefinition>,
+  visited: Set<MdFootnoteDefinition>,
+): readonly AnyNode[] | null {
+  if (node.type !== 'footnoteReference' || context.inFootnote) return null;
+  const definition = referenced.get((node as { label: string }).label);
+  if (definition === undefined || visited.has(definition)) return null;
+  visited.add(definition);
+  return definition.children;
 }
 
 /** The last definition of each label, and the definitions that a reference outside a note finds. */
@@ -102,14 +142,9 @@ export function listCitationItems(root: MdRoot): CitationOccurrence[] {
   const visited = new Set<MdFootnoteDefinition>();
   const occurrences: CitationOccurrence[] = [];
   let groupIndex = 0;
-  walk(root, new Set(referenced.values()), (node, inFootnote, unused) => {
-    if (node.type === 'footnoteReference' && !inFootnote) {
-      const definition = referenced.get((node as { label: string }).label);
-      if (definition !== undefined && !visited.has(definition)) {
-        visited.add(definition);
-        return definition.children;
-      }
-      return null;
+  walk(root, new Set(referenced.values()), (node, context) => {
+    if (node.type === 'footnoteReference') {
+      return insertedDefinition(node, context, referenced, visited);
     }
     if (node.type !== 'citationGroup') return null;
     const groups: { group: MdCitationGroup; inAffix: boolean }[] = [
@@ -118,7 +153,7 @@ export function listCitationItems(root: MdRoot): CitationOccurrence[] {
     for (let at = 0; at < groups.length; at += 1) {
       const entry = groups[at];
       if (entry === undefined) break;
-      addGroup(entry.group, entry.inAffix, inFootnote, unused);
+      addGroup(entry.group, entry.inAffix, context);
       for (const item of entry.group.items) {
         for (const affix of [item.prefix, item.suffix]) {
           for (const nested of affixGroups(affix)) groups.push({ group: nested, inAffix: true });
@@ -129,12 +164,7 @@ export function listCitationItems(root: MdRoot): CitationOccurrence[] {
   });
   return occurrences;
 
-  function addGroup(
-    group: MdCitationGroup,
-    inAffix: boolean,
-    inFootnote: boolean,
-    unused: boolean,
-  ): void {
+  function addGroup(group: MdCitationGroup, inAffix: boolean, context: WalkContext): void {
     group.items.forEach((item, itemIndex) => {
       const occurrence: CitationOccurrence = {
         key: item.key,
@@ -147,15 +177,67 @@ export function listCitationItems(root: MdRoot): CitationOccurrence[] {
         groupSize: group.items.length,
         prefix: item.prefix,
         suffix: item.suffix,
-        inFootnote,
-        inUnusedFootnote: unused,
+        inFootnote: context.inFootnote,
+        inUnusedFootnote: context.unused,
         inAffix,
+        inComment: context.inComment,
       };
       if (group.position !== undefined) occurrence.position = group.position;
       occurrences.push(occurrence);
     });
     groupIndex += 1;
   }
+}
+
+/**
+ * List the labels in source order (docs/M2B-DESIGN.md Section 9.1, rules LB1 to LB9). The walk is
+ * the walk of `listCitationItems`. The text of a comment start gives no labels (LB6).
+ */
+export function listLabelItems(root: MdRoot): LabelOccurrence[] {
+  const referenced = referencedDefinitions(root);
+  const visited = new Set<MdFootnoteDefinition>();
+  const labels: LabelOccurrence[] = [];
+  walk(root, new Set(referenced.values()), (node, context) => {
+    if (node.type === 'footnoteReference') {
+      return insertedDefinition(node, context, referenced, visited);
+    }
+    if (context.inComment) return null;
+    const { attributes, position } = node as { attributes?: MdAttributes; position?: MdPosition };
+    if (attributes === undefined) return null;
+    const add = (label: string, source: LabelOccurrence['source']): void => {
+      const occurrence: LabelOccurrence = {
+        label,
+        source,
+        prefix: source === 'panel' ? null : findReservedPrefix(label),
+        inFootnote: context.inFootnote,
+        inUnusedFootnote: context.unused,
+      };
+      if (position !== undefined) occurrence.position = position;
+      labels.push(occurrence);
+    };
+    const id = attributes.id;
+    switch (node.type) {
+      case 'heading':
+        if (id !== null && id !== '') add(id, 'heading');
+        break;
+      case 'displayMath':
+        if (id !== null && id !== '') add(id, 'equation');
+        break;
+      case 'div': {
+        if (id !== null && id !== '') add(id, 'div');
+        const ref = attributes.keyValues.find(([key]) => key === 'ref');
+        if (attributes.classes.includes('panel') && ref !== undefined) add(ref[1], 'panel');
+        break;
+      }
+      case 'span':
+        if (id !== null && id !== '') add(id, 'span');
+        break;
+      default:
+        break;
+    }
+    return null;
+  });
+  return labels;
 }
 
 /**

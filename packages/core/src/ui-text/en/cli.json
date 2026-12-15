@@ -53,7 +53,7 @@
   "cli.markdown.exit.usage": "The command is not correct, or the tool cannot read the file.",
   "cli.markdown.result_canonical": "The file {path} is in canonical form.",
   "cli.markdown.result_not_canonical": "The file {path} is not in canonical form. Run \"panelscribe markdown {path}\" to see the canonical form.",
-  "cli.markdown.summary": "Citations: {citations}. Raw nodes: {raw}.",
+  "cli.markdown.summary": "Citations: {citations}. Labels: {labels}. Raw nodes: {raw}.",
   "cli.version.usage": "Usage: panelscribe version",
   "cli.version.description": "Show the version of the tool and the pinned versions of pandoc and Typst. The versions come from sidecars.json.",
   "cli.version.exit.ok": "The command completed.",

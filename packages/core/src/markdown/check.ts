@@ -3,14 +3,17 @@
 // Step 1 checks the local rules. Step 2 writes the tree, parses the result and compares the semantic
 // trees. Step 3 gives one problem for the first block that is different.
 
+import { isEmptyAttributes, normalizeAttributes } from './attributes.js';
 import { MarkdownTreeError } from './errors.js';
 import { normalizeTree, type OriginMap } from './normalize.js';
 import { childPath, pathArray, type PathLink } from './path.js';
 import { parseBody } from './parse.js';
 import { semanticOfNormalForm, semanticTree } from './semantic.js';
+import { isMathLabel, textMathLabel } from './syntax/attributes.js';
 import { isBracedKeyValid, scanBareKey } from './syntax/citation-grammar.js';
 import type {
   MarkdownTreeProblem,
+  MdAttributes,
   MdBlock,
   MdInline,
   MdRoot,
@@ -18,6 +21,7 @@ import type {
   SemanticInline,
   SemanticTree,
 } from './types.js';
+import { divName, isAttributesInvalid } from './write/attributes.js';
 import { writeBlocks } from './write/blocks.js';
 
 type ProblemCode = MarkdownTreeProblem['code'];
@@ -35,6 +39,91 @@ export function isCodeLanguageValid(lang: string | null): boolean {
 interface WalkItem {
   node: { type: string; children?: unknown[] };
   path: PathLink | null;
+}
+
+/** The class of a comment start and of a comment end (rules CA1 and CA2). */
+const COMMENT_CLASS: Record<string, string> = {
+  commentStart: 'comment-start',
+  commentEnd: 'comment-end',
+};
+
+/**
+ * The problem of the attributes of a node (docs/M2B-DESIGN.md Section 10.5), or null. Display math
+ * needs one label of rule MA1. A comment start and a comment end need their exact class. A span
+ * must not have exactly the class of a comment start or of a comment end.
+ */
+function attributesProblem(node: { type: string; attributes?: unknown }): ProblemCode | null {
+  const attributes = node.attributes;
+  switch (node.type) {
+    case 'heading':
+    case 'displayMath':
+      if (attributes === undefined) return null;
+      break;
+    case 'div':
+    case 'span':
+    case 'commentStart':
+    case 'commentEnd':
+      break;
+    default:
+      return null;
+  }
+  // Rule W26: the name form of a div can have a class with white space of rule AT5.
+  if (node.type === 'div' && divName(attributes) !== null) return null;
+  if (isAttributesInvalid(attributes)) return 'attributes-invalid';
+  const { id, classes, keyValues } = normalizeAttributes(attributes as MdAttributes);
+  // Rule N15: empty attributes of a heading or of display math are no attributes.
+  if (
+    (node.type === 'heading' || node.type === 'displayMath') &&
+    isEmptyAttributes({ id, classes, keyValues })
+  )
+    return null;
+  const comment = COMMENT_CLASS[node.type];
+  if (comment !== undefined && (classes.length !== 1 || classes[0] !== comment)) {
+    return 'attributes-invalid';
+  }
+  // Rule SP6: a span with exactly one of these classes is a comment anchor, not a span.
+  if (
+    node.type === 'span' &&
+    classes.length === 1 &&
+    (classes[0] === COMMENT_CLASS.commentStart || classes[0] === COMMENT_CLASS.commentEnd)
+  ) {
+    return 'attributes-invalid';
+  }
+  if (
+    node.type === 'displayMath' &&
+    (id === null || !isMathLabel(`{#${id}}`) || classes.length > 0 || keyValues.length > 0)
+  ) {
+    return 'math-label-invalid';
+  }
+  return null;
+}
+
+/**
+ * Rules W32 and MA5 for the children of one node: the index of each display math that the next
+ * text makes invalid. After a label, the text must start with white space. After display math with
+ * no label, the text must not start with a label, because Pandoc reads it as the label.
+ */
+function mathTextProblems(children: readonly unknown[]): number[] {
+  const indexes: number[] = [];
+  children.forEach((child, index) => {
+    const node = child as { type?: unknown; attributes?: unknown } | null;
+    if (node?.type !== 'displayMath') return;
+    // The text after the display math: the values of the next text nodes.
+    let text = '';
+    let next = index + 1;
+    for (; ; next += 1) {
+      const sibling = children[next] as { type?: unknown; value?: unknown } | undefined;
+      if (sibling?.type !== 'text' || typeof sibling.value !== 'string') break;
+      text += sibling.value;
+    }
+    const after = (children[next] as { type?: unknown } | undefined)?.type;
+    if (node.attributes !== undefined) {
+      if (text !== '' && !/^[ \t\n]/.test(text)) indexes.push(index);
+    } else if (textMathLabel(text, after === undefined || after === 'break') !== null) {
+      indexes.push(index);
+    }
+  });
+  return indexes;
 }
 
 /** Step 1: the local rules. The walk uses an explicit stack. */
@@ -70,8 +159,12 @@ function localProblems(tree: MdRoot): MarkdownTreeProblem[] {
       default:
         break;
     }
+    const attributes = attributesProblem(node);
+    if (attributes !== null) add(attributes, item.path);
     const children = item.node.children;
     if (Array.isArray(children)) {
+      for (const index of mathTextProblems(children))
+        add('math-label-invalid', childPath(item.path, index));
       for (let index = children.length - 1; index >= 0; index -= 1) {
         const child = children[index] as WalkItem['node'] | undefined;
         if (child !== undefined && typeof child === 'object')
@@ -138,6 +231,12 @@ function firstDifference(
     const a = inputs[index];
     const b = outputs[index];
     if (a?.kind === 'blockquote' && b?.kind === 'blockquote') {
+      parentInput = a;
+      inputs = a.children;
+      outputs = b.children;
+      continue;
+    }
+    if (a?.kind === 'div' && b?.kind === 'div' && deepEqual(a.attributes, b.attributes)) {
       parentInput = a;
       inputs = a.children;
       outputs = b.children;

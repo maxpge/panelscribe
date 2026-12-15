@@ -1,9 +1,11 @@
-// The block writer (docs/M2-DESIGN.md Sections 10.1, 10.4, 10.5, 10.6 and 10.9).
+// The block writer (docs/M2-DESIGN.md Sections 10.1, 10.4, 10.5, 10.6 and 10.9, and
+// docs/M2B-DESIGN.md Section 10.2 for fenced divs).
 //
 // The writer uses an explicit stack of tasks, not recursion, because a document can have deep
 // nesting (Section 12.5). A stack of container prefixes gives the start of each line.
 
-import type { MdBlock, MdCode, MdList, MdRoot, RawBlockReason } from '../types.js';
+import type { MdBlock, MdCode, MdDiv, MdList, MdRoot, RawBlockReason } from '../types.js';
+import { divName, writeAttributeBlock } from './attributes.js';
 import { footnotePrefix } from './footnotes.js';
 import { changesLineBefore, writeInlines } from './inlines.js';
 import { writeTable } from './table.js';
@@ -12,7 +14,8 @@ type Task =
   | { kind: 'block'; node: MdBlock; bodyStart: boolean; nearTable: boolean; itemStart?: boolean }
   | { kind: 'blank' }
   | { kind: 'empty' }
-  | { kind: 'push'; first: string; rest: string }
+  | { kind: 'line'; text: string }
+  | { kind: 'push'; first: string; rest: string; widen?: boolean }
   | { kind: 'pop' };
 
 interface Prefix {
@@ -21,7 +24,21 @@ interface Prefix {
   /** The prefix of the other lines. */
   rest: string;
   used: boolean;
+  /** Rule W34: the content of the item can move one column to the right. */
+  widen?: boolean;
+  /** The index of the first line of the container. */
+  start?: number;
+  /** The column after the prefix of the container on its first line. */
+  startColumn?: number;
+  /** The column after the prefix of the container on its other lines. */
+  restColumn?: number;
 }
+
+/**
+ * The text after the prefix of an item: "-", then only "-" and spaces. With the item prefix of 3
+ * spaces, Pandoc reads the line as a simple table separator line (indentation of 3 or less).
+ */
+const DASH_LINE = /^-[ -]*$/;
 
 /** Remove the spaces at the end of a prefix (rule W3: an empty line gets no space at the end). */
 function trimSpaces(text: string): string {
@@ -47,19 +64,51 @@ class LineWriter {
     }
   }
 
-  push(first: string, rest: string): void {
-    this.prefixes.push({ first, rest, used: false });
+  /** The indexes of the lazy continuation lines (rule W17). They have no container prefix. */
+  private readonly lazy = new Set<number>();
+
+  push(first: string, rest: string, widen = false): void {
+    this.prefixes.push({ first, rest, used: false, widen });
   }
 
   pop(): void {
-    this.prefixes.pop();
+    const entry = this.prefixes.pop();
+    if (entry?.widen === true) this.widen(entry);
+  }
+
+  /**
+   * Rule W34: Pandoc tries a simple table before an ordered list. If the second line of the first
+   * item is only "-" and spaces, Pandoc reads the marker line as a table header. Then the content
+   * of the item moves one column to the right: the second line has 4 spaces before the "-", and
+   * Pandoc does not read a separator line.
+   */
+  private widen(entry: Prefix): void {
+    const { start, startColumn, restColumn } = entry;
+    if (start === undefined || startColumn === undefined || restColumn === undefined) return;
+    const first = this.lines[start] ?? '';
+    const second = this.lines[start + 1];
+    if (first.length <= startColumn - 1 || second === undefined || this.lazy.has(start + 1)) return;
+    if (!DASH_LINE.test(second.slice(restColumn))) return;
+    this.lines[start] = `${first.slice(0, startColumn)} ${first.slice(startColumn)}`;
+    for (let index = start + 1; index < this.lines.length; index += 1) {
+      const line = this.lines[index] ?? '';
+      if (this.lazy.has(index) || line.length <= restColumn) continue;
+      this.lines[index] = `${line.slice(0, restColumn)} ${line.slice(restColumn)}`;
+    }
   }
 
   /** Write one line with the container prefix. The first line of a container gets its marker. */
   line(text: string): void {
     let prefix = '';
+    let rest = 0;
     for (const entry of this.prefixes) {
+      if (!entry.used && entry.widen === true) {
+        entry.start = this.lines.length;
+        entry.startColumn = prefix.length + entry.first.length;
+        entry.restColumn = rest + entry.rest.length;
+      }
       prefix += entry.used ? entry.rest : entry.first;
+      rest += entry.rest.length;
       entry.used = true;
     }
     this.lines.push(text === '' ? trimSpaces(prefix) : prefix + text);
@@ -93,8 +142,12 @@ class LineWriter {
    */
   paragraph(text: string, lazy: ReadonlySet<number>): void {
     text.split('\n').forEach((line, index) => {
-      if (index >= 1 && lazy.has(index)) this.lines.push(line);
-      else this.line(line);
+      if (index >= 1 && lazy.has(index)) {
+        this.lazy.add(this.lines.length);
+        this.lines.push(line);
+      } else {
+        this.line(line);
+      }
     });
   }
 }
@@ -263,9 +316,61 @@ function pushBlocks(
   }
 }
 
+/**
+ * Rule W25: a fence has at most 3 + 29 = 32 colons. The length of a fence does not change the
+ * meaning (rule D5). Without a limit, the text of deep divs grows with the square of the depth
+ * (docs/M2B-DESIGN.md Section 12.4).
+ */
+const MAX_FENCE_HEIGHT = 29;
+
+/**
+ * Rule W25: the nesting height of each div. The height is 0 for a div with no div children. Else
+ * it is 1 plus the greatest height of the div children. Only the divs that are direct children
+ * count. The function uses an explicit stack: it visits the divs in document order, then it
+ * calculates the heights from the last div to the first.
+ */
+function divHeights(root: MdRoot): Map<MdDiv, number> {
+  const divs: MdDiv[] = [];
+  const stack: (readonly MdBlock[])[] = [root.children];
+  for (let blocks = stack.pop(); blocks !== undefined; blocks = stack.pop()) {
+    for (const block of blocks) {
+      if (block.type === 'div') divs.push(block);
+      if (block.type === 'list') for (const item of block.children) stack.push(item.children);
+      else if (
+        block.type === 'div' ||
+        block.type === 'blockquote' ||
+        block.type === 'footnoteDefinition'
+      )
+        stack.push(block.children);
+    }
+  }
+  const heights = new Map<MdDiv, number>();
+  for (let index = divs.length - 1; index >= 0; index -= 1) {
+    const div = divs[index] as MdDiv;
+    let height = 0;
+    for (const child of div.children) {
+      if (child.type === 'div') height = Math.max(height, (heights.get(child) ?? 0) + 1);
+    }
+    heights.set(div, height);
+  }
+  return heights;
+}
+
+/**
+ * Rule W26: the opening fence. The name form is for one class with no ID and no pair, if the class
+ * is an identifier (rule AT3) or has white space that only the name form can keep (`divName`).
+ * Else the fence has the attribute block.
+ */
+export function divOpening(div: MdDiv, colons: string): string {
+  const name = divName(div.attributes);
+  if (name !== null) return `${colons} ${name}`;
+  return `${colons} ${writeAttributeBlock(div.attributes)}`;
+}
+
 /** Write the blocks of a tree in normal form. The result is "" for no blocks, else it ends with LF. */
 export function writeBlocks(root: MdRoot): string {
   const writer = new LineWriter();
+  const heights = divHeights(root);
   const stack: Task[] = [];
   for (let index = root.children.length - 1; index >= 0; index -= 1) {
     const node = root.children[index];
@@ -290,14 +395,17 @@ export function writeBlocks(root: MdRoot): string {
       case 'empty':
         writer.line('');
         break;
+      case 'line':
+        writer.line(task.text);
+        break;
       case 'push':
-        writer.push(task.first, task.rest);
+        writer.push(task.first, task.rest, task.widen);
         break;
       case 'pop':
         writer.pop();
         break;
       case 'block':
-        writeBlock(writer, stack, task);
+        writeBlock(writer, stack, task, heights);
         break;
     }
   }
@@ -319,6 +427,7 @@ function writeBlock(
   writer: LineWriter,
   stack: Task[],
   task: Extract<Task, { kind: 'block' }>,
+  heights: ReadonlyMap<MdDiv, number>,
 ): void {
   const node = task.node;
   switch (node.type) {
@@ -333,8 +442,32 @@ function writeBlock(
       break;
     }
     case 'heading': {
+      // Rules W30 and W31 (docs/M2B-DESIGN.md): the heading attributes follow the content after
+      // one space. With no heading attributes, a label or a raw inline `math-attributes` at the
+      // end of the content gets " {}". Else Pandoc reads it as the heading attributes.
       const content = writeInlines(node.children, { content: 'heading' });
-      writer.text(`${'#'.repeat(node.depth)}${content === '' ? '' : ` ${content}`}`);
+      const last = node.children[node.children.length - 1];
+      let attributes = '';
+      if (node.attributes !== undefined) attributes = writeAttributeBlock(node.attributes);
+      else if (
+        (last?.type === 'displayMath' && last.attributes !== undefined) ||
+        (last?.type === 'rawInline' && last.reason === 'math-attributes')
+      )
+        attributes = '{}';
+      const text = [content, attributes].filter((part) => part !== '').join(' ');
+      writer.text(`${'#'.repeat(node.depth)}${text === '' ? '' : ` ${text}`}`);
+      break;
+    }
+    case 'div': {
+      // Rules W24 to W28 (docs/M2B-DESIGN.md Section 10.2).
+      const colons = ':'.repeat(3 + Math.min(heights.get(node) ?? 0, MAX_FENCE_HEIGHT));
+      stack.push({ kind: 'line', text: colons });
+      // Rule W27: a blank line ends a raw block before the closing fence.
+      if (node.children[node.children.length - 1]?.type === 'rawBlock') {
+        stack.push({ kind: 'blank' });
+      }
+      pushBlocks(stack, node.children, true);
+      stack.push({ kind: 'line', text: divOpening(node, colons) });
       break;
     }
     case 'thematicBreak':
@@ -370,7 +503,14 @@ function writeBlock(
         if (first === undefined || (first.type === 'rawBlock' && /^[ \t]/.test(first.value))) {
           stack.push({ kind: 'empty' });
         }
-        stack.push({ kind: 'push', first: `${marker} `, rest: ' '.repeat(marker.length + 1) });
+        // Rule W34: the first item of an ordered list with a marker of 2 characters.
+        const widen = node.ordered && index === 0 && marker.length < 3;
+        stack.push({
+          kind: 'push',
+          first: `${marker} `,
+          rest: ' '.repeat(marker.length + 1),
+          widen,
+        });
         if (index > 0 && node.spread) stack.push({ kind: 'blank' });
       }
       break;
