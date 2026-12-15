@@ -1,0 +1,93 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "1abc"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "First.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          ":x"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Second.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "Übersicht"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Third.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note:::"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Fourth.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

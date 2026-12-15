@@ -1,0 +1,61 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "First.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Second.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

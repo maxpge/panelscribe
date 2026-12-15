@@ -1,0 +1,35 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "::: note Text.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "::: note More.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "::: note Last.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

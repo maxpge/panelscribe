@@ -10,7 +10,19 @@
           "text": "Results",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "__proto__",
+        "classes": [
+          "constructor"
+        ],
+        "keyValues": [
+          [
+            "toString",
+            "x"
+          ]
+        ]
+      }
     }
   ]
 }

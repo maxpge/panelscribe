@@ -5,11 +5,11 @@
 /* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import type { Code, Construct, Point, State, TokenizeContext } from 'micromark-util-types';
 import type { RawInlineReason } from '../types.js';
-import { scanAttributes } from './attributes.js';
+import { isMathLabel, scanAttributes, type AttributeBlock } from './attributes.js';
 import { attributesAt, bracketScanner, isNoteMarkerAt, type OpaqueConstructs } from './brackets.js';
 import { charAt, isLetter, isLetterOrDigit } from './chars.js';
 import type { ParseState } from './state.js';
-import { inlineEndAt } from './state.js';
+import { inlineAttributes, inlineEndAt } from './state.js';
 import { DataWriter, markdownLineEnding, markdownSpace } from './stream.js';
 
 const BACKSLASH = 92;
@@ -529,12 +529,17 @@ export function createRawInlines(
     },
   };
 
-  /** "[text]{attributes}". */
+  /**
+   * "[text]{attributes}" with an attribute block of rule AT10 (two or more ID items) or a raw
+   * format (`{=html}`). These keep the M2a raw node `bracketed-span` (step P18). The construct
+   * `span.ts` reads the other spans.
+   */
   const span: Construct = {
     name: 'pandocBracketedSpan',
     tokenize(effects, ok, nok) {
       const self = this;
       let start: Point;
+      let blockEnd = 0;
       return begin;
 
       function begin(code: Code): State | undefined {
@@ -544,7 +549,7 @@ export function createRawInlines(
         if (end === -1 || state.rawFail.has(start.offset * 8 + 4)) return nok(code);
         if (isNoteMarkerAt(state.source, start.offset)) return nok(code);
         // With a known match, the character after the "]" decides at once.
-        if (end !== undefined && state.source.charCodeAt(end) !== LEFT_BRACE) return fail(code);
+        if (end !== undefined && !rawSpanAttributes(end)) return fail(code);
         enterRaw(self, effects, state, 'bracketed-span');
         return bracketScanner(self, effects, state, opaque(), close, fail)(code);
       }
@@ -556,15 +561,25 @@ export function createRawInlines(
 
       function close(code: Code): State | undefined {
         if (code !== LEFT_BRACE) return fail(code);
-        const offset = self.now().offset;
-        const end = attributesEndOnLine(state, offset);
-        if (end < 0) return fail(code);
-        return consumeTo(self, effects, end, done)(code);
+        const block = rawSpanAttributes(self.now().offset);
+        if (!block) return fail(code);
+        blockEnd = block.end;
+        return consumeTo(self, effects, block.end, done)(code);
       }
 
       function done(code: Code): State | undefined {
+        // The next line of the attribute block can be outside the inline text.
+        if (self.now().offset < blockEnd) return fail(code);
         effects.exit('pandocRawInline');
         return ok(code);
+      }
+
+      /** The attribute block at `offset` if it keeps the raw node, else null. */
+      function rawSpanAttributes(offset: number): AttributeBlock | null {
+        if (state.source.charCodeAt(offset) !== LEFT_BRACE) return null;
+        const block = inlineAttributes(state, offset);
+        if (!block || (block.rawFormat === null && block.idItems < 2)) return null;
+        return block;
       }
     },
   };
@@ -582,7 +597,12 @@ export function createRawInlines(
         const offset = self.now().offset;
         const end = attributesEndOnLine(state, offset);
         if (end < 0) return nok(code);
-        if (!afterMergeable(self) && !atHeadingEnd(state, self, end)) return nok(code);
+        if (
+          !afterMergeable(self) &&
+          !atHeadingEnd(state, self, end) &&
+          !(isMathLabel(state.source.slice(offset, end)) && afterMathLineEnd(self))
+        )
+          return nok(code);
         effects.enter('pandocAttributes');
         return consumeTo(self, effects, end, close)(code);
       };
@@ -614,6 +634,30 @@ function afterMergeable(context: TokenizeContext): boolean {
   if (last[1].type === 'data' && /^[ \t]+$/.test(context.sliceSerialize(last[1]))) {
     const before = events[events.length - 3];
     return before !== undefined && before[0] === 'exit' && before[1].type === 'pandocDisplayMath';
+  }
+  return false;
+}
+
+/**
+ * Rule MA1 (docs/M2B-DESIGN.md): display math, then white space with one line end. Step P16 makes
+ * the label. A hard break before the line end makes text in step P16.
+ */
+function afterMathLineEnd(context: TokenizeContext): boolean {
+  const events = context.events;
+  let lineEnds = 0;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (!event) return false;
+    const type = event[1].type;
+    if (type === 'pandocDisplayMath') return event[0] === 'exit' && lineEnds === 1;
+    if (type === 'lineEnding') {
+      if (event[0] === 'exit') lineEnds += 1;
+      if (lineEnds > 1) return false;
+      continue;
+    }
+    if (type === 'linePrefix' || type === 'lineSuffix') continue;
+    if (type === 'data' && /^[ \t]+$/.test(context.sliceSerialize(event[1]))) continue;
+    return false;
   }
   return false;
 }

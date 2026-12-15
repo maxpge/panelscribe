@@ -789,9 +789,9 @@
     {
       "name": "bracket-followers",
       "group": "citations",
-      "rules": ["C4"],
+      "rules": ["C4", "SP2"],
       "tags": ["not-canonical"],
-      "raw": ["bracketed-span"],
+      "raw": [],
       "description": "A bracket followed by a parenthesis, a brace or a bracket is not a citation group."
     },
     {
@@ -1086,9 +1086,9 @@
     {
       "name": "display-label",
       "group": "math",
-      "rules": ["X3"],
+      "rules": ["X3", "MA1"],
       "tags": [],
-      "raw": ["math-attributes"],
+      "raw": [],
       "description": "Display math with an equation label."
     },
     {
@@ -1724,18 +1724,18 @@
     {
       "name": "fenced-div-panel",
       "group": "raw",
-      "rules": ["B24"],
+      "rules": ["B24", "D1", "W26"],
       "tags": [],
-      "raw": ["fenced-div"],
-      "description": "A fenced div of a legend panel is a raw block."
+      "raw": [],
+      "description": "The fenced div of a legend panel."
     },
     {
       "name": "fenced-div-nested",
       "group": "raw",
-      "rules": ["B24"],
+      "rules": ["B24", "D5", "W25"],
       "tags": [],
-      "raw": ["fenced-div"],
-      "description": "Nested fenced divs are one raw block."
+      "raw": [],
+      "description": "Nested fenced divs. The outer fence is one colon longer."
     },
     {
       "name": "fenced-div-after-paragraph",
@@ -1948,18 +1948,18 @@
     {
       "name": "bracketed-span",
       "group": "raw",
-      "rules": ["C4"],
-      "tags": [],
-      "raw": ["bracketed-span", "bracketed-span"],
-      "description": "Bracketed spans are raw inlines."
+      "rules": ["C4", "SP1", "SP5", "CA1", "CA4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A span with the class underline and a comment start with an ID."
     },
     {
       "name": "heading-attributes",
       "group": "raw",
-      "rules": ["B2"],
+      "rules": ["B2", "H1", "W30"],
       "tags": [],
-      "raw": ["heading-attributes", "heading-attributes"],
-      "description": "Heading attributes are raw inlines at the end of the heading."
+      "raw": [],
+      "description": "Heading attributes with an ID and a class."
     },
     {
       "name": "image-alone",
@@ -2499,9 +2499,9 @@
       "name": "legend",
       "group": "files",
       "source": "file",
-      "rules": ["B2", "B24"],
+      "rules": ["B2", "B24", "D1"],
       "tags": [],
-      "raw": ["fenced-div", "fenced-div"],
+      "raw": [],
       "description": "A figure legend with a title and panel divs."
     },
     {
@@ -2617,14 +2617,6 @@
       "description": "A heading at the start of a footnote definition is a heading in Panelscribe."
     },
     {
-      "name": "fenced-div-unclosed",
-      "group": "known-differences",
-      "rules": ["B24"],
-      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
-      "raw": [],
-      "description": "A fenced div with no closing fence is paragraph text. Pandoc closes it at the end of the file."
-    },
-    {
       "name": "link-title-parentheses",
       "group": "known-differences",
       "rules": ["I3"],
@@ -2691,10 +2683,10 @@
     {
       "name": "prototype-heading-attributes",
       "group": "security",
-      "rules": ["B2"],
+      "rules": ["B2", "H1"],
       "tags": [],
-      "raw": ["heading-attributes"],
-      "description": "Heading attributes with the names of object properties stay raw."
+      "raw": [],
+      "description": "Heading attributes with the names of object properties."
     },
     {
       "name": "javascript-links",
@@ -2723,10 +2715,10 @@
     {
       "name": "prototype-fenced-div",
       "group": "security",
-      "rules": ["B24"],
+      "rules": ["B24", "D1"],
       "tags": [],
-      "raw": ["fenced-div"],
-      "description": "A fenced div with the names of object properties stays raw."
+      "raw": [],
+      "description": "A fenced div with the names of object properties."
     },
     {
       "name": "prototype-example-label",
@@ -2939,9 +2931,9 @@
     {
       "name": "methods-section",
       "group": "manuscript",
-      "rules": ["B2", "X3", "B24"],
+      "rules": ["B2", "X3", "B24", "H1", "MA1", "D1"],
       "tags": [],
-      "raw": ["heading-attributes", "heading-attributes", "math-attributes", "fenced-div"],
+      "raw": [],
       "description": "The methods section of the minimal project."
     },
     {
@@ -2963,9 +2955,9 @@
     {
       "name": "figure-legend",
       "group": "manuscript",
-      "rules": ["B2", "B24"],
+      "rules": ["B2", "B24", "D1", "W26"],
       "tags": [],
-      "raw": ["fenced-div", "fenced-div", "fenced-div"],
+      "raw": [],
       "description": "A figure legend with a title and three panel divs."
     },
     {
@@ -3075,17 +3067,17 @@
     {
       "name": "setext-heading-crossref",
       "group": "manuscript",
-      "rules": ["B3", "C1"],
+      "rules": ["B3", "C1", "H1", "W30"],
       "tags": ["not-canonical"],
-      "raw": ["heading-attributes", "heading-attributes"],
+      "raw": [],
       "description": "A setext heading with an attribute block. The ID stays, so the crossref to the section still works."
     },
     {
       "name": "heading-attributes-closing-hashes",
       "group": "blocks",
-      "rules": ["B2"],
+      "rules": ["B2", "H3"],
       "tags": ["not-canonical"],
-      "raw": ["heading-attributes"],
+      "raw": [],
       "description": "Pandoc reads a closing # run only before the attribute block. After the attribute block, the run makes the attribute block text."
     },
     {
@@ -3291,10 +3283,10 @@
     {
       "name": "fenced-div-open-text",
       "group": "blocks",
-      "rules": ["B24"],
-      "tags": [],
+      "rules": ["B24", "E1"],
+      "tags": ["not-canonical"],
       "raw": [],
-      "description": "A colon that opens a fenced div at the start of a paragraph gets a backslash."
+      "description": "Three colons at the start of a paragraph line get a backslash."
     },
     {
       "name": "byte-order-mark-text",
@@ -3505,6 +3497,1542 @@
       "tags": ["not-canonical"],
       "raw": ["html-block"],
       "description": "A raw block that starts with U+FEFF at the start of the text comes after an empty line."
+    },
+    {
+      "name": "div-name",
+      "group": "divs",
+      "rules": ["D1", "D12", "W24", "W26", "P15"],
+      "tags": [],
+      "raw": [],
+      "description": "A fenced div with a name is canonical. The name is one class."
+    },
+    {
+      "name": "div-name-forms",
+      "group": "divs",
+      "rules": ["D1", "D12", "W26"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The forms of an opening fence with one class become the name form."
+    },
+    {
+      "name": "div-name-classes",
+      "group": "divs",
+      "rules": ["D1", "D12", "W21", "W26"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A name with digits, colons or letters that are not ASCII is one class. A class that is not an identifier is written in the attribute block."
+    },
+    {
+      "name": "div-not-opening",
+      "group": "divs",
+      "rules": ["D1", "E1", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two colons, two names and text after the attribute block do not open a div. Three colons at the start of a paragraph get a backslash."
+    },
+    {
+      "name": "div-indented-fence",
+      "group": "divs",
+      "rules": ["D1", "E1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An opening fence with one to three spaces before it is paragraph text."
+    },
+    {
+      "name": "div-attributes-two-lines",
+      "group": "divs",
+      "rules": ["D3", "AT1", "W19"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The attribute block of an opening fence can continue on the next line."
+    },
+    {
+      "name": "div-attributes-blank-line",
+      "group": "divs",
+      "rules": ["D13", "W21"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An attribute block with a blank line in it is not valid. The text after the colons is the name."
+    },
+    {
+      "name": "div-no-interrupt",
+      "group": "divs",
+      "rules": ["D2", "D7", "E1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An opening fence does not interrupt a paragraph. A closing line with no open div is text."
+    },
+    {
+      "name": "div-footnote-first-line",
+      "group": "divs",
+      "rules": ["D4", "E1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An opening fence on the first line of a footnote definition is paragraph text."
+    },
+    {
+      "name": "div-in-list-item",
+      "group": "divs",
+      "rules": ["D11", "L8"],
+      "tags": [],
+      "raw": [],
+      "description": "A div in a list item starts on the marker line."
+    },
+    {
+      "name": "div-in-block-quote",
+      "group": "divs",
+      "rules": ["D11"],
+      "tags": [],
+      "raw": [],
+      "description": "A div in a block quote."
+    },
+    {
+      "name": "div-in-footnote",
+      "group": "divs",
+      "rules": ["D11"],
+      "tags": [],
+      "raw": [],
+      "description": "A div in a footnote definition starts on the line after the label."
+    },
+    {
+      "name": "div-contains-blocks",
+      "group": "divs",
+      "rules": ["D11", "W24", "W1", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div can contain all blocks. A footnote definition in a div moves to the end of the file."
+    },
+    {
+      "name": "div-nested-deep",
+      "group": "divs",
+      "rules": ["W25", "D5", "D14"],
+      "tags": [],
+      "raw": [],
+      "description": "Each level of directly nested divs adds one colon to the fence."
+    },
+    {
+      "name": "div-nested-two-children",
+      "group": "divs",
+      "rules": ["W25"],
+      "tags": [],
+      "raw": [],
+      "description": "The fence length uses the nesting height, not the number of child divs."
+    },
+    {
+      "name": "div-nested-lengths",
+      "group": "divs",
+      "rules": ["W25", "D5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing fence closes the innermost div. The writer gives the outer div a longer fence."
+    },
+    {
+      "name": "div-closing-lengths",
+      "group": "divs",
+      "rules": ["D5", "W24"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The length of a closing fence does not need to agree with the opening fence. Spaces can follow the colons."
+    },
+    {
+      "name": "div-closing-not-fence",
+      "group": "divs",
+      "rules": ["D5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An indented line of colons and colons with text after them do not close a div."
+    },
+    {
+      "name": "div-unclosed",
+      "group": "divs",
+      "rules": ["D9", "P15", "B24", "D14"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div with no closing fence ends at the end of the file, as in Pandoc."
+    },
+    {
+      "name": "div-unclosed-in-quote",
+      "group": "divs",
+      "rules": ["D9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div with no closing fence in a block quote ends at the end of the block quote."
+    },
+    {
+      "name": "div-unclosed-in-list-item",
+      "group": "divs",
+      "rules": ["D9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div with no closing fence in a list item ends at the end of the item."
+    },
+    {
+      "name": "div-unclosed-in-footnote",
+      "group": "divs",
+      "rules": ["D9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div with no closing fence in a footnote definition ends at the end of the definition."
+    },
+    {
+      "name": "div-unclosed-nested",
+      "group": "divs",
+      "rules": ["D9", "W25"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two divs with no closing fences end at the end of the file."
+    },
+    {
+      "name": "div-closing-no-div",
+      "group": "divs",
+      "rules": ["D7", "E1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing line with no open div is paragraph text."
+    },
+    {
+      "name": "div-closing-in-list-item",
+      "group": "divs",
+      "rules": ["D7", "E1", "N9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing line in a list item in a div starts a new paragraph in the item. The next line continues this paragraph."
+    },
+    {
+      "name": "div-code-span-over-fence",
+      "group": "divs",
+      "rules": ["D8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing line in an open code span is code."
+    },
+    {
+      "name": "div-math-over-fence",
+      "group": "divs",
+      "rules": ["D8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing line in open display math is math."
+    },
+    {
+      "name": "div-raw-over-fence",
+      "group": "divs",
+      "rules": ["D8", "W27"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block", "tex-block"],
+      "description": "A closing line in an HTML comment or a TeX environment is in the raw block. A blank line comes before the closing fence after a raw block."
+    },
+    {
+      "name": "div-raw-blocks-closed",
+      "group": "divs",
+      "rules": ["D8", "W27"],
+      "tags": ["not-canonical"],
+      "raw": ["definition-list", "line-block", "html-block"],
+      "description": "A closing fence ends a definition list, a line block and a closed HTML element."
+    },
+    {
+      "name": "div-yaml-inside",
+      "group": "divs",
+      "rules": ["D8", "D9"],
+      "tags": ["not-canonical"],
+      "raw": ["yaml-block"],
+      "description": "A closing line in a YAML block is YAML text. The div continues to the end of the file."
+    },
+    {
+      "name": "div-html-closed",
+      "group": "divs",
+      "rules": ["D8", "W27"],
+      "tags": ["not-canonical"],
+      "raw": ["html-block"],
+      "description": "A closing fence after a closed HTML element closes the div."
+    },
+    {
+      "name": "div-empty",
+      "group": "divs",
+      "rules": ["D10", "W28"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div with no blocks is the opening fence and the closing fence."
+    },
+    {
+      "name": "div-blank-lines-inside",
+      "group": "divs",
+      "rules": ["D10", "W24"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Blank lines after the opening fence and before the closing fence are not content."
+    },
+    {
+      "name": "div-attributes-full",
+      "group": "divs",
+      "rules": ["W19", "W22", "W26", "AT4"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A div with an ID, classes and key-value pairs. Each value is in double quotation marks."
+    },
+    {
+      "name": "div-empty-attributes",
+      "group": "divs",
+      "rules": ["W26", "AT1"],
+      "tags": [],
+      "raw": [],
+      "description": "A div with an empty attribute block keeps the block."
+    },
+    {
+      "name": "div-escape-colons",
+      "group": "divs",
+      "rules": ["E1"],
+      "tags": [],
+      "raw": [],
+      "description": "Text that starts with three or more colons gets a backslash, also in a div."
+    },
+    {
+      "name": "div-closing-after-list",
+      "group": "divs",
+      "rules": ["D6", "D8"],
+      "tags": [],
+      "raw": [],
+      "description": "A closing fence after a list item closes the div."
+    },
+    {
+      "name": "div-bracket-over-fence",
+      "group": "divs",
+      "rules": ["D8", "SP1", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing fence ends a paragraph also in an open bracket. The bracket is text."
+    },
+    {
+      "name": "div-closing-after-table",
+      "group": "divs",
+      "rules": ["D8"],
+      "tags": [],
+      "raw": [],
+      "description": "A closing fence after a pipe table closes the div."
+    },
+    {
+      "name": "div-in-div-list",
+      "group": "divs",
+      "rules": ["W25", "D6", "D11"],
+      "tags": [],
+      "raw": [],
+      "description": "A div in a list item in a div does not count for the fence length of the outer div."
+    },
+    {
+      "name": "div-heading-inside",
+      "group": "divs",
+      "rules": ["D11", "H1"],
+      "tags": [],
+      "raw": [],
+      "description": "A div with a heading with attributes."
+    },
+    {
+      "name": "div-quote-inside",
+      "group": "divs",
+      "rules": ["D6", "D8"],
+      "tags": [],
+      "raw": [],
+      "description": "A closing fence after a block quote in a div closes the div."
+    },
+    {
+      "name": "span-class",
+      "group": "spans",
+      "rules": ["SP1", "W29", "W19"],
+      "tags": [],
+      "raw": [],
+      "description": "A bracketed span with a class is canonical."
+    },
+    {
+      "name": "span-empty-attributes",
+      "group": "spans",
+      "rules": ["SP1", "W19", "N15"],
+      "tags": [],
+      "raw": [],
+      "description": "A span keeps an empty attribute block."
+    },
+    {
+      "name": "span-empty",
+      "group": "spans",
+      "rules": ["SP1", "W29", "N16", "LB5"],
+      "tags": [],
+      "raw": [],
+      "description": "A span with no content is an anchor. It keeps its ID and its classes."
+    },
+    {
+      "name": "span-space-content",
+      "group": "spans",
+      "rules": ["SP1", "N20"],
+      "tags": [],
+      "raw": [],
+      "description": "A span with only a space keeps the space."
+    },
+    {
+      "name": "span-not-span",
+      "group": "spans",
+      "rules": ["SP1", "E2", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "White space or a line end between the bracket and the attribute block gives text."
+    },
+    {
+      "name": "span-reference-definition",
+      "group": "spans",
+      "rules": ["SP1"],
+      "tags": [],
+      "raw": ["reference-link", "attributes", "reference-definition"],
+      "description": "A bracket with a reference definition and an attribute block is a span. A reference link with an attribute block stays raw."
+    },
+    {
+      "name": "span-formatted-content",
+      "group": "spans",
+      "rules": ["SP3", "W33", "N19"],
+      "tags": [],
+      "raw": [],
+      "description": "A span can contain emphasis, strong emphasis, math, code and a hard break."
+    },
+    {
+      "name": "span-footnote-content",
+      "group": "spans",
+      "rules": ["SP3"],
+      "tags": [],
+      "raw": [],
+      "description": "A span can contain a footnote reference."
+    },
+    {
+      "name": "span-link-nesting",
+      "group": "spans",
+      "rules": ["SP3", "N19", "W33"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A span and a link with the same text are written with the span outside. Nested spans keep their order."
+    },
+    {
+      "name": "span-emphasis-same-length",
+      "group": "spans",
+      "rules": ["N19", "W33"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A span and emphasis with the same text are written with the span outside."
+    },
+    {
+      "name": "span-partial-marks",
+      "group": "spans",
+      "rules": ["N19", "W33"],
+      "tags": [],
+      "raw": [],
+      "description": "Emphasis that is longer than the span stays outside the span."
+    },
+    {
+      "name": "span-citations",
+      "group": "spans",
+      "rules": ["SP2", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A span can contain a textual group or a bracketed group. A textual group does not take a span as its suffix."
+    },
+    {
+      "name": "span-image",
+      "group": "spans",
+      "rules": ["SP4", "E4"],
+      "tags": [],
+      "raw": ["image"],
+      "description": "An exclamation mark before a span gives a raw image. An escaped exclamation mark is text."
+    },
+    {
+      "name": "span-caret",
+      "group": "spans",
+      "rules": ["SP1", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A caret before a span is text. It is not an inline note."
+    },
+    {
+      "name": "span-unbalanced",
+      "group": "spans",
+      "rules": ["SP1", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An unbalanced bracket before a span is text."
+    },
+    {
+      "name": "span-special-classes",
+      "group": "spans",
+      "rules": ["SP5"],
+      "tags": [],
+      "raw": [],
+      "description": "Pandoc changes the classes smallcaps, ul and underline into formats. The tree keeps the attributes as written."
+    },
+    {
+      "name": "span-in-heading",
+      "group": "spans",
+      "rules": ["SP3", "H4"],
+      "tags": [],
+      "raw": [],
+      "description": "A span at the end of a heading is not the heading attributes."
+    },
+    {
+      "name": "span-in-table",
+      "group": "spans",
+      "rules": ["SP3"],
+      "tags": [],
+      "raw": [],
+      "description": "Spans in table cells."
+    },
+    {
+      "name": "span-adjacent-equal",
+      "group": "spans",
+      "rules": ["N17", "N5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two adjacent spans with equal attributes become one span."
+    },
+    {
+      "name": "span-nested-equal",
+      "group": "spans",
+      "rules": ["N17"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Two nested spans with equal attributes become one span."
+    },
+    {
+      "name": "span-nested-different",
+      "group": "spans",
+      "rules": ["N19", "W33"],
+      "tags": [],
+      "raw": [],
+      "description": "A span in a longer span."
+    },
+    {
+      "name": "span-escapes-around",
+      "group": "spans",
+      "rules": ["E2", "E3"],
+      "tags": [],
+      "raw": [],
+      "description": "Brackets and a brace in text next to a span get a backslash."
+    },
+    {
+      "name": "span-whitespace-ends",
+      "group": "spans",
+      "rules": ["N18", "N20"],
+      "tags": [],
+      "raw": [],
+      "description": "White space at the start and the end of a span stays in the span."
+    },
+    {
+      "name": "span-soft-line-end",
+      "group": "spans",
+      "rules": ["SP3", "N1"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A line end in a span becomes a space."
+    },
+    {
+      "name": "span-in-containers",
+      "group": "spans",
+      "rules": ["SP3"],
+      "tags": [],
+      "raw": [],
+      "description": "Spans in a list item and a block quote."
+    },
+    {
+      "name": "span-link-text-after",
+      "group": "spans",
+      "rules": ["SP1", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A brace after a span that is not an attribute block is text."
+    },
+    {
+      "name": "id-forms",
+      "group": "attributes",
+      "rules": ["AT2", "W20"],
+      "tags": [],
+      "raw": [],
+      "description": "An ID has letters, digits, hyphens, underscores, colons and periods."
+    },
+    {
+      "name": "id-not-valid",
+      "group": "attributes",
+      "rules": ["AT2", "E2", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An ID with a slash, and an empty ID, make the attribute block text."
+    },
+    {
+      "name": "class-forms",
+      "group": "attributes",
+      "rules": ["AT3", "W21"],
+      "tags": [],
+      "raw": [],
+      "description": "A class starts with a letter. Then letters, digits, hyphens, underscores, colons and periods follow."
+    },
+    {
+      "name": "class-not-valid",
+      "group": "attributes",
+      "rules": ["AT3", "E2", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A class that starts with a digit or a hyphen makes the attribute block text."
+    },
+    {
+      "name": "key-forms",
+      "group": "attributes",
+      "rules": ["AT4", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A key is an identifier. A key can occur two or more times. Each value is written in double quotation marks."
+    },
+    {
+      "name": "value-quotes",
+      "group": "attributes",
+      "rules": ["AT5", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The forms of a value with double quotation marks, single quotation marks and no quotation marks."
+    },
+    {
+      "name": "value-escapes",
+      "group": "attributes",
+      "rules": ["AT5", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A backslash before a character that is not a letter or a digit gives the character."
+    },
+    {
+      "name": "value-backslash",
+      "group": "attributes",
+      "rules": ["AT5", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A backslash before a letter stays in the value. The writer writes a backslash in a value as two backslashes."
+    },
+    {
+      "name": "value-references",
+      "group": "attributes",
+      "rules": ["AT5", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A quoted value decodes character references. A value with no quotation marks keeps them. The writer escapes an ampersand before a character reference."
+    },
+    {
+      "name": "value-line-end",
+      "group": "attributes",
+      "rules": ["AT5", "N14", "W23"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A line end in a quoted value becomes a space. The writer writes the attribute block on one line."
+    },
+    {
+      "name": "value-space-start-not-valid",
+      "group": "attributes",
+      "rules": ["AT5", "E2", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A quoted value must not start with a space."
+    },
+    {
+      "name": "value-unicode-space-start",
+      "group": "attributes",
+      "rules": ["AT5", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A quoted value that starts with U+00A0 is a value with no quotation marks. U+200B is not white space. A backslash keeps white space at the start of a value."
+    },
+    {
+      "name": "value-space-start-escape",
+      "group": "attributes",
+      "rules": ["W22"],
+      "tags": [],
+      "raw": [],
+      "description": "A value that starts with a space gets a backslash before the space."
+    },
+    {
+      "name": "class-key-unicode-space",
+      "group": "attributes",
+      "rules": ["AT6", "AT3", "I7"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The key class splits its value at U+00A0 and U+3000. A class item with U+00A0 in it makes the attribute block text."
+    },
+    {
+      "name": "value-unclosed-quote",
+      "group": "attributes",
+      "rules": ["AT5", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A quoted value with no closing quotation mark is a value with no quotation marks."
+    },
+    {
+      "name": "id-key",
+      "group": "attributes",
+      "rules": ["AT6", "W20", "N14"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The key id sets the ID. An empty value gives no ID. An ID that is not of the ID form is written as id=\"...\"."
+    },
+    {
+      "name": "class-key",
+      "group": "attributes",
+      "rules": ["AT6", "W21"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The key class adds its words as classes at its place. A class that is not an identifier is written as class=\"...\"."
+    },
+    {
+      "name": "two-lines",
+      "group": "attributes",
+      "rules": ["AT1", "W23"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An attribute block can continue on the next line."
+    },
+    {
+      "name": "blank-line-not-valid",
+      "group": "attributes",
+      "rules": ["AT1", "E2", "E3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A blank line in an attribute block makes it text."
+    },
+    {
+      "name": "items-no-space",
+      "group": "attributes",
+      "rules": ["AT1", "AT3", "W19"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Items need no white space between them. A period in a class is part of the class."
+    },
+    {
+      "name": "items-not-valid",
+      "group": "attributes",
+      "rules": ["AT1", "E2", "E3", "AT9"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A word, a class with a space in it and a key with spaces around the equals sign make the attribute block text."
+    },
+    {
+      "name": "empty-spaces",
+      "group": "attributes",
+      "rules": ["AT1", "W19"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An attribute block with only white space is empty."
+    },
+    {
+      "name": "order",
+      "group": "attributes",
+      "rules": ["W19", "AT8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The writer writes the ID, then the classes, then the key-value pairs."
+    },
+    {
+      "name": "value-tab",
+      "group": "attributes",
+      "rules": ["AT5", "N14"],
+      "tags": [],
+      "raw": [],
+      "description": "A tab in a value stays in the tree."
+    },
+    {
+      "name": "table-cell-pipe",
+      "group": "attributes",
+      "rules": ["W22", "T5"],
+      "tags": [],
+      "raw": [],
+      "description": "In a table cell, a pipe in a value is written with a backslash before it."
+    },
+    {
+      "name": "value-other-characters",
+      "group": "attributes",
+      "rules": ["W22"],
+      "tags": [],
+      "raw": [],
+      "description": "Equals signs, braces and colons in values need no escape."
+    },
+    {
+      "name": "value-control-character",
+      "group": "attributes",
+      "rules": ["W22", "N14"],
+      "tags": [],
+      "raw": [],
+      "description": "A value with a control character keeps the character."
+    },
+    {
+      "name": "word-comment",
+      "group": "comments",
+      "rules": ["CA1", "CA2", "CA4", "CA5", "W29"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment from a Word file. The comment start has the comment text. The comment end marks the end of the range."
+    },
+    {
+      "name": "two-paragraphs",
+      "group": "comments",
+      "rules": ["CA4", "CA6"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment range over two paragraphs."
+    },
+    {
+      "name": "nested",
+      "group": "comments",
+      "rules": ["CA1", "CA2", "CA6"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment in the range of a different comment."
+    },
+    {
+      "name": "overlapping",
+      "group": "comments",
+      "rules": ["CA4"],
+      "tags": [],
+      "raw": [],
+      "description": "Two comment ranges that overlap."
+    },
+    {
+      "name": "point",
+      "group": "comments",
+      "rules": ["CA1", "CA2"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment at one point: the comment end directly follows the comment start."
+    },
+    {
+      "name": "formatted-text",
+      "group": "comments",
+      "rules": ["CA1", "N16"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment text with emphasis, strong emphasis, inline code and math."
+    },
+    {
+      "name": "hard-break",
+      "group": "comments",
+      "rules": ["CA1", "N20"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment text with two paragraphs in Word comes back as one text with a hard break."
+    },
+    {
+      "name": "citation-in-text",
+      "group": "comments",
+      "rules": ["CA1", "CA6", "C1"],
+      "tags": [],
+      "raw": [],
+      "description": "A citation group in a comment text."
+    },
+    {
+      "name": "in-heading",
+      "group": "comments",
+      "rules": ["CA6", "H1"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment in a heading with attributes."
+    },
+    {
+      "name": "in-table-cell",
+      "group": "comments",
+      "rules": ["CA6", "T5"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment in a table cell."
+    },
+    {
+      "name": "in-footnote",
+      "group": "comments",
+      "rules": ["CA6", "F1"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment in a footnote."
+    },
+    {
+      "name": "in-inline-nodes",
+      "group": "comments",
+      "rules": ["CA6"],
+      "tags": [],
+      "raw": [],
+      "description": "Comment anchors in emphasis, in link text and in a span."
+    },
+    {
+      "name": "span-id",
+      "group": "comments",
+      "rules": ["CA4", "W20", "W19", "LB6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "labels": [],
+      "description": "The ID of the span is the comment ID, if there is no pair comment-id."
+    },
+    {
+      "name": "end-with-content",
+      "group": "comments",
+      "rules": ["CA3", "P17"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The content of a comment end moves after it. A reply can end in the end of its parent."
+    },
+    {
+      "name": "other-classes",
+      "group": "comments",
+      "rules": ["CA1", "CA2", "SP6"],
+      "tags": [],
+      "raw": [],
+      "description": "A span with comment-start or comment-end and a different class is a normal span."
+    },
+    {
+      "name": "no-pair",
+      "group": "comments",
+      "rules": ["CA4"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment start with no comment end, and a comment end with no comment start, are valid."
+    },
+    {
+      "name": "pairs-order",
+      "group": "comments",
+      "rules": ["CA5", "W19", "W22"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "All pairs of a comment anchor stay in their order."
+    },
+    {
+      "name": "empty-start",
+      "group": "comments",
+      "rules": ["CA1", "W29"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment start with no comment text."
+    },
+    {
+      "name": "special-class",
+      "group": "comments",
+      "rules": ["CA1", "SP5"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment start with the class ul is a normal span. Pandoc reads an underlined comment start."
+    },
+    {
+      "name": "colons-line-start",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["E1"],
+      "tags": [],
+      "raw": [],
+      "description": "Three or more colons at the start of a line get a backslash. Two colons and colons in the line do not."
+    },
+    {
+      "name": "colons-in-containers",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["E1"],
+      "tags": [],
+      "raw": [],
+      "description": "Colons at the start of a line in a list item, a block quote, a footnote and a div get a backslash."
+    },
+    {
+      "name": "brace-after-nodes",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["E2"],
+      "tags": [],
+      "raw": [],
+      "description": "A brace in text after a span, a heading and display math gets a backslash."
+    },
+    {
+      "name": "brackets-text",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["E3"],
+      "tags": [],
+      "raw": [],
+      "description": "Brackets in text get a backslash. Text never makes a span."
+    },
+    {
+      "name": "bang-before-span",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["E4"],
+      "tags": [],
+      "raw": [],
+      "description": "An exclamation mark before a span gets a backslash."
+    },
+    {
+      "name": "attribute-ids",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W20"],
+      "tags": [],
+      "raw": [],
+      "description": "An ID is written with a number sign if it is of the ID form. Else it is written with the key id."
+    },
+    {
+      "name": "attribute-classes",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W21"],
+      "tags": [],
+      "raw": [],
+      "description": "A class that is an identifier is written with a period. Else it is written with the key class, at its place."
+    },
+    {
+      "name": "attribute-values",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W22"],
+      "tags": [],
+      "raw": [],
+      "description": "Escapes in values: backslash, quotation mark, white space at the start, and an ampersand before a character reference."
+    },
+    {
+      "name": "attribute-value-cell",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W22", "T5"],
+      "tags": [],
+      "raw": [],
+      "description": "A pipe in a value in a table cell is written with a backslash before it."
+    },
+    {
+      "name": "div-fence-lengths",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W25", "W26"],
+      "tags": [],
+      "raw": [],
+      "description": "The fence length uses the nesting height of the div. A div in a list item or a block quote does not count."
+    },
+    {
+      "name": "div-raw-last",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W27"],
+      "tags": [],
+      "raw": ["html-block", "definition-list"],
+      "description": "A blank line comes before the closing fence if the last block of the div is a raw block."
+    },
+    {
+      "name": "div-forms",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W26", "W28", "W24"],
+      "tags": [],
+      "raw": [],
+      "description": "Opening fences with a name, with attributes, with empty attributes and a div with no blocks."
+    },
+    {
+      "name": "span-mark-order",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W33", "N19"],
+      "tags": [],
+      "raw": [],
+      "description": "With the same length, a span is outside the other marks. A shorter span is inside."
+    },
+    {
+      "name": "comment-anchors",
+      "group": "escapes",
+      "source": "tree",
+      "rules": ["W29"],
+      "tags": [],
+      "raw": [],
+      "description": "A comment start with formatted text, an empty comment start, and a comment end."
+    },
+    {
+      "name": "atx-id",
+      "group": "headings",
+      "rules": ["H1", "W30", "P16"],
+      "tags": [],
+      "raw": [],
+      "labels": ["heading sec:imaging sec:"],
+      "description": "An ATX heading with an ID for a cross-reference."
+    },
+    {
+      "name": "atx-no-space",
+      "group": "headings",
+      "rules": ["H1", "W30"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "White space before the attribute block is optional. The writer writes one space."
+    },
+    {
+      "name": "atx-full-attributes",
+      "group": "headings",
+      "rules": ["H1", "W19", "W30"],
+      "tags": [],
+      "raw": [],
+      "description": "Heading attributes with an ID, classes and pairs."
+    },
+    {
+      "name": "setext",
+      "group": "headings",
+      "rules": ["H1", "W30", "W5"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Attributes of setext headings. The writer writes ATX headings."
+    },
+    {
+      "name": "unnumbered-dash",
+      "group": "headings",
+      "rules": ["H1", "AT3", "W21"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "The class item `-` gives the class unnumbered. The writer writes `.unnumbered`."
+    },
+    {
+      "name": "closing-run-before",
+      "group": "headings",
+      "rules": ["H3", "W30"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing run of number signs can come before the attribute block."
+    },
+    {
+      "name": "closing-run-after",
+      "group": "headings",
+      "rules": ["H3", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A closing run after the attribute block makes the block text."
+    },
+    {
+      "name": "two-blocks",
+      "group": "headings",
+      "rules": ["H2", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Only the last attribute block is the heading attributes."
+    },
+    {
+      "name": "only-attributes",
+      "group": "headings",
+      "rules": ["H1", "W30"],
+      "tags": [],
+      "raw": [],
+      "description": "A heading with only an attribute block is an empty heading with attributes."
+    },
+    {
+      "name": "empty-attributes",
+      "group": "headings",
+      "rules": ["H5", "N15"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An empty attribute block gives no attributes."
+    },
+    {
+      "name": "escaped-brace",
+      "group": "headings",
+      "rules": ["H1", "E2"],
+      "tags": [],
+      "raw": [],
+      "description": "An escaped brace at the end of a heading is text."
+    },
+    {
+      "name": "math-before",
+      "group": "headings",
+      "rules": ["H4", "MA4", "W30"],
+      "tags": [],
+      "raw": [],
+      "description": "At the end of a heading, an attribute block after inline math or display math is the heading attributes."
+    },
+    {
+      "name": "code-and-span",
+      "group": "headings",
+      "rules": ["H4", "H1"],
+      "tags": [],
+      "raw": ["attributes"],
+      "description": "An attribute block directly after inline code stays a raw node. A span at the end of a heading is a span."
+    },
+    {
+      "name": "display-math-label",
+      "group": "headings",
+      "source": "tree",
+      "rules": ["W31", "MA4", "H4"],
+      "tags": [],
+      "raw": [],
+      "description": "A heading that ends with display math with a label. The writer writes an empty attribute block after the label."
+    },
+    {
+      "name": "heading-text-brace",
+      "group": "headings",
+      "source": "tree",
+      "rules": ["W30", "E2"],
+      "tags": [],
+      "raw": [],
+      "description": "Heading text that ends with a brace gets a backslash before the brace."
+    },
+    {
+      "name": "levels",
+      "group": "headings",
+      "rules": ["H1", "W30"],
+      "tags": [],
+      "raw": [],
+      "description": "Attributes on headings of levels 1 to 6."
+    },
+    {
+      "name": "content-formatted",
+      "group": "headings",
+      "rules": ["H1", "H6"],
+      "tags": [],
+      "raw": [],
+      "description": "Heading content with emphasis, a citation and a span, then attributes."
+    },
+    {
+      "name": "heading-in-containers",
+      "group": "headings",
+      "rules": ["H1", "W30"],
+      "tags": [],
+      "raw": [],
+      "description": "Headings with attributes in a list item, a block quote and a div."
+    },
+    {
+      "name": "implicit-reference",
+      "group": "headings",
+      "rules": ["H1", "E3"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "Pandoc reads a reference to a heading by its text as a link. Panelscribe reads text with brackets and writes them with backslashes."
+    },
+    {
+      "name": "div-quote-lazy-text",
+      "group": "known-differences",
+      "rules": ["K1", "D6"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A div in a block quote and a lazy line. Pandoc reads one div with the text. Panelscribe reads a block quote with an empty div, then one paragraph with the text and the line \"> :::\". A block quote does not interrupt a paragraph."
+    },
+    {
+      "name": "div-quote-lazy-close",
+      "group": "known-differences",
+      "rules": ["K2", "D7", "P15"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A lazy closing fence after a div in a block quote. Panelscribe closes the div at the end of the block quote."
+    },
+    {
+      "name": "div-quote-lazy-attributes",
+      "group": "known-differences",
+      "rules": ["K3", "D3"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "An attribute block over two lines in a block quote, with a lazy second line. Panelscribe reads a paragraph."
+    },
+    {
+      "name": "heading-attributes-two-lines",
+      "group": "known-differences",
+      "rules": ["K4", "H1"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "An attribute block over two lines in a heading. Pandoc reads one heading with attributes. Panelscribe reads a heading and a paragraph."
+    },
+    {
+      "name": "div-item-lazy-close",
+      "group": "known-differences",
+      "rules": ["K5", "D7"],
+      "tags": ["known-difference", "pandoc-changes", "not-canonical"],
+      "raw": [],
+      "description": "A lazy closing fence after a div in a list item. Pandoc closes the div. Panelscribe reads a paragraph."
+    },
+    {
+      "name": "div-open-html-element",
+      "group": "known-differences",
+      "rules": ["K6", "D8", "W27"],
+      "tags": ["known-difference"],
+      "raw": ["html-block"],
+      "description": "A closing fence after an HTML element with no end tag in a div. Pandoc reads the fence as text and the div goes to the end of the file."
+    },
+    {
+      "name": "legend-panels-citations",
+      "group": "manuscript",
+      "rules": ["D1", "D12", "W26", "LB4", "LB7"],
+      "tags": [],
+      "raw": [],
+      "labels": ["panel volume -", "panel ki67 -", "div fig:growth.survival fig:", "panel survival -"],
+      "description": "A figure legend with panels that have citations, a statistics note and an equation reference."
+    },
+    {
+      "name": "methods-box-note",
+      "group": "manuscript",
+      "rules": ["D1", "D11", "W25", "W26", "H1", "LB2"],
+      "tags": [],
+      "raw": [],
+      "labels": ["heading sec:culture sec:", "div box:media box:", "heading sec:imaging sec:"],
+      "description": "A methods section with section IDs, a box with a list and a note in the box."
+    },
+    {
+      "name": "equation-labels",
+      "group": "manuscript",
+      "rules": ["MA1", "W32", "LB3"],
+      "tags": [],
+      "raw": [],
+      "labels": ["heading sec:model sec:", "equation eq:model eq:", "equation eq:doubling eq:"],
+      "description": "A model section with numbered equations and references to them."
+    },
+    {
+      "name": "sections-with-ids",
+      "group": "manuscript",
+      "rules": ["H1", "H5", "W30", "LB2"],
+      "tags": [],
+      "raw": [],
+      "labels": ["heading sec:intro sec:", "heading sec:methods sec:", "heading sec:mice sec:"],
+      "description": "The sections of a paper with IDs, an unnumbered section and references to the sections."
+    },
+    {
+      "name": "word-comments",
+      "group": "manuscript",
+      "rules": ["CA1", "CA2", "CA5", "LB6"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "labels": [],
+      "description": "A results paragraph with comments from a Word file, with a reply that ends in its parent."
+    },
+    {
+      "name": "supplementary-note",
+      "group": "manuscript",
+      "rules": ["D1", "D11", "LB4", "W26"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "labels": ["div note:s1 note:", "heading sec:note1 sec:", "equation eq:dct eq:"],
+      "description": "A supplementary note in a div with an ID, with a table, a footnote and display math. The writer moves the footnote definition to the end of the file."
+    },
+    {
+      "name": "legend-spans",
+      "group": "manuscript",
+      "rules": ["SP1", "SP5", "W29", "LB5"],
+      "tags": [],
+      "raw": [],
+      "labels": ["span fig:x-up.cell fig:"],
+      "description": "A legend with a span for a panel label, small capitals for a gene name and a span with an ID."
+    },
+    {
+      "name": "review-reply",
+      "group": "manuscript",
+      "rules": ["CA4", "CA6"],
+      "tags": [],
+      "raw": [],
+      "description": "Comments from a Word file in a heading and in a table cell."
+    },
+    {
+      "name": "label-space",
+      "group": "math-labels",
+      "rules": ["MA1", "W32", "P16"],
+      "tags": [],
+      "raw": [],
+      "labels": ["equation eq:growth eq:"],
+      "description": "An equation label after display math and one space."
+    },
+    {
+      "name": "label-no-space",
+      "group": "math-labels",
+      "rules": ["MA1", "W32"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An equation label directly after display math, and after a tab. The writer writes one space."
+    },
+    {
+      "name": "label-soft-line-end",
+      "group": "math-labels",
+      "rules": ["MA1", "MA3", "W32"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An equation label on the next line. The line end before the label is not text."
+    },
+    {
+      "name": "label-soft-line-end-spaces",
+      "group": "math-labels",
+      "rules": ["MA1", "MA3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "A space before the line end and indentation after it do not stop the label."
+    },
+    {
+      "name": "label-hard-break",
+      "group": "math-labels",
+      "rules": ["MA1", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "After a hard break, the label is text."
+    },
+    {
+      "name": "label-text-after",
+      "group": "math-labels",
+      "rules": ["MA1", "W32"],
+      "tags": [],
+      "raw": [],
+      "description": "Text after the label and a space, and two labels in one paragraph."
+    },
+    {
+      "name": "label-not-valid",
+      "group": "math-labels",
+      "rules": ["MA2"],
+      "tags": [],
+      "raw": ["math-attributes", "math-attributes", "math-attributes", "math-attributes", "math-attributes", "math-attributes", "math-attributes"],
+      "description": "Other attribute blocks after display math keep the raw node."
+    },
+    {
+      "name": "label-text-directly-after",
+      "group": "math-labels",
+      "rules": ["MA2"],
+      "tags": [],
+      "raw": ["math-attributes", "math-attributes"],
+      "description": "A label that a character other than white space follows keeps the raw node."
+    },
+    {
+      "name": "inline-math",
+      "group": "math-labels",
+      "rules": ["MA2", "E2"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "An attribute block after inline math is text."
+    },
+    {
+      "name": "label-in-containers",
+      "group": "math-labels",
+      "rules": ["MA3"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "description": "Equation labels in a list item, a block quote, emphasis, a link, a span and a table cell."
+    },
+    {
+      "name": "label-two-lines",
+      "group": "math-labels",
+      "rules": ["MA1", "W32"],
+      "tags": [],
+      "raw": [],
+      "description": "Display math over two or more lines with a label."
+    },
+    {
+      "name": "label-custom-span",
+      "group": "math-labels",
+      "rules": ["SP3", "MA1"],
+      "tags": [],
+      "raw": [],
+      "description": "A span with an equation ID around display math gives a custom label."
+    },
+    {
+      "name": "label-id-characters",
+      "group": "math-labels",
+      "rules": ["MA1", "AT2"],
+      "tags": [],
+      "raw": [],
+      "description": "An equation ID with letters that are not ASCII, digits, colons and periods."
+    },
+    {
+      "name": "label-at-paragraph-end",
+      "group": "math-labels",
+      "source": "tree",
+      "rules": ["W32", "MA1"],
+      "tags": [],
+      "raw": [],
+      "description": "A label at the end of a paragraph and before a hard break."
+    },
+    {
+      "name": "fenced-div-two-ids",
+      "group": "raw",
+      "rules": ["AT10", "P18", "LB9"],
+      "tags": [],
+      "raw": ["fenced-div"],
+      "labels": [],
+      "description": "A fenced div with two IDs stays raw, because the tree cannot keep both IDs."
+    },
+    {
+      "name": "fenced-div-id-pair",
+      "group": "raw",
+      "rules": ["AT10", "P18"],
+      "tags": [],
+      "raw": ["fenced-div"],
+      "description": "A fenced div with an ID item and the key id stays raw. An unclosed raw div goes to the end of its container."
+    },
+    {
+      "name": "bracketed-span-two-ids",
+      "group": "raw",
+      "rules": ["AT10", "P18", "LB9"],
+      "tags": [],
+      "raw": ["bracketed-span", "bracketed-span"],
+      "labels": [],
+      "description": "A span with two IDs stays raw."
+    },
+    {
+      "name": "bracketed-span-raw-attribute",
+      "group": "raw",
+      "rules": ["AT7", "SP1"],
+      "tags": [],
+      "raw": ["bracketed-span", "bracketed-span"],
+      "description": "A span with a raw attribute stays raw, also with a citation in the brackets."
+    },
+    {
+      "name": "heading-attributes-two-ids",
+      "group": "raw",
+      "rules": ["AT10", "P18", "H1"],
+      "tags": [],
+      "raw": ["heading-attributes"],
+      "description": "A heading with two IDs keeps the raw attribute block."
+    },
+    {
+      "name": "heading-attributes-raw-attribute",
+      "group": "raw",
+      "rules": ["AT7", "H1"],
+      "tags": [],
+      "raw": ["heading-attributes"],
+      "description": "A raw attribute at the end of a heading stays raw."
+    },
+    {
+      "name": "math-attributes-class",
+      "group": "raw",
+      "rules": ["MA2"],
+      "tags": [],
+      "raw": ["math-attributes"],
+      "description": "An equation label with a class keeps the raw node."
+    },
+    {
+      "name": "prototype-span",
+      "group": "security",
+      "rules": ["SP1", "W19"],
+      "tags": [],
+      "raw": [],
+      "description": "A span and an empty span with the names of object properties."
+    },
+    {
+      "name": "prototype-comment",
+      "group": "security",
+      "rules": ["CA1", "CA4"],
+      "tags": [],
+      "raw": [],
+      "description": "Comment anchors with the names of object properties as IDs and keys."
+    },
+    {
+      "name": "prototype-div-math",
+      "group": "security",
+      "rules": ["D1", "MA1"],
+      "tags": [],
+      "raw": [],
+      "description": "A div and an equation label with the names of object properties."
+    },
+    {
+      "name": "duplicate-ids",
+      "group": "headings",
+      "rules": ["LB8", "LB7", "H1"],
+      "tags": [],
+      "raw": [],
+      "labels": ["heading SEC:a sec:", "heading SEC:a sec:", "span here -"],
+      "description": "Two headings with the same ID both give a label. The prefix is not case-sensitive. An empty span with an ID gives a label."
+    },
+    {
+      "name": "label-order",
+      "group": "manuscript",
+      "rules": ["LB1", "LB5", "N8"],
+      "tags": ["not-canonical"],
+      "raw": [],
+      "labels": ["heading sec:a sec:", "span note:used note: footnote", "span note:unused note: unused", "heading sec:b sec:"],
+      "description": "Labels in footnotes. A used footnote comes at its first reference. A footnote with no reference comes at its place in the source."
+    },
+    {
+      "name": "span-in-citation-prefix",
+      "group": "spans",
+      "rules": ["LB9", "SP3", "C5"],
+      "tags": [],
+      "raw": [],
+      "labels": [],
+      "description": "A span with an ID in a citation prefix gives no label. The tree keeps the prefix as text."
     }
   ]
 }

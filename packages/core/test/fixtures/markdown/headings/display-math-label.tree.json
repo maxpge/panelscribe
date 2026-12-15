@@ -1,0 +1,48 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 1,
+      "children": [
+        {
+          "type": "text",
+          "value": "Model "
+        },
+        {
+          "type": "displayMath",
+          "value": "x",
+          "attributes": {
+            "id": "eq:a",
+            "classes": [],
+            "keyValues": []
+          }
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "depth": 2,
+      "attributes": {
+        "id": "sec:model",
+        "classes": [],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "text",
+          "value": "Model "
+        },
+        {
+          "type": "displayMath",
+          "value": "y",
+          "attributes": {
+            "id": "eq:b",
+            "classes": [],
+            "keyValues": []
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The sample size was 12.",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "6"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Too small?",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "6"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

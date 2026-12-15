@@ -1,0 +1,93 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Volume.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Weight.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Survival.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Growth.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

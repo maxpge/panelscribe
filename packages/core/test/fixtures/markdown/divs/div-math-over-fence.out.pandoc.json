@@ -1,0 +1,38 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Value ",
+              "marks": []
+            },
+            {
+              "k": "math",
+              "display": true,
+              "tex": ":::",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": " here.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

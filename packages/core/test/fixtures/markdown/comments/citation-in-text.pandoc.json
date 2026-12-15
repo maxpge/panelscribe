@@ -1,0 +1,76 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "9"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Cite ",
+              "marks": []
+            },
+            {
+              "k": "cite",
+              "items": [
+                {
+                  "id": "smith2020",
+                  "mode": "NormalCitation",
+                  "prefix": [],
+                  "suffix": []
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": " here.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Growth was fast",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "9"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

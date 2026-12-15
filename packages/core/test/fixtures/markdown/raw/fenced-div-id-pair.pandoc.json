@@ -1,0 +1,40 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "div",
+          "attributes": {
+            "id": "b",
+            "classes": [],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Text in the quote.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text after the quote.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

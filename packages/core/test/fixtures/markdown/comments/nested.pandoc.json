@@ -1,0 +1,103 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "2"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Outer.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "3"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Inner.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "mean value",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "3"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " was low.",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "2"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

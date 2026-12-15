@@ -1,0 +1,137 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth model",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:model",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The tumour volume follows an exponential model:",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "V(t) = V_0 e^{kt}",
+          "label": "eq:model",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "where ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "V_0",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " is the volume at day 0 and ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "k",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " is the growth rate. The doubling time is",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "t_d = \\frac{\\ln 2}{k}",
+          "label": "eq:doubling",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "and ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "eq:doubling",
+              "mode": "AuthorInText",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " gives 3.1 days for the control group (",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "eq:model",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            },
+            {
+              "id": "eq:doubling",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ").",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

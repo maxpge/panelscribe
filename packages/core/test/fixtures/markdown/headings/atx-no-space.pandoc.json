@@ -1,0 +1,41 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Methods",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:methods",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        }
+      ],
+      "attributes": {
+        "id": "sec:growth",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

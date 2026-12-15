@@ -1,4 +1,5 @@
-// Helpers of the speed tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.5).
+// Helpers of the speed tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.5 and
+// docs/M2B-DESIGN.md Section 12.4).
 //
 // markdown-performance.test.ts and markdown-performance-write.test.ts use them. The two files run in
 // parallel. Set PANELSCRIBE_PERF_LOG=1 to show the measured times.
@@ -38,10 +39,12 @@ export const RUNS = 2;
 export interface PathologicalInput {
   /** The name in the test name. */
   name: string;
-  /** The text that the input repeats. */
+  /** The text that the input repeats. Not used if `make` is set. */
   unit: string;
   /** The text at the end of the input, after the repeated text. */
   end?: string;
+  /** Make the input of a given length. Use it for an input that is not one repeated text. */
+  make?: (length: number) => string;
   /**
    * True if the parse of the input is quadratic in micromark 4.0.3 itself (docs/M2-DESIGN.md Section 16,
    * O13). The parse test then has no growth check. The time limit for 20,000 characters still applies.
@@ -94,7 +97,56 @@ export const PATHOLOGICAL_INPUTS: readonly PathologicalInput[] = [
   { name: 'deep bullet lists ("+ ")', unit: '+ ', end: 'x' },
   { name: 'deep ordered lists ("1. ")', unit: '1. ', end: 'x' },
   { name: 'deep lists in block quotes ("> - ")', unit: '> - ', end: 'x' },
+  // M2b (docs/M2B-DESIGN.md Section 12.4): divs, spans, attribute blocks, labels and comments.
+  { name: 'deep unclosed divs ("::: a")', unit: '::: a\n' },
+  { name: 'closing fences with no div (":::")', unit: ':::\n' },
+  { name: 'empty divs ("::: a" and ":::")', unit: '::: a\n:::\n' },
+  { name: 'divs in block quotes ("::: a" and "> ")', unit: '::: a\n> ' },
+  { name: 'divs in list items ("- ::: a")', unit: '- ::: a\n' },
+  // The same micromark splices as for "[x](": plain micromark 4.0.3 does 5,009 splices in
+  // `resolveAllText` that move 99,980,000 array elements for 20,000 characters, and 2,509 splices that
+  // move 24,990,000 elements for 10,000 characters (counted with a wrapper of Array.prototype.splice).
+  // The parser of Panelscribe M2a (before M2b) did the same splices: 17 ms for 10,000 characters and
+  // 283 ms for 20,000 characters.
+  { name: '"[a]{"', unit: '[a]{', parseQuadraticInMicromark: true },
+  { name: '"[]{.c}"', unit: '[]{.c}' },
+  { name: '"]{.c}"', unit: ']{.c}' },
+  { name: 'spans with an open value', unit: '[a]{k="' },
+  { name: 'attribute blocks with an open value', unit: '{k="' },
+  { name: '"{#a "', unit: '{#a ' },
+  { name: '"{.a "', unit: '{.a ' },
+  { name: 'attribute blocks with an open single-quoted value', unit: "{k='a " },
+  { name: 'deep spans ("[" and "]{.c}")', unit: '[', make: deepSpans },
+  { name: '"$$x$$ {#eq:"', unit: '$$x$$ {#eq:' },
+  { name: '"$$x$$ {#eq:a}"', unit: '$$x$$ {#eq:a}' },
+  { name: '"# a {#b" lines', unit: '# a {#b\n' },
+  { name: '"# a {#b}" lines', unit: '# a {#b}\n' },
+  { name: 'one attribute block with classes', unit: '.a ', make: longClasses },
+  { name: 'one attribute block with a long value', unit: 'a', make: longValue },
+  { name: 'comment starts', unit: '[c]{.comment-start comment-id="0"}' },
+  { name: 'comment ends', unit: '[]{.comment-end comment-id="0"}' },
 ];
+
+/** `[` n times, `a`, then `]{.c}` n times (deep spans), with `a` at the end to fill the length. */
+function deepSpans(length: number): string {
+  const levels = Math.floor((length - 1) / 6);
+  return `${'['.repeat(levels)}a${']{.c}'.repeat(levels)}${'a'.repeat(length - 1 - levels * 6)}`;
+}
+
+/** One span with an attribute block of `length` characters: `[x]{.a .a ... .a}`. */
+function longClasses(length: number): string {
+  const size = length - '[x]{}'.length;
+  return `[x]{${'.a '
+    .repeat(Math.ceil(size / 3))
+    .slice(0, size)
+    .trimEnd()
+    .padEnd(size, 'a')}}`;
+}
+
+/** One span with a value of `length` characters: `[x]{k="aaa...a"}`. */
+function longValue(length: number): string {
+  return `[x]{k="${'a'.repeat(length - '[x]{k=""}'.length)}"}`;
+}
 
 /** The text of a table header, used for the input '"|" in a table'. */
 const TABLE_START = '| a | b |\n| --- | --- |\n';
@@ -110,6 +162,7 @@ function log(name: string, halfTime: number, fullTime: number, unit: string): vo
 
 /** Make an input with a given length: the unit, repeated, then the end text. */
 export function makeInput(input: PathologicalInput, length: number): string {
+  if (input.make !== undefined) return input.make(length);
   const start = input.name === '"|" in a table' ? TABLE_START : '';
   const end = input.end ?? '';
   const size = length - start.length - end.length;

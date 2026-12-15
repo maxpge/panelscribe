@@ -1,0 +1,31 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Imaging",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:imaging",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Cells were imaged every 10 min.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "Imaging",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Imaging",
+          "marks": [
+            {
+              "type": "link",
+              "url": "#",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

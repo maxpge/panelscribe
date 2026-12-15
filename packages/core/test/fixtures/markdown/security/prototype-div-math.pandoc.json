@@ -1,0 +1,34 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": "__proto__",
+        "classes": [
+          "constructor"
+        ],
+        "keyValues": [
+          [
+            "valueOf",
+            "x"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "math",
+              "display": true,
+              "tex": "x",
+              "label": "eq:constructor",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

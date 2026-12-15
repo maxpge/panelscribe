@@ -1,0 +1,7 @@
+::: note
+<section>
+a
+
+:::
+
+b

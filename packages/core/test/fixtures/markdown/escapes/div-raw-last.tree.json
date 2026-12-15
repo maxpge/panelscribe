@@ -1,0 +1,39 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "rawBlock",
+          "reason": "html-block",
+          "value": "<div>\nText.\n</div>"
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "rawBlock",
+          "reason": "definition-list",
+          "value": "Term\n:   Definition."
+        }
+      ]
+    }
+  ]
+}

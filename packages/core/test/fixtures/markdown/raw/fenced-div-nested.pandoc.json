@@ -2,21 +2,45 @@
   "meta": {},
   "blocks": [
     {
-      "k": "para",
-      "content": [
+      "k": "div",
+      "attributes": {
+        "id": "box:terms",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
         {
-          "k": "text",
-          "text": "Terms.",
-          "marks": [
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
             {
-              "type": "bold"
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Terms.",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "k": "text",
+                  "text": " Tumour volume is in mm³.",
+                  "marks": []
+                }
+              ]
             }
           ]
-        },
-        {
-          "k": "text",
-          "text": " Tumour volume is in mm³.",
-          "marks": []
         }
       ]
     }

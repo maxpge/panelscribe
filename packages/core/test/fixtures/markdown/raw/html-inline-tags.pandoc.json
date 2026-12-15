@@ -6,7 +6,35 @@
       "content": [
         {
           "k": "text",
-          "text": "a b c ",
+          "text": "a ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<span>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</span>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " c ",
           "marks": []
         },
         {

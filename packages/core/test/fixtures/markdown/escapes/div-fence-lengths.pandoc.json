@@ -1,0 +1,175 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": "box:a",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "outer"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "div",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "middle"
+                ],
+                "keyValues": []
+              },
+              "blocks": [
+                {
+                  "k": "div",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "inner"
+                    ],
+                    "keyValues": []
+                  },
+                  "blocks": [
+                    {
+                      "k": "para",
+                      "content": [
+                        {
+                          "k": "text",
+                          "text": "Text.",
+                          "marks": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Other.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "bulletList",
+          "items": [
+            [
+              {
+                "k": "div",
+                "attributes": {
+                  "id": null,
+                  "classes": [
+                    "note"
+                  ],
+                  "keyValues": []
+                },
+                "blocks": [
+                  {
+                    "k": "para",
+                    "content": [
+                      {
+                        "k": "text",
+                        "text": "Item.",
+                        "marks": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "k": "quote",
+          "blocks": [
+            {
+              "k": "div",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "note"
+                ],
+                "keyValues": []
+              },
+              "blocks": [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Quote.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Text.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

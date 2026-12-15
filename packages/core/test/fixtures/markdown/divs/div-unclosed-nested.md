@@ -1,0 +1,3 @@
+:::: box
+::: note
+Text.

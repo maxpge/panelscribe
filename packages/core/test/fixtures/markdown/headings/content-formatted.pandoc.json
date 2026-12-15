@@ -1,0 +1,63 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "In vivo",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " growth ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "late",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "phase"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ],
+      "attributes": {
+        "id": "sec:vivo",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

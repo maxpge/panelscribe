@@ -11,6 +11,9 @@
 // - A7: the tree agrees with the Pandoc result of the input, and with the Pandoc result of the output
 //   (writer safety). A known difference has no compare with the input.
 // - A10: the input and the output have the same Pandoc result, except with the tag "pandoc-changes".
+// - A15 (docs/M2B-DESIGN.md): a fixture with the field "labels" gives these labels in source order.
+//
+// The Markdown files of the fixture project are canonical: a write gives the same text.
 //
 // The Pandoc results are the committed files of scripts/markdown-oracle.mjs. The tests do not run Pandoc.
 
@@ -18,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { Node as PmNode } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
+import * as markdown from '../src/markdown/index.js';
 import {
   checkMarkdownTree,
   createProseMirrorSchema,
@@ -31,6 +35,7 @@ import {
   semanticTree,
   writeMarkdown,
   writeMarkdownFile,
+  type LabelOccurrence,
   type MdRoot,
 } from '../src/markdown/index.js';
 import {
@@ -51,6 +56,24 @@ import {
 
 const schema = createProseMirrorSchema();
 const parseAffix = affixParser(parseMarkdown);
+
+/**
+ * `listLabels` of part A (docs/M2B-DESIGN.md Section 9). The test reads it from the module, so that
+ * this file compiles before part A adds the export.
+ */
+const listLabels = (markdown as { listLabels?: (tree: MdRoot) => LabelOccurrence[] }).listLabels;
+
+/** A label in the form of the field "labels" of the manifest (helpers/markdown-fixtures.ts). */
+function labelItem(occurrence: LabelOccurrence): string {
+  const place = occurrence.inUnusedFootnote ? ' unused' : occurrence.inFootnote ? ' footnote' : '';
+  return `${occurrence.source} ${occurrence.label} ${occurrence.prefix ?? '-'}${place}`;
+}
+
+/** The labels of a tree in the form of the manifest. */
+function labelsOf(tree: MdRoot): string[] {
+  if (listLabels === undefined) throw new Error('The module does not export listLabels.');
+  return listLabels(tree).map(labelItem);
+}
 
 /** A body tree, with the front matter of a full file. */
 interface Doc {
@@ -171,6 +194,14 @@ function fixtureTests(fixture: Fixture): void {
     expectRawBytesKept(codec.read(fixture.output));
   });
 
+  const labels = fixture.labels;
+  if (labels !== undefined) {
+    it('gives the labels of the manifest in source order, for the input and the output (A15)', () => {
+      expect(labelsOf(input().tree)).toEqual(labels);
+      expect(labelsOf(codec.read(fixture.output).tree)).toEqual(labels);
+    });
+  }
+
   it('writes the canonical output (A2)', () => {
     expect(written()).toBe(fixture.output);
   });
@@ -276,6 +307,10 @@ describe('the round trip of the Markdown files of the fixture project', () => {
 
       it('writes the same text after a parse of the written text (A2, A3)', () => {
         expect(FILE_CODEC.write(FILE_CODEC.read(written()))).toBe(written());
+      });
+
+      it('is canonical: the write gives the same text (A2)', () => {
+        expect(written()).toBe(text);
       });
 
       it('gives a correct ProseMirror document and the same text on the ProseMirror path (A4)', () => {

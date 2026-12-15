@@ -1,0 +1,25 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

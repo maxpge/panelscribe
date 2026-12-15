@@ -1,11 +1,13 @@
-// Speed tests and pathological input tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.5).
+// Speed tests and pathological input tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.5 and
+// docs/M2B-DESIGN.md Section 12.4).
 //
 // - The document test: a document with 20,000 words. Parse, write and the ProseMirror path have time limits.
 // - The pathological inputs: each input has 20,000 characters. The parse takes less than 1000 ms. The
 //   time must also grow linearly: the time for 20,000 characters must be less than 3 times the time for
 //   10,000 characters. A quadratic algorithm gives a factor of 4. markdown-performance-write.test.ts
 //   does the same tests for the writer.
-// - Deep nesting: no stack overflow.
+// - Deep nesting: no stack overflow. M2b adds deep divs and deep spans. The tests do not call
+//   Node.fromJSON of prosemirror-model for deep divs, because it uses recursion (O8).
 //
 // The limits are high, because a CI runner can be slower than a development computer and other test
 // files run at the same time. The tests use the minimum time of a number of runs, because a single run
@@ -21,7 +23,9 @@ import {
   proseMirrorToMdast,
   semanticTree,
   writeMarkdown,
+  type MdAttributes,
   type MdBlock,
+  type MdInline,
   type MdRoot,
 } from '../src/markdown/index.js';
 import {
@@ -264,15 +268,18 @@ describe('deep nesting', () => {
 
   /**
    * The types of the nodes on the path of first children, with a loop. A text node gives "text:" and
-   * its value. The function reads the fields "children", "blocks", "items" and "content".
+   * its value. A div or a span gives its type and its classes, for example "span.c". The function reads
+   * the fields "children", "blocks", "items" and "content".
    */
   function firstChildChain(start: unknown): string[] {
     const chain: string[] = [];
     let node = start as Record<string, unknown> | undefined;
     while (node !== undefined) {
       const kind = String(node.type ?? node.kind ?? '');
-      if (kind !== 'root')
-        chain.push(kind === 'text' ? `text:${String(node.value ?? node.text)}` : kind);
+      const classes = (node.attributes as MdAttributes | undefined)?.classes ?? [];
+      if (kind === 'text') chain.push(`text:${String(node.value ?? node.text)}`);
+      else if (kind === 'div' || kind === 'span') chain.push([kind, ...classes].join('.'));
+      else if (kind !== 'root') chain.push(kind);
       const next = [node.children, node.blocks, node.items, node.content].find(Array.isArray);
       let child: unknown = next?.[0];
       while (Array.isArray(child)) child = child[0];
@@ -300,11 +307,38 @@ describe('deep nesting', () => {
   const mixed = (child: MdBlock, level: number): MdBlock =>
     level % 2 === 0 ? quote(child) : list(child);
 
+  /** The attributes of the divs and the spans of the deep trees. */
+  const attributes = (name = 'c'): MdAttributes => ({ id: null, classes: [name], keyValues: [] });
+  const div = (child: MdBlock): MdBlock => ({
+    type: 'div',
+    attributes: attributes(),
+    children: [child],
+  });
+  const quotedDivs = (child: MdBlock, level: number): MdBlock =>
+    level % 2 === 0 ? div(child) : quote(child);
+
   const TREES: ReadonlyArray<readonly [string, (child: MdBlock, level: number) => MdBlock]> = [
     ['block quotes', quote],
     ['bullet lists', list],
     ['block quotes and lists', mixed],
+    ['divs', div],
+    ['divs and block quotes', quotedDivs],
   ];
+
+  /**
+   * A paragraph with the text "x" in `depth` spans. The span of each level has a different class
+   * (c0 is the innermost span). Spans with equal attributes on one text are one span (rule N17).
+   */
+  function deepSpans(depth: number): MdRoot {
+    let inline: MdInline = { type: 'text', value: 'x' };
+    for (let level = 0; level < depth; level += 1) {
+      inline = { type: 'span', attributes: attributes(`c${level}`), children: [inline] };
+    }
+    return { type: 'root', children: [{ type: 'paragraph', children: [inline] }] };
+  }
+
+  /** The depth of the span write test: the text has about 20,000 characters. */
+  const SPAN_DEPTH = 2000;
 
   for (const [name, wrap] of TREES) {
     it(
@@ -337,6 +371,98 @@ describe('deep nesting', () => {
       },
     );
   }
+
+  it(
+    `normalizes ${INPUT_LENGTH / 2} levels of spans in less than ${PATHOLOGICAL_LIMIT_MS} ms, with linear growth`,
+    { timeout: TEST_TIMEOUT_MS },
+    () => {
+      expectFastAndLinear(
+        (size) => deepSpans(size / 2),
+        (tree) => {
+          normalizeMarkdownTree(tree);
+        },
+        'normalizeMarkdownTree, spans',
+        'levels times 2',
+      );
+    },
+  );
+
+  it(
+    `makes the semantic tree of ${INPUT_LENGTH / 2} levels of spans in less than ${PATHOLOGICAL_LIMIT_MS} ms, with linear growth`,
+    { timeout: TEST_TIMEOUT_MS },
+    () => {
+      expectFastAndLinear(
+        (size) => deepSpans(size / 2),
+        (tree) => {
+          semanticTree(tree);
+        },
+        'semanticTree, spans',
+        'levels times 2',
+      );
+    },
+  );
+
+  for (const [name, make] of [
+    ['divs', (depth: number) => deepTree(div, depth)],
+    ['divs and block quotes', (depth: number) => deepTree(quotedDivs, depth)],
+    ['spans', deepSpans],
+  ] as const) {
+    it(
+      `maps ${INPUT_LENGTH / 2} levels of ${name} to ProseMirror JSON and back in less than ${PATHOLOGICAL_LIMIT_MS} ms, with linear growth`,
+      { timeout: TEST_TIMEOUT_MS },
+      () => {
+        expectFastAndLinear(
+          (size) => make(size / 2),
+          (tree) => {
+            proseMirrorToMdast(mdastToProseMirror(tree));
+          },
+          `mdastToProseMirror and proseMirrorToMdast, ${name}`,
+          'levels times 2',
+        );
+        // toEqual uses recursion, so the test compares the chain of first children with a loop.
+        const tree = make(INPUT_LENGTH / 2);
+        const back = proseMirrorToMdast(mdastToProseMirror(tree));
+        expect(firstChildChain(back)).toEqual(firstChildChain(tree));
+      },
+    );
+  }
+
+  it(
+    `writes ${SPAN_DEPTH} levels of spans, and a new parse gives the same tree`,
+    { timeout: TEST_TIMEOUT_MS },
+    () => {
+      // Each level has 9 or 10 characters, for example "[" and "]{.c123}". Thus the text has about
+      // 20,000 characters.
+      const tree = deepSpans(SPAN_DEPTH);
+      const levels = Array.from({ length: SPAN_DEPTH }, (_, level) => level);
+      const written = writeMarkdown(tree);
+      expect(written).toBe(
+        `${'['.repeat(SPAN_DEPTH)}x${levels.map((level) => `]{.c${level}}`).join('')}\n`,
+      );
+      const spans = levels.map((level) => `span.c${SPAN_DEPTH - 1 - level}`);
+      expect(firstChildChain(parseMarkdown(written))).toEqual(['paragraph', ...spans, 'text:x']);
+      // The semantic tree has no deep nesting: the spans are marks of one run.
+      expect(semanticTree(parseMarkdown(written))).toEqual(semanticTree(tree));
+    },
+  );
+
+  it(
+    `writes ${Math.floor(INPUT_LENGTH / 6)} levels of divs, and a new parse gives the same tree`,
+    { timeout: TEST_TIMEOUT_MS },
+    () => {
+      // Rule W25: the fence of a div has 3 colons plus its nesting height. Thus the text grows
+      // quadratically with the depth. This depth is the depth of the parse of 20,000 characters "::: a".
+      const depth = Math.floor(INPUT_LENGTH / 6);
+      const tree = deepTree(div, depth);
+      const written = writeMarkdown(tree);
+      expect(written.startsWith(`${':'.repeat(depth + 2)} c\n${':'.repeat(depth + 1)} c\n`)).toBe(
+        true,
+      );
+      expect(written.endsWith(`\n${':'.repeat(depth + 1)}\n${':'.repeat(depth + 2)}\n`)).toBe(true);
+      const expected = [...Array<string>(depth).fill('div.c'), 'paragraph', 'text:x'];
+      expect(firstChildChain(parseMarkdown(written))).toEqual(expected);
+    },
+  );
 
   it(
     `writes ${INPUT_LENGTH / 2} levels of block quotes, and a new parse gives the same tree`,

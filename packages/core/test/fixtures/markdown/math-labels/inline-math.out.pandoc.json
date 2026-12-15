@@ -1,0 +1,21 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": false,
+          "tex": "x",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " {#eq:a}",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

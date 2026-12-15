@@ -1,0 +1,87 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "First",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:a",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Used ",
+                  "marks": []
+                },
+                {
+                  "k": "text",
+                  "text": "note",
+                  "marks": [
+                    {
+                      "type": "span",
+                      "attributes": {
+                        "id": "note:used",
+                        "classes": [],
+                        "keyValues": []
+                      }
+                    }
+                  ]
+                },
+                {
+                  "k": "text",
+                  "text": ".",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " here.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "Second",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:b",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

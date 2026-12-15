@@ -1,0 +1,91 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "X",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "gene"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " gene",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Results ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "in mice",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ],
+      "attributes": {
+        "id": "sec:results",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "heading",
+      "level": 3,
+      "content": [
+        {
+          "k": "text",
+          "text": "Summary",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

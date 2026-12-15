@@ -8,11 +8,7 @@
           "k": "math",
           "display": true,
           "tex": "V(t) = V_0 e^{kt}",
-          "marks": []
-        },
-        {
-          "k": "text",
-          "text": " {#eq:model}",
+          "label": "eq:model",
           "marks": []
         }
       ]

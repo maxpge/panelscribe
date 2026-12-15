@@ -1,0 +1,41 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "An image ![a] here.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Wow!",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

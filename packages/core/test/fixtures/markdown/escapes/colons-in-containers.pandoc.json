@@ -1,0 +1,85 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": ":::",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "::: note",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": ":::",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": ":::",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

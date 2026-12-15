@@ -1,0 +1,30 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": "eq:a",
+                "classes": [],
+                "keyValues": [
+                  [
+                    "label",
+                    "E"
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

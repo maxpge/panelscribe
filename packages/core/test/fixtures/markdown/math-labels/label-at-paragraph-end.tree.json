@@ -1,0 +1,44 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "Model "
+        },
+        {
+          "type": "displayMath",
+          "value": "x",
+          "attributes": {
+            "id": "eq:a",
+            "classes": [],
+            "keyValues": []
+          }
+        },
+        {
+          "type": "break"
+        },
+        {
+          "type": "text",
+          "value": "next"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "displayMath",
+          "value": "y",
+          "attributes": {
+            "id": "eq:b",
+            "classes": [],
+            "keyValues": []
+          }
+        }
+      ]
+    }
+  ]
+}

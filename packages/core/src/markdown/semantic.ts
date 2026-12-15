@@ -2,6 +2,7 @@
 //
 // The round-trip tests compare semantic trees. The function uses an explicit stack, not recursion.
 
+import { copyAttributes } from './attributes.js';
 import { normalizeTree, type OriginMap } from './normalize.js';
 import { inlineToRuns } from './runs.js';
 import type {
@@ -15,17 +16,43 @@ import type {
 } from './types.js';
 
 function copyMarks(marks: readonly SemanticMark[]): SemanticMark[] {
-  return marks.map((mark) =>
-    mark.type === 'link' ? { type: 'link', url: mark.url, title: mark.title } : { type: mark.type },
-  );
+  return marks.map((mark): SemanticMark => {
+    switch (mark.type) {
+      case 'link':
+        return { type: 'link', url: mark.url, title: mark.title };
+      case 'span':
+        return { type: 'span', attributes: copyAttributes(mark.attributes) };
+      default:
+        return { type: mark.type };
+    }
+  });
 }
 
-/** Make the semantic inline items of inline content in normal form. */
+/**
+ * Make the semantic inline items of inline content in normal form. The text of a comment start is
+ * a new inline content: the function uses a list of jobs, not recursion.
+ */
 function semanticInline(
   children: MdInline[],
   numbers: ReadonlyMap<string, number>,
 ): SemanticInline[] {
-  const items: SemanticInline[] = [];
+  const result: SemanticInline[] = [];
+  const jobs: { children: MdInline[]; items: SemanticInline[] }[] = [{ children, items: result }];
+  for (let job = jobs.pop(); job !== undefined; job = jobs.pop()) {
+    semanticRuns(job.children, job.items, numbers, (content, items) =>
+      jobs.push({ children: content, items }),
+    );
+  }
+  return result;
+}
+
+/** The semantic items of one inline content. `addJob` gets the text of each comment start. */
+function semanticRuns(
+  children: MdInline[],
+  items: SemanticInline[],
+  numbers: ReadonlyMap<string, number>,
+  addJob: (children: MdInline[], items: SemanticInline[]) => void,
+): void {
   for (const run of inlineToRuns(children)) {
     const marks = copyMarks(run.marks);
     if (run.kind === 'text') {
@@ -41,7 +68,33 @@ function semanticInline(
         items.push({ kind: 'inlineMath', tex: node.value, marks });
         break;
       case 'displayMath':
-        items.push({ kind: 'displayMath', tex: node.value, marks });
+        items.push(
+          node.attributes === undefined
+            ? { kind: 'displayMath', tex: node.value, marks }
+            : {
+                kind: 'displayMath',
+                tex: node.value,
+                attributes: copyAttributes(node.attributes),
+                marks,
+              },
+        );
+        break;
+      case 'span':
+        items.push({ kind: 'spanAnchor', attributes: copyAttributes(node.attributes), marks });
+        break;
+      case 'commentStart': {
+        const content: SemanticInline[] = [];
+        items.push({
+          kind: 'commentStart',
+          attributes: copyAttributes(node.attributes),
+          content,
+          marks,
+        });
+        addJob(node.children, content);
+        break;
+      }
+      case 'commentEnd':
+        items.push({ kind: 'commentEnd', attributes: copyAttributes(node.attributes), marks });
         break;
       case 'citationGroup':
         items.push({
@@ -62,7 +115,6 @@ function semanticInline(
         break;
     }
   }
-  return items;
 }
 
 function greatestCommonDivisor(a: number, b: number): number {
@@ -111,7 +163,16 @@ function semanticBlocks(
             depth: block.depth,
             content: semanticInline(block.children, numbers),
           };
+          if (block.attributes !== undefined) {
+            semantic.attributes = copyAttributes(block.attributes);
+          }
           break;
+        case 'div': {
+          const children: SemanticBlock[] = [];
+          semantic = { kind: 'div', attributes: copyAttributes(block.attributes), children };
+          stack.push({ blocks: block.children, target: children });
+          break;
+        }
         case 'thematicBreak':
           semantic = { kind: 'thematicBreak' };
           break;

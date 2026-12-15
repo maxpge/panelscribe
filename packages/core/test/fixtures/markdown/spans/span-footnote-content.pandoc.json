@@ -1,0 +1,63 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "The note.",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " here.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

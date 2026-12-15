@@ -4,7 +4,6 @@
 // asks `needsEscape` for each character of a text node. A unit test checks each row in two directions.
 
 import { charAt, isLetter, isLetterOrDigit } from '../syntax/chars.js';
-import { isDivOpen } from '../syntax/raw-block.js';
 
 /** The context of a rule. Section 10.3 defines "line start" and "paragraph start". */
 export type EscapeContext =
@@ -269,10 +268,11 @@ export const ESCAPE_RULES: readonly EscapeRule[] = [
     applies: (view) => atLineStart(view) && isSpaceTabOrEnd(view.lineRest[1]),
   },
   {
+    // Rule E1 (docs/M2B-DESIGN.md): three or more ":" at the line start can open or close a div.
     name: 'fenced-div',
     chars: [':'],
     context: 'line-start',
-    applies: (view) => atLineStart(view) && isDivOpen(view.lineRest),
+    applies: (view) => atLineStart(view) && view.lineRest.startsWith(':::'),
   },
   {
     // Pandoc `tableCaption`: "Table:", or ":" before a character that is not punctuation. Pandoc

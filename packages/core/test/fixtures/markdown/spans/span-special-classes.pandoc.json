@@ -1,0 +1,165 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "smallcaps"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": [
+            {
+              "type": "underline"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "c",
+          "marks": [
+            {
+              "type": "underline"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "d",
+          "marks": [
+            {
+              "type": "underline"
+            },
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "x"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "e",
+          "marks": [
+            {
+              "type": "underline"
+            },
+            {
+              "type": "smallcaps"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "f",
+          "marks": [
+            {
+              "type": "smallcaps"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "g",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "SmallCaps"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "h",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "mark"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "i",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "strikeout"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

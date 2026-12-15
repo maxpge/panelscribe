@@ -1,0 +1,105 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ],
+              [
+                "author",
+                "Ada Example"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Check",
+              "marks": [
+                {
+                  "type": "italic"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " this.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "1"
+              ]
+            ]
+          },
+          "content": [],
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "1"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

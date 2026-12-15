@@ -4,6 +4,7 @@
 // state.
 
 import type { MdAlign, RawBlockReason, RawInlineReason } from '../types.js';
+import { scanAttributeBlock, type AttributeBlock, type TextView } from './attributes.js';
 import { createMathMemo, type MathMemo } from './math-grammar.js';
 import type { TokenizeContext } from 'micromark-util-types';
 
@@ -109,6 +110,42 @@ export interface ParseState {
   indentedMarkup: Map<number, string>;
   /** The offsets of the reference definitions that only Pandoc reads (rule B22). */
   lenientDefinitions: Set<number>;
+  /** The offset of the text of each line (1-based) after its container prefixes. */
+  lineContent: Map<number, number>;
+  /** The view of the inline text for attribute blocks (docs/M2B-DESIGN.md Section 6). */
+  inlineView: TextView | null;
+  /** Memo of rule AT9: the attribute block at each "{" of the inline text, or null. */
+  attributeScans: Map<number, AttributeBlock | null>;
+  /** The attribute block of each span, by the offset of its "[" (rule SP1). */
+  spans: Map<number, AttributeBlock>;
+  /** The fenced divs (rules D6 and D7). */
+  divs: DivState;
+  /** The attribute block or the name of each opening fence, by its start offset (rule D1). */
+  divOpeners: Map<number, AttributeBlock>;
+}
+
+/** The containers of a line (rule D6). */
+export interface ContainerLine {
+  /** The number of containers that continue on the line. */
+  continued: number;
+  /** The start offsets of the new containers of the line, and their kinds. */
+  opened: { offset: number; kind: 'quote' | 'list' | 'footnote' }[];
+  /** The depths of the list items that a new list item replaces on the line. */
+  replaced: number[];
+}
+
+/** Rules D6 and D7: the open divs and the containers of each line. */
+export interface DivState {
+  /** The open divs, innermost last: the container depth and the generation of that container. */
+  open: { depth: number; generation: number }[];
+  /** The generation of each open container, by depth (index 0 is depth 1). */
+  generations: number[];
+  /** The next generation number. Each new container gets a new number. */
+  nextGeneration: number;
+  /** The last line (1-based) that the state has applied. */
+  line: number;
+  /** The containers of each line. */
+  lines: Map<number, ContainerLine>;
 }
 
 /** Make the line start table of a text. */
@@ -195,6 +232,12 @@ export function createParseState(source: string, disabled: Set<number>): ParseSt
     nextBlankLine: null,
     indentedMarkup: new Map(),
     lenientDefinitions: new Set(),
+    lineContent: new Map(),
+    inlineView: null,
+    attributeScans: new Map(),
+    spans: new Map(),
+    divs: { open: [], generations: [], nextGeneration: 1, line: 0, lines: new Map() },
+    divOpeners: new Map(),
   };
 }
 
@@ -479,4 +522,53 @@ export function containerEndOf(
   const last = events[events.length - 1];
   if (last && last[0] === 'exit' && last[1].type === 'linePrefix') return last[1].start.offset;
   return offset;
+}
+
+const BLANK_REST = /[ \t]*(?:\n|$)/y;
+
+/**
+ * The view of the inline text for attribute blocks (docs/M2B-DESIGN.md Section 6). A line ends at
+ * its line end or at the end of its table cell. The next line starts after its container prefixes.
+ * A blank line and a table row end the text. The construct must then consume the codes up to the
+ * end of the block: the text of a paragraph can end before a next line that is not blank.
+ */
+export function inlineView(state: ParseState): TextView {
+  if (state.inlineView) return state.inlineView;
+  const source = state.source;
+  const view: TextView = {
+    source,
+    end: (offset) => inlineEndAt(state, offset),
+    next(end) {
+      const index = lineIndexAt(state, end);
+      if (source[end] !== '\n' || state.tableCellRanges.has(index)) return -1;
+      const start = state.lineContent.get(index + 2);
+      if (start === undefined || start <= end) return -1;
+      BLANK_REST.lastIndex = start;
+      return BLANK_REST.test(source) ? -1 : start;
+    },
+    entities: new Map(),
+    references: { from: -1, end: -1 },
+  };
+  state.inlineView = view;
+  return view;
+}
+
+/** The attribute block at the "{" at `offset` in the inline text, or null (rule AT9: a memo). */
+export function inlineAttributes(state: ParseState, offset: number): AttributeBlock | null {
+  let block = state.attributeScans.get(offset);
+  if (block === undefined) {
+    block = scanAttributeBlock(inlineView(state), offset);
+    state.attributeScans.set(offset, block);
+  }
+  return block;
+}
+
+/** Rule D6: the record of the containers of a line (1-based). */
+export function containerLine(state: ParseState, line: number): ContainerLine {
+  let record = state.divs.lines.get(line);
+  if (!record) {
+    record = { continued: 0, opened: [], replaced: [] };
+    state.divs.lines.set(line, record);
+  }
+  return record;
 }

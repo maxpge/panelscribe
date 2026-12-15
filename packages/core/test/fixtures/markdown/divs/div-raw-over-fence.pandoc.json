@@ -1,0 +1,45 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "html",
+            "<!--\n:::\n-->"
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "tex",
+            "\\begin{figure}\n:::\n\\end{figure}"
+          ]
+        }
+      ]
+    }
+  ]
+}

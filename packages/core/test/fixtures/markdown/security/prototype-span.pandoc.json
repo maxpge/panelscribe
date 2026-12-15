@@ -1,0 +1,56 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": "__proto__",
+                "classes": [
+                  "constructor"
+                ],
+                "keyValues": [
+                  [
+                    "prototype",
+                    "x"
+                  ],
+                  [
+                    "toString",
+                    "y"
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "spanAnchor",
+          "attributes": {
+            "id": "constructor",
+            "classes": [
+              "prototype"
+            ],
+            "keyValues": [
+              [
+                "hasOwnProperty",
+                "z"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

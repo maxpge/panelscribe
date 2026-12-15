@@ -1,0 +1,51 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": "box:a",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "div",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "warning"
+                ],
+                "keyValues": []
+              },
+              "blocks": [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Deep text.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

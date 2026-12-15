@@ -1,0 +1,82 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "cohort"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "k": "table",
+          "align": [
+            "default",
+            "default"
+          ],
+          "widths": null,
+          "head": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "Group",
+                  "marks": []
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "n",
+                  "marks": []
+                }
+              ]
+            ]
+          ],
+          "body": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "WT",
+                  "marks": []
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "8",
+                  "marks": []
+                }
+              ]
+            ],
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "KO",
+                  "marks": []
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "8",
+                  "marks": []
+                }
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

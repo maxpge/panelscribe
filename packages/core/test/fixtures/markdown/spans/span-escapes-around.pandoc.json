@@ -1,0 +1,57 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "[x] ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "{.d} and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": "[e]",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

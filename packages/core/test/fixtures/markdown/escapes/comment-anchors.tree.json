@@ -1,0 +1,98 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ],
+              [
+                "author",
+                "Ada Example"
+              ]
+            ]
+          },
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Check"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " this."
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "Text"
+        },
+        {
+          "type": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "value": " and "
+        },
+        {
+          "type": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "1"
+              ]
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "1"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

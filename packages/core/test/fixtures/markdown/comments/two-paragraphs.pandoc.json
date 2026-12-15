@@ -1,0 +1,68 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Cells were fixed in 4 % PFA.",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "1"
+              ],
+              [
+                "author",
+                "Ada Example"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Add the time.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Then they were stained with DAPI.",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "1"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

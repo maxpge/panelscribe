@@ -4,18 +4,27 @@
 // The normal form (part A) and the ProseMirror mapper (part B) use these functions.
 // They are not part of the public API: "./index.ts" does not export this file.
 
+import { sameAttributes } from './attributes.js';
 import type { MdInline, MdInlineAtom, MdRun, SemanticMark } from './types.js';
 
-/** The rank of each mark in the schema order. */
+/**
+ * The rank of each mark in the schema order. The span marks come last, from the outside to the
+ * inside (docs/M2B-DESIGN.md Section 8.2).
+ */
 const MARK_RANK = new Map<SemanticMark['type'], number>([
   ['link', 0],
   ['bold', 1],
   ['code', 2],
   ['italic', 3],
+  ['span', 4],
 ]);
 
-/** The order of marks with the same length in step 3 of Section 9.3: link, bold, italic. */
+/**
+ * The order of marks with the same length in step 3 of Section 9.3: span, link, bold, italic. A
+ * span is outside the other marks (rule N19).
+ */
 const OPEN_RANK = new Map<SemanticMark['type'], number>([
+  ['span', -1],
   ['link', 0],
   ['bold', 1],
   ['italic', 2],
@@ -26,10 +35,14 @@ function rankOf(mark: SemanticMark): number {
   return MARK_RANK.get(mark.type) ?? MARK_RANK.size;
 }
 
-/** True if two marks are equal. A link mark is equal only to a link with the same URL and title. */
+/**
+ * True if two marks are equal. A link mark is equal only to a link with the same URL and title. A
+ * span mark is equal only to a span mark with equal attributes (rule N17).
+ */
 export function sameMark(a: SemanticMark, b: SemanticMark): boolean {
   if (a.type !== b.type) return false;
   if (a.type === 'link' && b.type === 'link') return a.url === b.url && a.title === b.title;
+  if (a.type === 'span' && b.type === 'span') return sameAttributes(a.attributes, b.attributes);
   return true;
 }
 
@@ -43,9 +56,13 @@ function hasMark(marks: readonly SemanticMark[], mark: SemanticMark): boolean {
   return marks.some((other) => sameMark(mark, other));
 }
 
-/** Add a mark to a mark list in schema order. A new link mark replaces an outer link mark. */
-function withMark(marks: readonly SemanticMark[], mark: SemanticMark): SemanticMark[] {
-  const kept = marks.filter((other) => other.type !== mark.type);
+/**
+ * Add a mark to a mark list in schema order. A new link mark replaces an outer link mark. A span
+ * mark comes after the span marks of the list. An equal span mark is one mark (rule N17).
+ */
+export function withMark(marks: readonly SemanticMark[], mark: SemanticMark): SemanticMark[] {
+  if (mark.type === 'span' && hasMark(marks, mark)) return [...marks];
+  const kept = mark.type === 'span' ? [...marks] : marks.filter((other) => other.type !== mark.type);
   kept.push(mark);
   return kept.sort((a, b) => rankOf(a) - rankOf(b));
 }
@@ -93,6 +110,23 @@ export function collectRuns(children: readonly MdInline[]): MdRun[] {
           index: 0,
           marks: withMark(marks, { type: 'link', url: node.url, title: node.title }),
         });
+        break;
+      case 'span':
+        // Rule N16: a span with content is a mark. A span with no content is an atom.
+        if (node.children.length === 0) {
+          runs.push({ kind: 'atom', node: node as MdInlineAtom, marks });
+        } else {
+          stack.push({
+            nodes: node.children,
+            index: 0,
+            marks: withMark(marks, { type: 'span', attributes: node.attributes }),
+          });
+        }
+        break;
+      case 'commentStart':
+      case 'commentEnd':
+        // Rule N16: comment anchors are atoms. The comment text is not document text.
+        runs.push({ kind: 'atom', node, marks });
         break;
       default: {
         // An atom, or a node type that this version does not know (a default branch).
@@ -230,6 +264,8 @@ function markNode(mark: SemanticMark, children: MdInline[]): MdInline | null {
       return { type: 'strong', children };
     case 'italic':
       return { type: 'emphasis', children };
+    case 'span':
+      return { type: 'span', attributes: mark.attributes, children };
     default:
       return null;
   }

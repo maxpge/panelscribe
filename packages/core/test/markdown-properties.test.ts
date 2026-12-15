@@ -1,10 +1,12 @@
-// Property tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.4).
+// Property tests of the Markdown mapper (docs/M2-DESIGN.md Section 12.4 and docs/M2B-DESIGN.md
+// Section 12.3).
 //
 // The generators are in helpers/markdown-generators.ts:
 //
 // - G1: random Markdown text (`markdownTextArbitrary`).
 // - G2: random trees in normal form (`treeArbitrary`).
-// - P7 uses `escapeTextArbitrary`. P8 uses `citationGroupArbitrary`.
+// - P7 uses `escapeTextArbitrary`. P8 uses `citationGroupArbitrary`. P9 uses
+//   `writableAttributesArbitrary`.
 //
 // Each property uses a fixed seed and runs 200 times. These environment variables change the values:
 //
@@ -26,6 +28,7 @@ import {
   proseMirrorToMdast,
   semanticTree,
   writeMarkdown,
+  type MdAttributes,
   type MdBlock,
   type MdCitationGroup,
   type MdInline,
@@ -36,6 +39,7 @@ import {
   escapeTextArbitrary,
   markdownTextArbitrary,
   treeArbitrary,
+  writableAttributesArbitrary,
 } from './helpers/markdown-generators.js';
 
 const DEFAULT_RUNS = 200;
@@ -103,6 +107,26 @@ function paragraphOf(...children: MdInline[]): MdRoot {
   return rootOf({ type: 'paragraph', children });
 }
 
+function textOf(value: string): MdInline {
+  return { type: 'text', value };
+}
+
+/** The attributes of the divs, headings and spans of a tree, in source order. */
+function attributesOf(tree: MdRoot): MdAttributes[] {
+  const found: MdAttributes[] = [];
+  const stack: unknown[] = [tree];
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (typeof node !== 'object' || node === null) continue;
+    const record = node as { type?: string; attributes?: MdAttributes; children?: unknown[] };
+    if (record.attributes !== undefined && record.type !== 'displayMath') {
+      const { id, classes, keyValues } = record.attributes;
+      found.push({ id, classes: [...classes], keyValues: keyValues.map(([k, v]) => [k, v]) });
+    }
+    if (Array.isArray(record.children)) stack.push(...[...record.children].reverse());
+  }
+  return found;
+}
+
 /**
  * The maximum runs of letters (Unicode category L) in a text, with the count of each run.
  * The writer can write a character as a numeric character reference (Section 10.2, flanking), and
@@ -110,14 +134,17 @@ function paragraphOf(...children: MdInline[]): MdRoot {
  * each reference in the output comes from the writer.
  */
 function letterWords(text: string, decodeReferences: boolean): Map<string, number> {
+  // M2b (P3): the writer writes `#x` for `id=x` and `.a .b` for `class="a b"`. Thus the words `id`
+  // and `class` directly before `=` in the input do not count.
+  const source = decodeReferences ? text : text.replace(/(?<!\p{L})(?:id|class)(?==)/gu, '');
   const decoded = decodeReferences
-    ? text
+    ? source
         .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
         .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, digits: string) =>
           String.fromCodePoint(Number.parseInt(digits, 16)),
         )
         .replace(/&nbsp;/g, ' ')
-    : text;
+    : source;
   const counts = new Map<string, number>();
   for (const match of decoded.matchAll(/\p{L}+/gu)) {
     counts.set(match[0], (counts.get(match[0]) ?? 0) + 1);
@@ -323,6 +350,42 @@ describe('the property tests of the Markdown mapper', () => {
       (text) =>
         paragraphOf({ type: 'text', value: 'a' }, { type: 'break' }, { type: 'text', value: text }),
     ],
+    // M2b: a div, a span and a comment text (docs/M2B-DESIGN.md Section 12.3, P7).
+    [
+      'a div',
+      (text) =>
+        rootOf({
+          type: 'div',
+          attributes: { id: null, classes: ['note'], keyValues: [] },
+          children: [{ type: 'paragraph', children: [textOf(text)] }],
+        }),
+    ],
+    [
+      'a span',
+      (text) =>
+        paragraphOf(
+          textOf('a '),
+          {
+            type: 'span',
+            attributes: { id: null, classes: ['c'], keyValues: [] },
+            children: [textOf(text)],
+          },
+          textOf(' b'),
+        ),
+    ],
+    [
+      'a comment text',
+      (text) =>
+        paragraphOf(
+          textOf('a '),
+          {
+            type: 'commentStart',
+            attributes: { id: null, classes: ['comment-start'], keyValues: [['comment-id', '0']] },
+            children: [textOf(text)],
+          },
+          textOf('b'),
+        ),
+    ],
   ];
 
   for (const [context, make] of ESCAPE_CONTEXTS) {
@@ -379,6 +442,50 @@ describe('the property tests of the Markdown mapper', () => {
             expect(checkMarkdownTree(tree)).toEqual([]);
             const again = parseMarkdown(writeMarkdown(tree));
             expect(groupsOf(again)).toEqual([group]);
+            expect(semanticTree(again)).toEqual(semanticTree(tree));
+          },
+        ),
+      );
+    },
+  );
+
+  it(
+    `P9: random writable attributes on a span, an empty span, a div and a heading parse back to the same attributes (seed ${SEED})`,
+    { timeout: PROPERTY_TIMEOUT_MS },
+    () => {
+      checkProperty(
+        fc.property(
+          writableAttributesArbitrary({ special: true }),
+          writableAttributesArbitrary(),
+          writableAttributesArbitrary({ nonEmpty: true }),
+          (spanAttributes, divAttributes, headingAttributes) => {
+            const tree = rootOf({
+              type: 'div',
+              attributes: divAttributes,
+              children: [
+                {
+                  type: 'heading',
+                  depth: 2,
+                  attributes: headingAttributes,
+                  children: [textOf('Title')],
+                },
+                {
+                  type: 'paragraph',
+                  children: [
+                    {
+                      type: 'span',
+                      attributes: spanAttributes,
+                      children: [textOf('a')],
+                    },
+                    textOf(' and '),
+                    { type: 'span', attributes: spanAttributes, children: [] },
+                  ],
+                },
+              ],
+            });
+            expect(checkMarkdownTree(tree)).toEqual([]);
+            const again = parseMarkdown(writeMarkdown(tree));
+            expect(attributesOf(again)).toEqual(attributesOf(tree));
             expect(semanticTree(again)).toEqual(semanticTree(tree));
           },
         ),

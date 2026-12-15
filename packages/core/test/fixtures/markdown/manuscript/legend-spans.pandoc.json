@@ -1,0 +1,89 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "A",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "panel-label"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " X is up in tumours.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Wnt",
+          "marks": [
+            {
+              "type": "smallcaps"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " pathway is active in ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "all samples",
+          "marks": [
+            {
+              "type": "underline"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ". The marked cell is ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "cell 3",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": "fig:x-up.cell",
+                "classes": [],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " in the image.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

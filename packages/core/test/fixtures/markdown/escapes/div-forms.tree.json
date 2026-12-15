@@ -1,0 +1,132 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "children": []
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "volume"
+          ]
+        ]
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "First."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Second."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": "a",
+        "classes": [],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "a",
+          "b"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "1x"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Text."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

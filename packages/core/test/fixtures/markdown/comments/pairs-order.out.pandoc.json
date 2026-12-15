@@ -1,0 +1,70 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "date",
+                "2026-12-01T10:00:00Z"
+              ],
+              [
+                "comment-id",
+                "22"
+              ],
+              [
+                "author",
+                "Ada Example"
+              ],
+              [
+                "initials",
+                "AE"
+              ],
+              [
+                "parent",
+                "7"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Note.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "22"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

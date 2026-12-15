@@ -20,22 +20,35 @@ import {
 
 const manifest = readManifest();
 
-/** The rule IDs of Sections 7 to 10 that each need one or more fixtures. */
-const REQUIRED_RULE_RANGES: ReadonlyArray<readonly [string, number]> = [
+/**
+ * The rule IDs that each need one or more fixtures: Sections 7 to 10 of docs/M2-DESIGN.md, and
+ * the rule families of docs/M2B-DESIGN.md Section 12.1.
+ */
+const REQUIRED_RULE_RANGES: ReadonlyArray<readonly [string, number, number?]> = [
   ['B', 24],
   ['C', 12],
   ['X', 10],
   ['F', 8],
   ['T', 11],
   ['I', 10],
-  ['P', 14],
-  ['N', 13],
+  ['P', 18],
+  ['N', 20],
   ['W', 9],
+  ['W', 33, 19],
   ['L', 8],
+  ['AT', 10],
+  ['D', 14],
+  ['SP', 6],
+  ['H', 6],
+  ['MA', 4],
+  ['CA', 6],
+  ['LB', 9],
+  ['E', 4],
+  ['K', 6],
 ];
 
-const REQUIRED_RULES = REQUIRED_RULE_RANGES.flatMap(([prefix, count]) =>
-  Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`),
+const REQUIRED_RULES = REQUIRED_RULE_RANGES.flatMap(([prefix, last, first = 1]) =>
+  Array.from({ length: last - first + 1 }, (_, index) => `${prefix}${first + index}`),
 );
 
 /**
@@ -48,6 +61,12 @@ const KNOWN_RULES = new Set([
   'C13',
   ...Array.from({ length: 9 }, (_, index) => `W${index + 10}`),
 ]);
+
+/** The raw reasons that M2b changes. Each keeps a fixture in the group "raw" (Section 7.7). */
+const M2B_RAW_REASONS = ['fenced-div', 'bracketed-span', 'heading-attributes', 'math-attributes'];
+
+/** The form of an item of the field "labels" of a manifest entry. */
+const LABEL_ITEM = /^(?:heading|equation|div|span|panel) \S+ \S+(?: footnote| unused)?$/;
 
 const RAW_REASONS = new Set<string>([...RAW_BLOCK_REASONS, ...RAW_INLINE_REASONS]);
 
@@ -86,16 +105,17 @@ describe('the manifest of the Markdown fixtures', () => {
     }
   });
 
-  it('has the minimum number of fixtures in each group, and 204 or more fixtures', () => {
+  it('has the minimum number of fixtures in each group, and 333 or more fixtures', () => {
     const counts = new Map<string, number>();
     for (const entry of manifest) counts.set(entry.group, (counts.get(entry.group) ?? 0) + 1);
     for (const [group, minimum] of Object.entries(GROUP_MINIMUMS)) {
       expect(counts.get(group) ?? 0, group).toBeGreaterThanOrEqual(minimum);
     }
-    expect(manifest.length).toBeGreaterThanOrEqual(204);
+    // M2a: 204 or more. M2b adds 129 or more (docs/M2B-DESIGN.md Section 12.1).
+    expect(manifest.length).toBeGreaterThanOrEqual(333);
   });
 
-  it('has one or more fixtures for each rule ID of Sections 7 to 10', () => {
+  it('has one or more fixtures for each required rule ID', () => {
     const used = new Set(manifest.flatMap((entry) => entry.rules));
     expect(REQUIRED_RULES.filter((rule) => !used.has(rule))).toEqual([]);
   });
@@ -103,6 +123,26 @@ describe('the manifest of the Markdown fixtures', () => {
   it('has one or more fixtures for each raw block reason and each raw inline reason', () => {
     const used = new Set(manifest.flatMap((entry) => entry.raw));
     expect([...RAW_REASONS].filter((reason) => !used.has(reason))).toEqual([]);
+  });
+
+  it('keeps a fixture in the group "raw" for each raw reason that M2b changes', () => {
+    const used = new Set(
+      manifest.filter((entry) => entry.group === 'raw').flatMap((entry) => entry.raw),
+    );
+    expect(M2B_RAW_REASONS.filter((reason) => !used.has(reason))).toEqual([]);
+  });
+
+  it('gives the labels of a fixture in the correct form', () => {
+    for (const entry of manifest.filter((item) => item.labels !== undefined)) {
+      for (const label of entry.labels ?? []) expect(label, id(entry)).toMatch(LABEL_ITEM);
+    }
+  });
+
+  it('puts each case K1 to K6 in the group "known-differences" with the tag "known-difference"', () => {
+    for (const entry of manifest.filter((item) => item.rules.some((rule) => /^K\d+$/.test(rule)))) {
+      expect(entry.group, id(entry)).toBe('known-differences');
+      expect(entry.tags, id(entry)).toContain('known-difference');
+    }
   });
 
   it('gives the tag "pandoc-changes" only with the tags "known-difference" and "not-canonical"', () => {

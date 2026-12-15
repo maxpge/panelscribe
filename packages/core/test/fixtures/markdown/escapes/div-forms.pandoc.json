@@ -1,0 +1,138 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": []
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "volume"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "First.",
+              "marks": []
+            }
+          ]
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Second.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": "a",
+        "classes": [],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "a",
+          "b"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "1x"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

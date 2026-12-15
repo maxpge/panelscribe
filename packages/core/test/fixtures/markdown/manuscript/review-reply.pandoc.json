@@ -1,0 +1,150 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Cohort ",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "3"
+              ],
+              [
+                "author",
+                "Ada Example"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Add the dates.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "3"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:cohort",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": [
+        0.5,
+        0.5
+      ],
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Group",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Mice",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Control",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "commentStart",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "comment-start"
+                ],
+                "keyValues": [
+                  [
+                    "comment-id",
+                    "4"
+                  ]
+                ]
+              },
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Only 7?",
+                  "marks": []
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "8",
+              "marks": []
+            },
+            {
+              "k": "commentEnd",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "comment-end"
+                ],
+                "keyValues": [
+                  [
+                    "comment-id",
+                    "4"
+                  ]
+                ]
+              },
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

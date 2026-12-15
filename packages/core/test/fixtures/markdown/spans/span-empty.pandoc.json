@@ -1,0 +1,45 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The anchor ",
+          "marks": []
+        },
+        {
+          "k": "spanAnchor",
+          "attributes": {
+            "id": "here",
+            "classes": [],
+            "keyValues": []
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " marks the place. A marker ",
+          "marks": []
+        },
+        {
+          "k": "spanAnchor",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "marker"
+            ],
+            "keyValues": []
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " is here.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

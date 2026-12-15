@@ -1,0 +1,21 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "div",
+          "attributes": {
+            "id": "a",
+            "classes": [
+              "b"
+            ],
+            "keyValues": []
+          },
+          "blocks": []
+        }
+      ]
+    }
+  ]
+}

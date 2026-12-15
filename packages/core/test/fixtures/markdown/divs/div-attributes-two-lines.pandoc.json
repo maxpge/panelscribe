@@ -1,0 +1,27 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": "box:a",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

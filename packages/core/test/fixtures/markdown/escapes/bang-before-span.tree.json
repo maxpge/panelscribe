@@ -1,0 +1,43 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "Wow!"
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "c"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "text",
+              "value": "a"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " and !"
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": "b",
+            "classes": [],
+            "keyValues": []
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

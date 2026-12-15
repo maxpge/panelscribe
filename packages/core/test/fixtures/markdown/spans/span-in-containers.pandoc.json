@@ -1,0 +1,59 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "text",
+                "text": "a",
+                "marks": [
+                  {
+                    "type": "span",
+                    "attributes": {
+                      "id": null,
+                      "classes": [
+                        "c"
+                      ],
+                      "keyValues": []
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "b",
+              "marks": [
+                {
+                  "type": "span",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "d"
+                    ],
+                    "keyValues": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4,13 +4,17 @@
 // document can have deep nesting (Section 12.5).
 
 import { findReservedPrefix } from '../ids.js';
+import { isEmptyAttributes, normalizeAttributes, sameAttributes } from './attributes.js';
 import { childPath, type PathLink } from './path.js';
 import { trimMath } from './syntax/math-grammar.js';
 import { collectRuns, joinRuns, releaseSpanSpaces, runsToInline, sameMarks } from './runs.js';
 import type {
+  MdAttributes,
   MdBlock,
   MdBlockquote,
   MdCitationGroup,
+  MdCommentStart,
+  MdDiv,
   MdFootnoteDefinition,
   MdHeading,
   MdInline,
@@ -23,11 +27,12 @@ import type {
   MdTable,
   MdTableCell,
   MdTableRow,
+  SemanticMark,
 } from './types.js';
 import { isWideWithDefaults } from './write/table.js';
 
-/** The kind of inline content. */
-type InlineKind = 'paragraph' | 'heading' | 'cell';
+/** The kind of inline content. `comment` is the text of a comment start (rule N16). */
+type InlineKind = 'paragraph' | 'heading' | 'cell' | 'comment';
 
 /** A node that has inline content. */
 interface InlineHolder {
@@ -159,8 +164,19 @@ function copyBlock(
     }
     case 'heading': {
       const copy: MdHeading = { type: 'heading', depth: block.depth, children: [] };
-      if (block.attributes !== undefined) copy.attributes = block.attributes;
+      const attributes = optionalAttributes(block.attributes);
+      if (attributes !== undefined) copy.attributes = attributes;
       addInline(copy, 'heading', block.children);
+      return copy;
+    }
+    case 'div': {
+      // Rule N15: a div keeps empty attributes.
+      const copy: MdDiv = {
+        type: 'div',
+        attributes: normalizeAttributes(block.attributes),
+        children: [],
+      };
+      addBlocks(copy, block.children, copy.children, inNote, path);
       return copy;
     }
     case 'thematicBreak':
@@ -226,6 +242,32 @@ function copyBlock(
   }
 }
 
+/** Rules N14 and N15: the normal form of heading and math attributes, or undefined if empty. */
+function optionalAttributes(attributes: MdAttributes | undefined): MdAttributes | undefined {
+  if (attributes === undefined) return undefined;
+  const result = normalizeAttributes(attributes);
+  return isEmptyAttributes(result) ? undefined : result;
+}
+
+/** Rules N14 and N17: the normal form of the span marks. Equal span marks are one mark. */
+function normalizeMarks(marks: readonly SemanticMark[]): SemanticMark[] {
+  if (!marks.some((mark) => mark.type === 'span')) return [...marks];
+  const result: SemanticMark[] = [];
+  for (const mark of marks) {
+    if (mark.type !== 'span') {
+      result.push(mark);
+      continue;
+    }
+    const attributes = normalizeAttributes(mark.attributes);
+    if (
+      result.some((other) => other.type === 'span' && sameAttributes(other.attributes, attributes))
+    )
+      continue;
+    result.push({ type: 'span', attributes });
+  }
+  return result;
+}
+
 /** Copy an atom with no position. Steps N11 and N13 change math and citation groups. */
 function copyAtom(node: MdInlineAtom): MdInlineAtom | null {
   switch (node.type) {
@@ -237,9 +279,15 @@ function copyAtom(node: MdInlineAtom): MdInlineAtom | null {
     }
     case 'displayMath': {
       const copy: MdInlineAtom = { type: 'displayMath', value: trimMath(node.value) };
-      if (node.attributes !== undefined) copy.attributes = node.attributes;
+      const attributes = optionalAttributes(node.attributes);
+      if (attributes !== undefined) copy.attributes = attributes;
       return copy;
     }
+    case 'span':
+      // Rule N15: an empty span keeps empty attributes.
+      return { type: 'span', attributes: normalizeAttributes(node.attributes), children: [] };
+    case 'commentEnd':
+      return { type: 'commentEnd', attributes: normalizeAttributes(node.attributes) };
     case 'citationGroup': {
       const group: MdCitationGroup = {
         type: 'citationGroup',
@@ -280,17 +328,22 @@ function isBreak(run: MdRun | undefined): boolean {
   return run?.kind === 'atom' && run.node.type === 'break';
 }
 
+/** True for a run in a span (rule N20: N2 does not change the content of a span). */
+function inSpan(run: MdRun): boolean {
+  return run.marks.some((mark) => mark.type === 'span');
+}
+
 /**
  * Step N2: remove spaces, tabs and hard breaks at the start (`fromStart`) or the end of the runs.
  * Pandoc reads a hard break at the start of a paragraph, but the normal form removes it (Section
- * 8.2 lists this difference).
+ * 8.2 lists this difference). Rule N20: the content of a span does not change.
  */
 function trimRuns(runs: MdRun[], fromStart: boolean): void {
   let removedBreak: MdRun | undefined;
   for (;;) {
     const index = fromStart ? 0 : runs.length - 1;
     const run = runs[index];
-    if (run === undefined) return;
+    if (run === undefined || inSpan(run)) return;
     if (isBreak(run)) {
       removedBreak = run;
       runs.splice(index, 1);
@@ -350,12 +403,13 @@ function trimAroundBreaks(runs: MdRun[]): void {
 }
 
 /**
- * Steps N1 to N5, N7, N11 to N13 for one inline content. Each footnote reference outside a
- * footnote definition goes into `references`.
+ * Steps N1 to N5, N7, N11 to N13 and N14 to N20 for one inline content. The text of each comment
+ * start becomes a new inline content: `addHolder` gets it (rule N16).
  */
-function normalizeRuns(holder: InlineHolder, references: string[]): MdRun[] {
+function normalizeRuns(holder: InlineHolder, addHolder: (holder: InlineHolder) => void): MdRun[] {
   const runs: MdRun[] = [];
-  for (const run of holder.runs) {
+  for (const input of holder.runs) {
+    const run = { ...input, marks: normalizeMarks(input.marks) } as MdRun;
     if (run.kind === 'text') {
       const isCode = run.marks.some((mark) => mark.type === 'code');
       if (isCode) {
@@ -370,12 +424,28 @@ function normalizeRuns(holder: InlineHolder, references: string[]): MdRun[] {
       runs.push({ kind: 'text', text: `[^${node.label}]`, marks: run.marks }); // N7
       continue;
     }
+    if (node.type === 'commentStart') {
+      const copy: MdCommentStart = {
+        type: 'commentStart',
+        attributes: normalizeAttributes(node.attributes),
+        children: [],
+      };
+      addHolder({
+        node: copy,
+        kind: 'comment',
+        inNote: holder.inNote,
+        runs: collectRuns(node.children),
+      });
+      runs.push({ kind: 'atom', node: copy, marks: run.marks });
+      continue;
+    }
     const copy = copyAtom(node);
     if (copy === null) continue;
-    if (copy.type === 'footnoteReference') references.push(copy.label);
     runs.push({ kind: 'atom', node: copy, marks: run.marks });
   }
   let result = joinRuns(runs);
+  // Rule N16: N2 does not apply to the text of a comment.
+  if (holder.kind === 'comment') return joinRuns(releaseSpanSpaces(result));
   trimAroundBreaks(result);
   if (holder.kind !== 'paragraph') {
     // N2 and N12: a hard break in a heading or a table cell becomes a space.
@@ -386,6 +456,34 @@ function normalizeRuns(holder: InlineHolder, references: string[]): MdRun[] {
   trimRuns(result, true);
   trimRuns(result, false);
   return joinRuns(releaseSpanSpaces(joinRuns(result)));
+}
+
+/**
+ * The labels of the footnote references in document order. The references in the text of a
+ * comment start come at the place of the comment start.
+ */
+function footnoteReferences(
+  runLists: readonly MdRun[][],
+  commentRuns: ReadonlyMap<object, MdRun[]>,
+): string[] {
+  const references: string[] = [];
+  for (const runs of runLists) {
+    const stack: { runs: readonly MdRun[]; index: number }[] = [{ runs, index: 0 }];
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1] as { runs: readonly MdRun[]; index: number };
+      const run = frame.runs[frame.index];
+      if (run === undefined) {
+        stack.pop();
+        continue;
+      }
+      frame.index += 1;
+      if (run.kind !== 'atom') continue;
+      if (run.node.type === 'footnoteReference') references.push(run.node.label);
+      const inner = run.node.type === 'commentStart' ? commentRuns.get(run.node) : undefined;
+      if (inner) stack.push({ runs: inner, index: 0 });
+    }
+  }
+  return references;
 }
 
 /** Step N8: the new label of each old label, and the definitions in number order. */
@@ -507,10 +605,22 @@ function normalizeTable(table: MdTable): void {
  */
 export function normalizeTree(tree: MdRoot, origins?: OriginMap): MdRoot {
   const collected = collect(tree, origins);
-  const references: string[] = [];
-  const runLists = collected.holders.map((holder) => normalizeRuns(holder, references));
+  // The holders of the comment texts come after the holders of the blocks.
+  const holders = [...collected.holders];
+  const runLists: MdRun[][] = [];
+  const commentRuns = new Map<object, MdRun[]>();
+  for (let index = 0; index < holders.length; index += 1) {
+    const holder = holders[index] as InlineHolder;
+    const runs = normalizeRuns(holder, (added) => holders.push(added));
+    runLists.push(runs);
+    if (holder.kind === 'comment') commentRuns.set(holder.node, runs);
+  }
+  const references = footnoteReferences(
+    runLists.slice(0, collected.holders.length),
+    commentRuns,
+  );
   const { labels, ordered } = numberFootnotes(collected.definitions, references);
-  collected.holders.forEach((holder, index) => {
+  holders.forEach((holder, index) => {
     const runs = (runLists[index] ?? []).map((run): MdRun => {
       if (run.kind !== 'atom' || run.node.type !== 'footnoteReference') return run;
       const label = labels.get(run.node.label) ?? run.node.label;

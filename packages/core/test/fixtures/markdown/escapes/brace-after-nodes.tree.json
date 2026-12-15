@@ -1,0 +1,48 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 2,
+      "children": [
+        {
+          "type": "text",
+          "value": "Title {#a}"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "b"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "text",
+              "value": "a"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": "{.c} and "
+        },
+        {
+          "type": "displayMath",
+          "value": "x"
+        },
+        {
+          "type": "text",
+          "value": " {#a}"
+        }
+      ]
+    }
+  ]
+}

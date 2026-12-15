@@ -1,0 +1,98 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "A ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            },
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " B ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "b",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            },
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " C ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "c",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "b"
+                ],
+                "keyValues": []
+              }
+            },
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "d"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "\\frac{a}{b} \\\\\nc",
+          "label": "eq:frac",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

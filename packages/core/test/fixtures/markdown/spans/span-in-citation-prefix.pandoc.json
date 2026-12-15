@@ -1,0 +1,57 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "See ",
+          "marks": []
+        },
+        {
+          "k": "cite",
+          "items": [
+            {
+              "id": "smith2020",
+              "mode": "NormalCitation",
+              "prefix": [
+                {
+                  "k": "text",
+                  "text": "see ",
+                  "marks": []
+                },
+                {
+                  "k": "text",
+                  "text": "Fig. 1",
+                  "marks": [
+                    {
+                      "type": "span",
+                      "attributes": {
+                        "id": "fig:a",
+                        "classes": [],
+                        "keyValues": []
+                      }
+                    }
+                  ]
+                },
+                {
+                  "k": "text",
+                  "text": " in",
+                  "marks": []
+                }
+              ],
+              "suffix": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": ".",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

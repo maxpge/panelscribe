@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// The Pandoc oracle of the Markdown mapper (docs/M2-DESIGN.md Section 12.2).
+// The Pandoc oracle of the Markdown mapper (docs/M2-DESIGN.md Section 12.2 and docs/M2B-DESIGN.md
+// Section 12.2).
 //
 // The script runs the pinned Pandoc sidecar on each Markdown fixture and writes the normalized
 // result as a golden file. The unit tests use the golden files. They never run Pandoc.
@@ -35,11 +36,21 @@ const FIXTURE_DIR = join(REPO_ROOT, 'packages', 'core', 'test', 'fixtures', 'mar
 const MANIFEST = join(FIXTURE_DIR, 'manifest.json');
 const CORE_DIST = join(REPO_ROOT, 'packages', 'core', 'dist', 'index.js');
 const PANDOC_VERSION = '3.14';
-const PANDOC_ARGS = ['--sandbox', '-f', 'markdown-smart', '-t', 'json'];
+// docs/M2B-DESIGN.md Section 12.2: Panelscribe does not make the automatic heading IDs, and it keeps
+// HTML `<div>` and `<span>` tags as raw nodes. Thus the oracle reads with these extensions off. The
+// export (M7) keeps the Pandoc defaults.
+const PANDOC_ARGS = [
+  '--sandbox',
+  '-f',
+  'markdown-smart-auto_identifiers-native_divs-native_spans',
+  '-t',
+  'json',
+];
 
 const HELP = `Usage: node scripts/markdown-oracle.mjs <mode> [options]
 
-Run the pinned Pandoc ${PANDOC_VERSION} on the Markdown fixtures (docs/M2-DESIGN.md Section 12.2).
+Run the pinned Pandoc ${PANDOC_VERSION} on the Markdown fixtures (docs/M2-DESIGN.md Section 12.2 and
+docs/M2B-DESIGN.md Section 12.2).
 
 Modes:
   --write             Write the normalized Pandoc result of each fixture.

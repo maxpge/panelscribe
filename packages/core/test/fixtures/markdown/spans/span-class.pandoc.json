@@ -1,0 +1,36 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "tumour volume",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "highlight"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " grew fast.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

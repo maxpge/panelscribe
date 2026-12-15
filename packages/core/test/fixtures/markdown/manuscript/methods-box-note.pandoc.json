@@ -1,0 +1,139 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Cell culture",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:culture",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "HeLa cells were grown in DMEM with 10 % FBS at 37 °C.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": "box:media",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Media.",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " We used these media:",
+              "marks": []
+            }
+          ]
+        },
+        {
+          "k": "bulletList",
+          "items": [
+            [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "DMEM, high glucose.",
+                    "marks": []
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "k": "para",
+                "content": [
+                  {
+                    "k": "text",
+                    "text": "Opti-MEM for the transfection.",
+                    "marks": []
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "k": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Change the medium every 2 days.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Imaging",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:imaging",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "We took images every 10 min for 24 h.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

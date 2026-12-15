@@ -6,9 +6,8 @@
 /* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import { codeText, htmlText } from 'micromark-core-commonmark';
 import type { Code, Construct, Effects, State, TokenizeContext } from 'micromark-util-types';
-import { scanAttributes } from './attributes.js';
 import { canStartCitationAt, scanCiteKey } from './citation-grammar.js';
-import { inlineEndAt, type ParseState } from './state.js';
+import { inlineAttributes, inlineEndAt, type ParseState } from './state.js';
 import { DataWriter, markdownLineEnding } from './stream.js';
 
 const LEFT_BRACKET = 91;
@@ -312,9 +311,13 @@ export function isNoteMarkerAt(text: string, index: number): boolean {
   return false;
 }
 
-/** True if a valid attribute block starts at the offset (Pandoc `attributes`). */
+/**
+ * True if a valid attribute block starts at the offset (Pandoc `attributes`). The block can
+ * continue on the next line of the inline text. A raw format (`{=html}`) is not an attribute block.
+ */
 export function attributesAt(state: ParseState, offset: number): boolean {
   return (
-    state.source.charCodeAt(offset) === LEFT_BRACE && scanAttributes(state.source, offset) !== null
+    state.source.charCodeAt(offset) === LEFT_BRACE &&
+    (inlineAttributes(state, offset)?.attributes ?? null) !== null
   );
 }

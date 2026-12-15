@@ -1,4 +1,5 @@
-// Types of the Markdown mapper (milestone M2a). docs/M2-DESIGN.md gives the rules.
+// Types of the Markdown mapper (milestones M2a and M2b). docs/M2-DESIGN.md gives the M2a rules.
+// docs/M2B-DESIGN.md gives the M2b rules: fenced divs, bracketed spans, attributes and comment anchors.
 //
 // The tree is a subset of mdast with Panelscribe node types. The file has no imports,
 // thus the types do not change when a package version changes.
@@ -34,14 +35,15 @@ interface MdNodeBase {
 
 /**
  * A Pandoc attribute block: `{#id .class key="value"}`.
- * M2a declares the type only. The M2a parser makes a raw node from each attribute block.
+ * The M2a parser makes a raw node from each attribute block. M2b uses this type for fenced divs,
+ * bracketed spans, comment anchors, heading attributes and equation labels (docs/M2B-DESIGN.md, Section 6).
  */
 export interface MdAttributes {
-  /** The ID without "#", or null. */
+  /** The ID without "#", or null. The normal form changes "" to null. */
   id: string | null;
-  /** The classes without ".", in source order. */
+  /** The classes without ".", in source order. `-` gives the class `unnumbered`. */
   classes: string[];
-  /** The key-value pairs in source order. */
+  /** The key-value pairs in source order. A key can occur two or more times. The key is never `id` or `class`. */
   keyValues: [key: string, value: string][];
 }
 
@@ -205,7 +207,10 @@ export interface MdDisplayMath extends MdNodeBase {
   type: 'displayMath';
   /** The TeX text between the delimiters, with no white space at the start or the end. */
   value: string;
-  /** M2b: the attribute block after the closing `$$`, for example `{#eq:model}`. M2a never sets it. */
+  /**
+   * M2b: the equation label after the closing `$$`, for example `{#eq:model}`. Only an ID with the
+   * prefix `eq:`, no classes and no key-value pairs (docs/M2B-DESIGN.md, rule MA1). M2a never sets it.
+   */
   attributes?: MdAttributes;
 }
 
@@ -216,7 +221,56 @@ export interface MdFootnoteReference extends MdNodeBase {
   label: string;
 }
 
-/** All inline node types of M2a. M2b adds a bracketed span type. */
+/**
+ * M2b: `[text]{.class}`. A bracketed span.
+ * In runs and in ProseMirror, a span with content is the mark `span`. A span with no content is an atom
+ * (`MdEmptySpan`, the ProseMirror node `spanAnchor`). A span whose classes are exactly `comment-start` or
+ * `comment-end` is a comment anchor, not a span (`MdCommentStart`, `MdCommentEnd`).
+ */
+export interface MdSpan extends MdNodeBase {
+  type: 'span';
+  attributes: MdAttributes;
+  children: MdInline[];
+}
+
+/** M2b: a span with no content, for example `[]{#here}`. It is an atom in runs. */
+export interface MdEmptySpan extends MdSpan {
+  children: [];
+}
+
+/**
+ * M2b: the start of a comment: `[comment text]{.comment-start comment-id="0" author="A" date="..."}`.
+ * The classes are exactly `comment-start`. The children are the text of the comment, not document text.
+ * Thus the node is an atom in runs. The Pandoc Word writer makes a Word comment from it.
+ */
+export interface MdCommentStart extends MdNodeBase {
+  type: 'commentStart';
+  /** The full attribute block. `classes` is `['comment-start']`. */
+  attributes: MdAttributes;
+  /** The comment text. */
+  children: MdInline[];
+}
+
+/**
+ * M2b: the end of a comment: `[]{.comment-end comment-id="0"}`. The classes are exactly `comment-end`.
+ * The parser moves content of a comment end out of it, after the node (docs/M2B-DESIGN.md, step P17).
+ */
+export interface MdCommentEnd extends MdNodeBase {
+  type: 'commentEnd';
+  /** The full attribute block. `classes` is `['comment-end']`. */
+  attributes: MdAttributes;
+}
+
+/**
+ * M2b: the new inline node types. Part A adds them to `MdInline` in its first M2b change, together with
+ * the code that reads them (docs/M2B-DESIGN.md, Section 15.2). Until then, the M2a code compiles.
+ */
+export type MdM2bInline = MdSpan | MdCommentStart | MdCommentEnd;
+
+/** M2b: the new atom types of a run. Part A adds them to `MdInlineAtom` with the change above. */
+export type MdM2bInlineAtom = MdEmptySpan | MdCommentStart | MdCommentEnd;
+
+/** All inline node types of M2a. M2b adds `MdM2bInline`. */
 export type MdInline =
   | MdText
   | MdEmphasis
@@ -228,11 +282,18 @@ export type MdInline =
   | MdDisplayMath
   | MdCitationGroup
   | MdFootnoteReference
-  | MdRawInline;
+  | MdRawInline
+  | MdM2bInline;
 
-/** The inline nodes that are one unit in a run: they have no inline children. */
+/** The inline nodes that are one unit in a run: they have no inline children. M2b adds `MdM2bInlineAtom`. */
 export type MdInlineAtom =
-  MdBreak | MdInlineMath | MdDisplayMath | MdCitationGroup | MdFootnoteReference | MdRawInline;
+  | MdBreak
+  | MdInlineMath
+  | MdDisplayMath
+  | MdCitationGroup
+  | MdFootnoteReference
+  | MdRawInline
+  | MdM2bInlineAtom;
 
 /**
  * One run of inline content (Section 9.3 of docs/M2-DESIGN.md): a text or an atom, with its marks.
@@ -257,7 +318,10 @@ export interface MdHeading extends MdNodeBase {
   /** 1 to 6. A heading with 7 or more "#" is a raw node. */
   depth: 1 | 2 | 3 | 4 | 5 | 6;
   children: MdInline[];
-  /** M2b: the attribute block at the end of the heading line. M2a never sets it. */
+  /**
+   * M2b: the attribute block at the end of the heading line, for example `{#sec:imaging}`.
+   * The normal form removes empty attributes. M2a never sets it.
+   */
   attributes?: MdAttributes;
 }
 
@@ -333,7 +397,16 @@ export interface MdFootnoteDefinition extends MdNodeBase {
   children: MdBlock[];
 }
 
-/** All block node types of M2a. M2b adds a fenced div type. */
+/** M2b: `::: {#box:terms .box}` ... `:::`. A fenced div. */
+export interface MdDiv extends MdNodeBase {
+  type: 'div';
+  /** A name after the fence (`::: note`) gives the class `note`. */
+  attributes: MdAttributes;
+  /** Zero or more blocks. */
+  children: MdBlock[];
+}
+
+/** All block node types of M2a. M2b adds `MdDiv` (part A, with the change of `MdInline`). */
 export type MdBlock =
   | MdParagraph
   | MdHeading
@@ -343,7 +416,8 @@ export type MdBlock =
   | MdCode
   | MdTable
   | MdFootnoteDefinition
-  | MdRawBlock;
+  | MdRawBlock
+  | MdDiv;
 
 /** The body of a Markdown file. The front matter is not in the tree. */
 export interface MdRoot extends MdNodeBase {
@@ -353,29 +427,6 @@ export interface MdRoot extends MdNodeBase {
 
 /** All node types of the tree. */
 export type MdNode = MdRoot | MdBlock | MdListItem | MdTableRow | MdTableCell | MdInline;
-
-// ---------------------------------------------------------------------------------------
-// M2b node types (declared now, not in the M2a unions)
-// ---------------------------------------------------------------------------------------
-
-/** M2b: `::: {#box:terms .box}` ... `:::`. M2b adds this type to `MdBlock`. */
-export interface MdDiv extends MdNodeBase {
-  type: 'div';
-  attributes: MdAttributes;
-  children: MdBlock[];
-}
-
-/**
- * M2b: `[text]{.class}`. M2b adds this type to `MdInline`.
- * In ProseMirror, M2b maps a span with text to a mark. An empty span, for example the comment end
- * `[]{.comment-end comment-id="0"}`, becomes an atom node. A `comment-start` span contains the
- * comment text, not the marked text. Section 6.3 of docs/M2-DESIGN.md gives the rules.
- */
-export interface MdSpan extends MdNodeBase {
-  type: 'span';
-  attributes: MdAttributes;
-  children: MdInline[];
-}
 
 // ---------------------------------------------------------------------------------------
 // Results of the file-level functions
@@ -433,7 +484,38 @@ export interface CitationOccurrence {
    * @b]`). Pandoc reads it as a citation in the citation. It comes after the items of that group.
    */
   inAffix: boolean;
+  /**
+   * M2b: true if the group is in the text of a comment (`MdCommentStart`). Such a citation is not in the
+   * document text. M2b always sets the field. Undefined in M2a.
+   */
+  inComment?: boolean;
   /** The position of the group. Undefined for a tree with no positions. */
+  position?: MdPosition;
+}
+
+/** M2b: a reserved prefix of `ids.ts` (`ReservedPrefix`). This file has no imports, thus it repeats the list. */
+export type LabelPrefix = 'fig:' | 'tab:' | 'eq:' | 'sec:' | 'box:' | 'note:' | 'vid:';
+
+/**
+ * M2b: one label in source order (`listLabels`, docs/M2B-DESIGN.md, Section 9).
+ * A label is an ID that a reference can point to.
+ */
+export interface LabelOccurrence {
+  /** The ID of the node, or the value of `ref` for a panel. */
+  label: string;
+  /**
+   * `heading`: the ID of a heading. `equation`: the label of display math.
+   * `div`: the ID of a fenced div. `span`: the ID of a bracketed span or an empty span.
+   * `panel`: the value of the key `ref` of a div with the class `panel`.
+   */
+  source: 'heading' | 'equation' | 'div' | 'span' | 'panel';
+  /** The reserved prefix of the label (`findReservedPrefix`, not case-sensitive), or null. Always null for a panel. */
+  prefix: LabelPrefix | null;
+  /** True if the node is in a footnote definition. */
+  inFootnote: boolean;
+  /** True if the node is in a footnote definition with no reference. */
+  inUnusedFootnote: boolean;
+  /** The position of the node. Undefined for a tree with no positions. */
   position?: MdPosition;
 }
 
@@ -450,11 +532,13 @@ export interface MarkdownTreeProblem {
   /** Section 10.11 of docs/M2-DESIGN.md gives the meaning of each code. */
   code:
     | 'affix-breaks-group'
+    | 'attributes-invalid'
     | 'block-not-writable'
     | 'citation-key-invalid'
     | 'code-language-invalid'
     | 'empty-group'
     | 'inline-not-writable'
+    | 'math-label-invalid'
     | 'math-tex-invalid'
     | 'raw-value-invalid'
     | 'table-shape'
@@ -467,19 +551,38 @@ export interface MarkdownTreeProblem {
 // Semantic tree (for the round-trip tests)
 // ---------------------------------------------------------------------------------------
 
-/** The marks of the semantic tree. The order is the mark order of the ProseMirror schema. */
+/**
+ * The marks of the semantic tree. The order is the mark order of the ProseMirror schema:
+ * link, bold, code, italic. M2b adds `SemanticSpanMark` at the end (part A, with the change of `MdInline`).
+ */
 export type SemanticMark =
   | { type: 'link'; url: string; title: string | null }
   | { type: 'bold' }
   | { type: 'code' }
-  | { type: 'italic' };
+  | { type: 'italic' }
+  | SemanticSpanMark;
+
+/**
+ * M2b: the span mark. A run can have two or more span marks. They come after the other marks, from the
+ * outside to the inside. Two span marks with equal attributes are one mark.
+ */
+export interface SemanticSpanMark {
+  type: 'span';
+  attributes: MdAttributes;
+}
 
 /** One inline item of the semantic tree. Adjacent text items with equal marks are one item. */
 export type SemanticInline =
   | { kind: 'text'; text: string; marks: SemanticMark[] }
   | { kind: 'break'; marks: SemanticMark[] }
   | { kind: 'inlineMath'; tex: string; marks: SemanticMark[] }
-  | { kind: 'displayMath'; tex: string; marks: SemanticMark[] }
+  | {
+      kind: 'displayMath';
+      tex: string;
+      /** M2b: the equation label. Not present if the node has no attributes. */
+      attributes?: MdAttributes;
+      marks: SemanticMark[];
+    }
   | {
       kind: 'citation';
       mode: 'bracketed' | 'textual';
@@ -487,11 +590,28 @@ export type SemanticInline =
       marks: SemanticMark[];
     }
   | { kind: 'footnote'; number: number; marks: SemanticMark[] }
-  | { kind: 'raw'; value: string; reason: RawInlineReason; marks: SemanticMark[] };
+  | { kind: 'raw'; value: string; reason: RawInlineReason; marks: SemanticMark[] }
+  /** M2b: an empty span. */
+  | { kind: 'spanAnchor'; attributes: MdAttributes; marks: SemanticMark[] }
+  /** M2b: the start of a comment. `content` is the comment text. */
+  | {
+      kind: 'commentStart';
+      attributes: MdAttributes;
+      content: SemanticInline[];
+      marks: SemanticMark[];
+    }
+  /** M2b: the end of a comment. */
+  | { kind: 'commentEnd'; attributes: MdAttributes; marks: SemanticMark[] };
 
 export type SemanticBlock =
   | { kind: 'paragraph'; content: SemanticInline[] }
-  | { kind: 'heading'; depth: number; content: SemanticInline[] }
+  | {
+      kind: 'heading';
+      depth: number;
+      content: SemanticInline[];
+      /** M2b: the heading attributes. Not present if the heading has no attributes. */
+      attributes?: MdAttributes;
+    }
   | { kind: 'thematicBreak' }
   | { kind: 'blockquote'; children: SemanticBlock[] }
   | {
@@ -510,7 +630,9 @@ export type SemanticBlock =
       columnWidths: number[] | null;
       rows: SemanticInline[][][];
     }
-  | { kind: 'raw'; value: string; reason: RawBlockReason };
+  | { kind: 'raw'; value: string; reason: RawBlockReason }
+  /** M2b: a fenced div. */
+  | { kind: 'div'; attributes: MdAttributes; children: SemanticBlock[] };
 
 /**
  * The tree that the round-trip tests compare. It has no positions and no source details.
@@ -552,6 +674,21 @@ export type PmNodeName =
 
 /** The mark names, in schema order (rank). */
 export type PmMarkName = 'link' | 'bold' | 'code' | 'italic';
+
+/**
+ * M2b: the new node names (docs/M2B-DESIGN.md, Section 11). Part B adds them to `PmNodeName` in the
+ * same change that adds them to the schema. Until then, `Record<PmNodeName, ...>` in M2a code compiles.
+ */
+export type PmM2bNodeName = 'div' | 'spanAnchor' | 'commentStart' | 'commentEnd';
+
+/** M2b: the new mark name. Part B adds it to `PmMarkName` (at the end) with the schema change. */
+export type PmM2bMarkName = 'span';
+
+/** M2b: the JSON form of the `span` mark. Part B adds it to `PmMarkJson` with the schema change. */
+export interface PmSpanMarkJson {
+  type: 'span';
+  attrs: { attributes: MdAttributes };
+}
 
 export type PmMarkJson =
   | { type: 'link'; attrs: { href: string; title: string | null } }
@@ -598,4 +735,27 @@ export interface PmDisplayMathAttrs extends PmMathAttrs {
 export interface PmRawAttrs {
   value: string;
   reason: RawBlockReason | RawInlineReason;
+}
+
+/** M2b: the attributes of the `heading` node. */
+export interface PmHeadingAttrs {
+  level: 1 | 2 | 3 | 4 | 5 | 6;
+  /** The heading attributes, or null. Never an empty attribute block. */
+  attributes: MdAttributes | null;
+}
+
+/** M2b: the attributes of the `div` node, the `spanAnchor` node, the `commentEnd` node and the `span` mark. */
+export interface PmAttributesAttrs {
+  attributes: MdAttributes;
+}
+
+/** M2b: the attributes of the `commentStart` node. */
+export interface PmCommentStartAttrs {
+  /** The full attribute block. `classes` is `['comment-start']`. */
+  attributes: MdAttributes;
+  /**
+   * The comment text as the JSON of ProseMirror inline nodes (the content of a `paragraph`).
+   * It is not document text. M3 shows it outside the document.
+   */
+  content: PmNodeJson[];
 }

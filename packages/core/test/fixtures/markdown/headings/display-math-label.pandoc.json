@@ -1,0 +1,46 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "Model ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "label": "eq:a",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Model ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "y",
+          "label": "eq:b",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:model",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Gene",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Note",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "X",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "up",
+              "marks": [
+                {
+                  "type": "span",
+                  "attributes": {
+                    "id": null,
+                    "classes": [],
+                    "keyValues": [
+                      [
+                        "k",
+                        "1|2"
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "delimiter": null,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": ":::"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "blockquote",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "::: note"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "Text"
+        },
+        {
+          "type": "footnoteReference",
+          "label": "1"
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": ":::"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "footnoteDefinition",
+      "label": "1",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": ":::"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

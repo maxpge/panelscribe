@@ -1423,3 +1423,19 @@ A change to `types.ts` or to a signature in `index.ts` needs agreement of all pa
 | O13 | micromark 4.0.3 is slow for some inputs that Section 12.5 does not list. In the production build, 20,000 characters of `=` and LF take 3.4 s (setext headings), and `*a` takes 1.2 s (emphasis). `*_` and `_*` (2.8 s), `[x](` (260 ms) and deep block quotes (`> `, 120 ms) grow quadratically, also in plain micromark (Section 12.5). M3 parses the text after each change, thus a guard or an upstream change is necessary before M3. | Lead |
 | O14 | Pandoc 3.14 is slow for unclosed `[` in one paragraph: the time doubles for each `[`. 16 brackets take 2.2 s, and 20 brackets take more than 30 s. The export (M7) must stop Pandoc after a time limit and show an error. | M7 |
 | O15 | The tree of three nested bullet lists with an empty item (`- - -`) gives `block-not-writable`, because `- - -` is a thematic break. M3 must prevent this state (O5). | M3 |
+
+### 16.1 Decisions of the lead for M2b
+
+[`M2B-DESIGN.md`](M2B-DESIGN.md) Section 3 gives the decisions with the reasons. The M2b open issues are in M2B-DESIGN.md Section 16 (O16 to O26).
+
+| Issue | Decision |
+|---|---|
+| O4 | The Pandoc emphasis algorithm is not in M2b. The cases stay known differences with the tag `pandoc-changes`. M3 shows a warning for such files (O12). The lead examines O4 again after M9. |
+| O7 | Accepted as is. |
+| O9 | M2b finds the citations in fenced divs, bracketed spans and comment text. The other raw nodes of O9 stay. |
+| O13 | The owner is M3. M3 parses in a Web Worker with a time limit. After the time limit, M3 shows the file as read-only text and a problem. M2b adds no guard. Each new M2b construct must be linear on its own pathological inputs. |
+| Lazy lines | The lazy-line container model (review finding R1-11, rule W17, the fixtures `known-differences/lazy-*`) stays a known difference. M2B-DESIGN.md Section 7.8 adds the lazy cases of fenced divs. |
+| Unclosed fenced div | M2b follows Pandoc: the div ends at the end of its container. M2b removes the row `::: note↵a` of Section 8.2. |
+| Raw nodes | M2b removes no raw reason. For valid M2b syntax, M2b makes the new nodes. Syntax that is not valid stays raw. |
+
+**Correction to Section 7.3.1.** Pandoc reads `## a {#b} ##` as a heading with the text `a {#b}`. The closing run goes away, and the attribute block is text. The M2a parser already gives this result. M2B-DESIGN.md rule H3 gives the rule.

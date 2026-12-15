@@ -1,0 +1,107 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "7"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Use ",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "in vivo",
+              "marks": [
+                {
+                  "type": "italic"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and ",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "not",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " ",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "in_vivo",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", and ",
+              "marks": []
+            },
+            {
+              "k": "math",
+              "display": false,
+              "tex": "k",
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": ".",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Growth",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "7"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

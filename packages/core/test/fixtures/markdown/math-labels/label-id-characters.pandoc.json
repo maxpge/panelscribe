@@ -1,0 +1,29 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "label": "eq:Wachstum.1:a-b_c",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "y",
+          "label": "eq:ß",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

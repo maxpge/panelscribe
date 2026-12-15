@@ -10,12 +10,32 @@
           "marks": []
         },
         {
-          "k": "other",
-          "type": "Underline",
-          "value": [
+          "k": "text",
+          "text": "underlined text",
+          "marks": [
+            {
+              "type": "underline"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": "1",
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": []
+          },
+          "content": [
             {
               "k": "text",
-              "text": "underlined text",
+              "text": "a comment",
               "marks": []
             }
           ],
@@ -23,7 +43,7 @@
         },
         {
           "k": "text",
-          "text": " and a comment.",
+          "text": ".",
           "marks": []
         }
       ]

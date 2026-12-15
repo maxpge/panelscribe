@@ -1,0 +1,23 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Acknowledgements",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": null,
+        "classes": [
+          "unnumbered"
+        ],
+        "keyValues": []
+      }
+    }
+  ]
+}

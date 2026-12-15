@@ -1,0 +1,77 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "heading",
+            "level": 2,
+            "content": [
+              {
+                "k": "text",
+                "text": "Item",
+                "marks": []
+              }
+            ],
+            "attributes": {
+              "id": "sec:item",
+              "classes": [],
+              "keyValues": []
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "heading",
+          "level": 2,
+          "content": [
+            {
+              "k": "text",
+              "text": "Quote",
+              "marks": []
+            }
+          ],
+          "attributes": {
+            "id": "sec:quote",
+            "classes": [],
+            "keyValues": []
+          }
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "heading",
+          "level": 2,
+          "content": [
+            {
+              "k": "text",
+              "text": "Box",
+              "marks": []
+            }
+          ],
+          "attributes": {
+            "id": "sec:box",
+            "classes": [],
+            "keyValues": []
+          }
+        }
+      ]
+    }
+  ]
+}

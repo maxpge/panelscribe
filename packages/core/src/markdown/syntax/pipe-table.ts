@@ -9,6 +9,7 @@ import type { Code, Construct, State } from 'micromark-util-types';
 import type { MdAlign } from '../types.js';
 import { displayWidth } from '../text.js';
 import { charAt, isBlankLine, isLetter, isLetterOrDigit, isWhite } from './chars.js';
+import { divIsOpen, isDivCloseLine } from './div.js';
 import { createMathMemo, scanMath } from './math-grammar.js';
 import {
   addTableCell,
@@ -334,6 +335,8 @@ export function createPipeTable(state: ParseState, pipeOnly: boolean): Construct
       let captionLinesLeft = 0;
       let rowsDone = 0;
       let containerEnd = point.offset;
+      /** Rule D8 (docs/M2B-DESIGN.md): a closing fence line ends a caption if a div is open. */
+      let divOpen = false;
       /** The cells of the current row that have text and a column, with source offsets. */
       let rowCells: { start: number; end: number }[] = [];
 
@@ -346,6 +349,7 @@ export function createPipeTable(state: ParseState, pipeOnly: boolean): Construct
         if (state.disabled.has(point.offset)) return nok(code);
         // The check of the next lines reads the source (see `followingLines`).
         containerEnd = containerEndOf(self.events, point.offset);
+        divOpen = divIsOpen(state, self);
         const text = restOfLineAt(state, point.offset);
         if (isCaptionLine(text) && captionThenTable(containerEnd)) {
           shape.captionFirst = true;
@@ -379,7 +383,7 @@ export function createPipeTable(state: ParseState, pipeOnly: boolean): Construct
             blank = true;
             return true;
           }
-          if (!blank) return !endsCaption(text);
+          if (!blank) return !endsCaption(text) && !(divOpen && isDivCloseLine(text));
           header = text;
           return true;
         });
@@ -412,6 +416,7 @@ export function createPipeTable(state: ParseState, pipeOnly: boolean): Construct
             if (caption) return count;
           } else if (caption) {
             if (endsCaption(text)) return 0;
+            if (divOpen && isDivCloseLine(text)) return count;
           } else {
             if (!isCaptionLine(text)) return 0;
             caption = true;

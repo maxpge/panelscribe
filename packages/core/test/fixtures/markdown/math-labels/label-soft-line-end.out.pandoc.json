@@ -1,0 +1,27 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The model is ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x = 1",
+          "label": "eq:model",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and it fits the data.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

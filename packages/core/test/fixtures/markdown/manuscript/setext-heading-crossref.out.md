@@ -2,6 +2,6 @@
 
 See @sec:results for the growth data.
 
-## Growth{.unnumbered}
+## Growth {.unnumbered}
 
 The tumours grew.

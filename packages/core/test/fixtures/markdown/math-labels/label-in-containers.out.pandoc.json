@@ -1,0 +1,144 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "bulletList",
+      "items": [
+        [
+          {
+            "k": "para",
+            "content": [
+              {
+                "k": "math",
+                "display": true,
+                "tex": "a",
+                "label": "eq:a",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "k": "quote",
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "math",
+              "display": true,
+              "tex": "b",
+              "label": "eq:b",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "c",
+          "label": "eq:c",
+          "marks": [
+            {
+              "type": "italic"
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "d",
+          "label": "eq:d",
+          "marks": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "e",
+          "label": "eq:e",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "x"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Model",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Equation",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "A",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "math",
+              "display": true,
+              "tex": "f",
+              "label": "eq:f",
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "7"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "A.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "8"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "B.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Text",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "7"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "8"
+              ]
+            ]
+          },
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "9"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "C.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "9"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "Text more.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "commentStart",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-start"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ],
+              [
+                "author",
+                "Ada Example"
+              ],
+              [
+                "date",
+                "2026-12-01T10:00:00Z"
+              ]
+            ]
+          },
+          "content": [
+            {
+              "k": "text",
+              "text": "Check this value.",
+              "marks": []
+            }
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "The growth rate was 3.2 per hour",
+          "marks": []
+        },
+        {
+          "k": "commentEnd",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "comment-end"
+            ],
+            "keyValues": [
+              [
+                "comment-id",
+                "0"
+              ]
+            ]
+          },
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " in all cultures.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

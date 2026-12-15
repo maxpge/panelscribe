@@ -6,7 +6,35 @@
       "content": [
         {
           "k": "text",
-          "text": "Text in the span here.",
+          "text": "Text ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<span\nclass=\"x\">"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "in the span",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</span>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " here.",
           "marks": []
         }
       ]

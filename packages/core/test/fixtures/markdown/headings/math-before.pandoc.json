@@ -1,0 +1,44 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": false,
+          "tex": "k",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:growth",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "eq:a",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": [
+        0.5,
+        0.5
+      ],
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Gene",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Change",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "X",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "commentStart",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "comment-start"
+                ],
+                "keyValues": [
+                  [
+                    "comment-id",
+                    "11"
+                  ]
+                ]
+              },
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Check.",
+                  "marks": []
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": "2.1",
+              "marks": []
+            },
+            {
+              "k": "commentEnd",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "comment-end"
+                ],
+                "keyValues": [
+                  [
+                    "comment-id",
+                    "11"
+                  ]
+                ]
+              },
+              "marks": []
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

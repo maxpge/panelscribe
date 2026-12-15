@@ -42,7 +42,18 @@
               "suffix": []
             }
           ],
-          "marks": []
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
         },
         {
           "k": "text",

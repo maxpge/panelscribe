@@ -1,0 +1,116 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "DefinitionList",
+          "value": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "Term",
+                  "marks": []
+                }
+              ],
+              [
+                [
+                  {
+                    "k": "para",
+                    "content": [
+                      {
+                        "k": "text",
+                        "text": "Definition",
+                        "marks": []
+                      }
+                    ]
+                  }
+                ]
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "LineBlock",
+          "value": [
+            [
+              {
+                "k": "text",
+                "text": "line one",
+                "marks": []
+              }
+            ],
+            [
+              {
+                "k": "text",
+                "text": "line two",
+                "marks": []
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "html",
+            "<div>"
+          ]
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "a",
+              "marks": []
+            }
+          ]
+        },
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "html",
+            "</div>"
+          ]
+        }
+      ]
+    }
+  ]
+}

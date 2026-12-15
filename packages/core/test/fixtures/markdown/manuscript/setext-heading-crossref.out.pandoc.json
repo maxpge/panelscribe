@@ -10,7 +10,12 @@
           "text": "Results",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "sec:results",
+        "classes": [],
+        "keyValues": []
+      }
     },
     {
       "k": "para",
@@ -48,7 +53,14 @@
           "text": "Growth",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": null,
+        "classes": [
+          "unnumbered"
+        ],
+        "keyValues": []
+      }
     },
     {
       "k": "para",

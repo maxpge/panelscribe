@@ -1,0 +1,61 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [],
+            "keyValues": [
+              [
+                "k",
+                "a\\b"
+              ],
+              [
+                "j",
+                "say \"hi\""
+              ],
+              [
+                "m",
+                " a"
+              ],
+              [
+                "n",
+                " a"
+              ],
+              [
+                "o",
+                "　a"
+              ],
+              [
+                "p",
+                "&amp;"
+              ],
+              [
+                "q",
+                "&"
+              ],
+              [
+                "r",
+                "a}b"
+              ],
+              [
+                "s",
+                ""
+              ]
+            ]
+          },
+          "children": [
+            {
+              "type": "text",
+              "value": "a"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

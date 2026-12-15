@@ -2,12 +2,29 @@
   "meta": {},
   "blocks": [
     {
-      "k": "para",
-      "content": [
+      "k": "div",
+      "attributes": {
+        "id": "__proto__",
+        "classes": [
+          "constructor"
+        ],
+        "keyValues": [
+          [
+            "prototype",
+            "x"
+          ]
+        ]
+      },
+      "blocks": [
         {
-          "k": "text",
-          "text": "Text.",
-          "marks": []
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
         }
       ]
     }

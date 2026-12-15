@@ -1,0 +1,160 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 1,
+      "content": [
+        {
+          "k": "text",
+          "text": "Loss of X slows tumour growth.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "volume"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Tumour volume over 21 days (n = 8 mice per group; two-way ANOVA). The fit uses ",
+              "marks": []
+            },
+            {
+              "k": "cite",
+              "items": [
+                {
+                  "id": "eq:model",
+                  "mode": "AuthorInText",
+                  "prefix": [],
+                  "suffix": []
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": ".",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "ki67"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Ki-67 staining at day 21, as in ",
+              "marks": []
+            },
+            {
+              "k": "cite",
+              "items": [
+                {
+                  "id": "smith2020",
+                  "mode": "NormalCitation",
+                  "prefix": [],
+                  "suffix": [
+                    {
+                      "k": "text",
+                      "text": ", Fig. 2",
+                      "marks": []
+                    }
+                  ]
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": ". Scale bar, 50 µm.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": "fig:growth.survival",
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "survival"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Survival of the mice ",
+              "marks": []
+            },
+            {
+              "k": "cite",
+              "items": [
+                {
+                  "id": "lee2021",
+                  "mode": "NormalCitation",
+                  "prefix": [
+                    {
+                      "k": "text",
+                      "text": "log-rank test, see",
+                      "marks": []
+                    }
+                  ],
+                  "suffix": []
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": ".",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

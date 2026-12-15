@@ -1,0 +1,80 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Growth was fast.",
+          "marks": []
+        },
+        {
+          "k": "note",
+          "blocks": [
+            {
+              "k": "para",
+              "content": [
+                {
+                  "k": "text",
+                  "text": "Data from ",
+                  "marks": []
+                },
+                {
+                  "k": "commentStart",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "comment-start"
+                    ],
+                    "keyValues": [
+                      [
+                        "comment-id",
+                        "12"
+                      ]
+                    ]
+                  },
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "Which lab?",
+                      "marks": []
+                    }
+                  ],
+                  "marks": []
+                },
+                {
+                  "k": "text",
+                  "text": "one lab",
+                  "marks": []
+                },
+                {
+                  "k": "commentEnd",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "comment-end"
+                    ],
+                    "keyValues": [
+                      [
+                        "comment-id",
+                        "12"
+                      ]
+                    ]
+                  },
+                  "marks": []
+                },
+                {
+                  "k": "text",
+                  "text": ".",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

@@ -376,6 +376,14 @@
       ]
     },
     {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<div>"
+      ]
+    },
+    {
       "k": "para",
       "content": [
         {
@@ -1628,6 +1636,14 @@
       ]
     },
     {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<DIV>"
+      ]
+    },
+    {
       "k": "para",
       "content": [
         {
@@ -1635,6 +1651,14 @@
           "text": "x",
           "marks": []
         }
+      ]
+    },
+    {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "</DIV>"
       ]
     },
     {

@@ -32,6 +32,7 @@ import type {
 import { scanAttributes } from './attributes.js';
 import { isBlankLine, trimChars } from './chars.js';
 import { canStartCitationAt, parseBracketedGroup, scanCiteKey } from './citation-grammar.js';
+import { divCloseLine, recordContinued, recordOpened, recordReplaced } from './div.js';
 import { hasPandocScheme, htmlTagAt, isPandocBlockTag } from './raw.js';
 import { scanMath } from './math-grammar.js';
 import {
@@ -46,6 +47,7 @@ import {
 
 /** The names of the CommonMark constructs that the extension replaces. */
 export const DISABLED_CONSTRUCTS = [
+  'attention',
   'blockQuote',
   'codeFenced',
   'definition',
@@ -131,6 +133,14 @@ function markupNotBlock(context: TokenizeContext, state: ParseState): boolean {
   return !isBlankLine(restOfLineAt(state, end + endText.length));
 }
 
+/**
+ * True if an HTML block that starts with `text` ends before a blank line: the CommonMark types 6
+ * and 7. The types 1 to 5 start with `<script`, `<pre`, `<style`, `<textarea`, `<!` or `<?`.
+ */
+function endsBeforeBlankLine(text: string): boolean {
+  return !/^<(?:[!?]|(?:script|pre|style|textarea)(?:[\t >]|$))/i.test(text);
+}
+
 /** Change `parser.flow` so that the state knows which flow tokenizers are closed. */
 function patchParser(parser: ParseContext, state: ParseState): void {
   if (state.patchedParser === parser) return;
@@ -142,6 +152,11 @@ function patchParser(parser: ParseContext, state: ParseState): void {
     tokenizer.write = (slice) => {
       if (slice[slice.length - 1] === null) state.closedFlows.add(tokenizer);
       return write(slice);
+    };
+    const defineSkip = tokenizer.defineSkip;
+    tokenizer.defineSkip = (point) => {
+      state.lineContent.set(point.line, point.offset);
+      defineSkip(point);
     };
     return tokenizer;
   };
@@ -497,14 +512,20 @@ export function createWrappedConstructs(state: ParseState): {
     name: 'pandocBlockQuote',
     tokenize(effects, ok, nok) {
       const self = this;
-      const start = blockQuote.tokenize.call(self, effects, ok, nok);
+      const point = self.now();
+      const start = blockQuote.tokenize.call(self, effects, opened, nok);
       return function guard(code: Code): State | undefined {
         if (flowHasOpenParagraph(self, state)) return nok(code);
         return start(code);
       };
+      function opened(code: Code): State | undefined {
+        recordOpened(state, point, 'quote');
+        return ok(code);
+      }
     },
     continuation: {
       tokenize(effects, ok, nok) {
+        const line = this.now().line;
         return function contStart(code: Code): State | undefined {
           if (markdownSpace(code)) {
             return factorySpace(effects, contBefore, 'linePrefix', 4)(code);
@@ -512,7 +533,11 @@ export function createWrappedConstructs(state: ParseState): {
           return contBefore(code);
         };
         function contBefore(code: Code): State | undefined {
-          return effects.attempt(quoteItem, ok, nok)(code);
+          return effects.attempt(quoteItem, continued, nok)(code);
+        }
+        function continued(code: Code): State | undefined {
+          recordContinued(state, line);
+          return ok(code);
         }
       },
     },
@@ -616,17 +641,50 @@ export function createWrappedConstructs(state: ParseState): {
 
   // HTML block (rules B1 and B14): it interrupts a paragraph only with a Pandoc block tag. For a
   // comment, `<?`, `<!` and CDATA at a block start, see `markupNotBlock`.
-  const html = guarded(htmlFlow, 'pandocHtmlFlow', (context) => {
-    if (!context.interrupt) return markupNotBlock(context, state);
-    const offset = context.now().offset;
-    const tag = htmlTagAt(restOfLineAt(state, offset));
-    return (
-      !tag ||
-      !isPandocBlockTag(tag) ||
-      !tagCloses(state, offset) ||
-      insideOpenInline(context, state)
-    );
-  });
+  //
+  // Rule D8 (docs/M2B-DESIGN.md): a closing fence line ends an HTML block of the CommonMark types 6
+  // and 7 if a div is open. These blocks end before a blank line: the construct checks for a blank
+  // line first at each line end. The proxy of `effects` adds the check of the closing fence.
+  const closeLine = divCloseLine(state);
+  const html = guarded(
+    htmlFlow,
+    'pandocHtmlFlow',
+    (context) => {
+      if (!context.interrupt) return markupNotBlock(context, state);
+      const offset = context.now().offset;
+      const tag = htmlTagAt(restOfLineAt(state, offset));
+      return (
+        !tag ||
+        !isPandocBlockTag(tag) ||
+        !tagCloses(state, offset) ||
+        insideOpenInline(context, state)
+      );
+    },
+    function (this: TokenizeContext, effects: Effects, ok: State, nok: State): State {
+      const self = this;
+      if (!endsBeforeBlankLine(restOfLineAt(state, self.now().offset))) {
+        return htmlFlow.tokenize.call(self, effects, ok, nok);
+      }
+      let checked = -1;
+      const proxy: Effects = {
+        ...effects,
+        check(construct, returnOk, returnNok) {
+          const offset = self.now().offset;
+          if (checked === offset || !('tokenize' in construct)) {
+            return effects.check(construct, returnOk, returnNok);
+          }
+          // The first check at a line end is the check for a blank line.
+          checked = offset;
+          return effects.check(
+            construct,
+            returnOk,
+            effects.check(closeLine, returnOk, returnNok),
+          );
+        },
+      };
+      return htmlFlow.tokenize.call(self, proxy, ok, nok);
+    },
+  );
 
   // Reference definition (rule B22): a citation group label is not a definition.
   const reference = guarded(definition, 'pandocDefinition', (context) => {
@@ -677,7 +735,8 @@ export function createWrappedConstructs(state: ParseState): {
     name: 'pandocFootnoteDefinition',
     tokenize(effects, ok, nok) {
       const self = this;
-      const line = self.now().line;
+      const point = self.now();
+      const line = point.line;
       const start = original.tokenize.call(self, effects, done, nok);
       return function guard(code: Code): State | undefined {
         if (interruptsParagraph(self, state)) return nok(code);
@@ -688,6 +747,7 @@ export function createWrappedConstructs(state: ParseState): {
       };
       function done(code: Code): State | undefined {
         state.footnoteLines.add(line);
+        recordOpened(state, point, 'footnote');
         return ok(code);
       }
     },
@@ -700,6 +760,7 @@ export function createWrappedConstructs(state: ParseState): {
           effects,
           (code: Code) => {
             state.footnoteLines.add(line);
+            recordContinued(state, line);
             return ok(code);
           },
           nok,
@@ -886,6 +947,7 @@ export function createWrappedConstructs(state: ParseState): {
             initialSize + self.sliceSerialize(effects.exit('listItemPrefix'), true).length;
           recordList(state, point.line, point.offset);
           recordListDepth(state, point.line, state.listDepths.get(containerState));
+          if (isNew) recordOpened(state, point, 'list');
           return ok(code);
         }
       };
@@ -906,6 +968,13 @@ export function createWrappedConstructs(state: ParseState): {
       function continued(code: Code): State | undefined {
         recordList(state, line, null);
         recordListDepth(state, line, state.listDepths.get(containerState));
+        recordContinued(state, line);
+        return ok(code);
+      }
+
+      /** A new item of the same list. Rule D6: the divs of the item before it close. */
+      function replaced(code: Code): State | undefined {
+        recordReplaced(state, line);
         return ok(code);
       }
 
@@ -934,7 +1003,9 @@ export function createWrappedConstructs(state: ParseState): {
       function notInCurrentItem(code: Code): State | undefined {
         containerState._closeFlow = true;
         self.interrupt = undefined;
-        return factorySpace(effects, effects.attempt(listStart, ok, nok), 'linePrefix', 4)(code);
+        return factorySpace(effects, effects.attempt(listStart, replaced, nok), 'linePrefix', 4)(
+          code,
+        );
       }
     }
 

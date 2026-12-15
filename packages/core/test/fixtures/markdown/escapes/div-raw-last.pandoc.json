@@ -1,0 +1,84 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "html",
+            "<div>"
+          ]
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        },
+        {
+          "k": "other",
+          "type": "RawBlock",
+          "value": [
+            "html",
+            "</div>"
+          ]
+        }
+      ]
+    },
+    {
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "other",
+          "type": "DefinitionList",
+          "value": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "Term",
+                  "marks": []
+                }
+              ],
+              [
+                [
+                  {
+                    "k": "para",
+                    "content": [
+                      {
+                        "k": "text",
+                        "text": "Definition.",
+                        "marks": []
+                      }
+                    ]
+                  }
+                ]
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

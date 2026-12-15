@@ -13,22 +13,56 @@
       ]
     },
     {
-      "k": "para",
-      "content": [
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "volume"
+          ]
+        ]
+      },
+      "blocks": [
         {
-          "k": "text",
-          "text": "Tumour volume over 21 days (n = 8 mice per group).",
-          "marks": []
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Tumour volume over 21 days (n = 8 mice per group).",
+              "marks": []
+            }
+          ]
         }
       ]
     },
     {
-      "k": "para",
-      "content": [
+      "k": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "panel"
+        ],
+        "keyValues": [
+          [
+            "ref",
+            "weight"
+          ]
+        ]
+      },
+      "blocks": [
         {
-          "k": "text",
-          "text": "Tumour weight at day 21.",
-          "marks": []
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Tumour weight at day 21.",
+              "marks": []
+            }
+          ]
         }
       ]
     }

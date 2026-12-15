@@ -14,6 +14,8 @@ import {
 import { isWhite } from './chars.js';
 import { parseBracketedGroup, parseTextualGroup, scanCiteKey } from './citation-grammar.js';
 import { createCitations } from './citation.js';
+import { createDivs } from './div.js';
+import { createSpans } from './span.js';
 import { createMath, mathValue } from './math.js';
 import { createPipeTable } from './pipe-table.js';
 import { createRawBlocks } from './raw-block.js';
@@ -83,6 +85,8 @@ export function pandocSyntax(state: ParseState): Extension {
     reference: createReferenceCheck(state, opaque),
   });
   const blocks = createRawBlocks(state);
+  const divs = createDivs(state);
+  const spans = createSpans(state);
   const footnoteText = gfmFootnote().text ?? {};
   const footnoteCall = listOf(footnoteText[91]);
   const noteMarker = createNoteMarkerText(state);
@@ -100,7 +104,7 @@ export function pandocSyntax(state: ParseState): Extension {
       42: listOf(wrapped.flow[42]),
       43: [blocks.gridTable],
       45: [blocks.yaml, blocks.dashTable, ...listOf(wrapped.flow[45])],
-      58: [blocks.fencedDiv],
+      58: [divs.open, divs.close],
       60: listOf(wrapped.flow[60]),
       61: listOf(wrapped.flow[61]),
       92: [blocks.tex],
@@ -118,12 +122,14 @@ export function pandocSyntax(state: ParseState): Extension {
     text: {
       33: [noteMarker.bang],
       36: [math.display, math.inline],
+      42: [spans.attention],
       45: [citations.textual],
       64: [citations.textual],
       91: [...footnoteCall, noteMarker.bracket, citations.group, raw.span],
       92: [raw.tex, raw.escape],
-      93: potentialCall,
+      93: [spans.end, ...potentialCall],
       94: raw.caret,
+      95: [spans.attention],
       123: [raw.attributes],
       126: raw.tilde,
     },
@@ -211,6 +217,56 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
     this.exit(token);
   }
 
+  /** A fence of a fenced div. Step P15 makes the `div` nodes from the fences. */
+  function divFenceOpener(fence: 'open' | 'close') {
+    return function (this: Context, token: Token): undefined {
+      const block = fence === 'open' ? state.divOpeners.get(token.start.offset) : undefined;
+      enterNode(this, { type: 'divFence', fence, block, value: '' }, token);
+      this.buffer();
+    };
+  }
+
+  function divFenceCloser(this: Context, token: Token): undefined {
+    this.resume();
+    top(this).value = this.sliceSerialize(token);
+    this.exit(token);
+  }
+
+  /** The start of a span (rule SP1), or of the raw node `image` (rule SP4). */
+  function spanStart(this: Context, token: Token): undefined {
+    if (token.type === 'pandocSpanImage') {
+      enterNode(this, { type: 'rawInline', value: '', reason: 'image' }, token);
+      this.buffer();
+      return;
+    }
+    enterNode(this, { type: 'span', attributes: null, children: [] }, token);
+  }
+
+  /** The span end closes the node of the span start. */
+  function spanEnd(this: Context, token: Token): undefined {
+    this.resume();
+    const open = this.tokenStack[this.tokenStack.length - 1]?.[0];
+    if (!open) return;
+    if (open.type === 'pandocSpanImage') this.resume();
+    const node = top(this);
+    const start = open.start.offset;
+    if (open.type === 'pandocSpanImage') {
+      node.value = state.source.slice(start, token.end.offset);
+    } else {
+      const attributes = state.spans.get(start)?.attributes;
+      node.attributes = attributes
+        ? {
+            id: attributes.id,
+            classes: [...attributes.classes],
+            keyValues: attributes.keyValues.map(([key, value]) => [key, value]),
+          }
+        : { id: null, classes: [], keyValues: [] };
+    }
+    this.exit(open);
+    const position = node.position as { end: unknown } | undefined;
+    if (position) position.end = { ...token.end };
+  }
+
   function tableCloser(this: Context, token: Token): undefined {
     const node = top(this);
     const info = state.tables.get(token.start.offset);
@@ -247,6 +303,7 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
   }
 
   return {
+    canContainEols: ['span'],
     enter: {
       atxHeading: opener(() => ({ type: 'heading', depth: 0, children: [] })),
       autolink: opener(() => ({ type: 'link', title: null, url: '', children: [] })),
@@ -299,6 +356,13 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
       pandocNonBreakingSpace: opaqueOpener(() => ({ type: 'text', value: ' ' })),
       pandocEscape: opaqueOpener(() => ({ type: 'text', value: '' })),
       pandocRawBlock: rawBlockOpener,
+      pandocDivOpen: divFenceOpener('open'),
+      pandocSpanStart: spanStart,
+      pandocSpanImage: spanStart,
+      pandocSpanEnd: function (this: Context): undefined {
+        this.buffer();
+      },
+      pandocDivClose: divFenceOpener('close'),
       pandocTable: opaqueOpenerTable(),
       pandocTableRow: function (this: Context, token: Token): undefined {
         enterNode(this, { type: 'tableRow', children: [] }, token);
@@ -347,6 +411,9 @@ export function pandocFromMarkdown(state: ParseState, sources: SourceRecord): Md
         node.value = source.slice(1);
       }),
       pandocRawBlock: rawBlockCloser,
+      pandocDivOpen: divFenceCloser,
+      pandocSpanEnd: spanEnd,
+      pandocDivClose: divFenceCloser,
       pandocTable: tableCloser,
       pandocTableRow: closer,
       pandocTableCell: closer,

@@ -21,6 +21,7 @@ import type {
   PmMarkName,
   PmNodeJson,
   SemanticMark,
+  SemanticSpanMark,
 } from '../types.js';
 
 /** The rank of each mark in the schema. The mapper writes the marks of a node in this order. */
@@ -46,14 +47,20 @@ export function copyCitationItem(item: MdCitationItem): MdCitationItem {
   };
 }
 
-function markJson(mark: SemanticMark): PmMarkJson {
+/** The marks of M2a. M2b (part A): a default branch removes the span mark until part B maps it. */
+type PmM2aMark = Exclude<SemanticMark, SemanticSpanMark>;
+
+function markJson(mark: PmM2aMark): PmMarkJson {
   if (mark.type === 'link') return { type: 'link', attrs: { href: mark.url, title: mark.title } };
   return { type: mark.type };
 }
 
 /** Make the JSON marks of a run, in rank order. */
 function marksJson(marks: readonly SemanticMark[]): PmMarkJson[] {
-  return [...marks].sort((a, b) => MARK_RANK[a.type] - MARK_RANK[b.type]).map(markJson);
+  return marks
+    .filter((mark): mark is PmM2aMark => mark.type !== 'span')
+    .sort((a, b) => MARK_RANK[a.type] - MARK_RANK[b.type])
+    .map(markJson);
 }
 
 function sameMarks(a: readonly PmMarkJson[] | undefined, b: readonly PmMarkJson[]): boolean {

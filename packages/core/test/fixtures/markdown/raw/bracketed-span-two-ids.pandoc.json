@@ -1,0 +1,53 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "The ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "growth rate",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": "b",
+                "classes": [],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "the volume",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": "d",
+                "classes": [],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " were measured.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

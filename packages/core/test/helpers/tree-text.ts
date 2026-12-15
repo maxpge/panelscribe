@@ -6,6 +6,9 @@
 // Inlines: `"text"`, `em(...)`, `strong(...)`, `code"value"`, `br`, `link<"url" "title">(...)`,
 // `$"value"`, `$$"value"`, `cite.t(...)` and `cite.b(...)` (items: `"prefix" -@#key "suffix"`),
 // `fnref[label]` and `raw:reason"value"`.
+// M2b: `div{...}(...)`, `span{...}(...)`, `cstart{...}(...)` and `cend{...}`. The attributes are
+// JSON (`{"id":...,"classes":[...],"keyValues":[...]}`). Display math and headings with
+// attributes have the JSON after the kind.
 
 import type { MdBlock, MdInline, MdRoot } from '../../src/markdown/types.js';
 
@@ -61,6 +64,8 @@ function blockText(block: MdBlock): string {
     }
     case 'footnoteDefinition':
       return `fn[${block.label}](${blocksText(block.children)})`;
+    case 'div':
+      return `div${JSON.stringify(block.attributes)}(${blocksText(block.children)})`;
   }
 }
 
@@ -99,5 +104,11 @@ function inlineText(node: MdInline): string {
       return `fnref[${node.label}]`;
     case 'rawInline':
       return `raw:${node.reason}${quote(node.value)}`;
+    case 'span':
+      return `span${JSON.stringify(node.attributes)}(${inlinesText(node.children)})`;
+    case 'commentStart':
+      return `cstart${JSON.stringify(node.attributes)}(${inlinesText(node.children)})`;
+    case 'commentEnd':
+      return `cend${JSON.stringify(node.attributes)}`;
   }
 }

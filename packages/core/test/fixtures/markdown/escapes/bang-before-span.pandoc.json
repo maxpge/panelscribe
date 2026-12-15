@@ -1,0 +1,45 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "text",
+          "text": "Wow!",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "a",
+          "marks": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              }
+            }
+          ]
+        },
+        {
+          "k": "text",
+          "text": " and !",
+          "marks": []
+        },
+        {
+          "k": "spanAnchor",
+          "attributes": {
+            "id": "b",
+            "classes": [],
+            "keyValues": []
+          },
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

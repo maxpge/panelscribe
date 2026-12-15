@@ -42,6 +42,20 @@ export function isWhite(char: string | undefined): boolean {
   return char === ' ' || char === '\t' || char === '\n' || char === '\r';
 }
 
+/**
+ * True for white space of the Haskell function `isSpace`: U+0009 to U+000D, U+0020, U+00A0 and the
+ * other characters of the Unicode category Zs. U+0085, U+200B and U+2028 are not white space
+ * (docs/M2B-DESIGN.md rule AT5).
+ */
+export function isHaskellSpace(char: string | undefined): boolean {
+  if (char === undefined || char === '') return false;
+  const code = char.charCodeAt(0);
+  if (code === 32 || (code >= 9 && code <= 13) || code === 0xa0) return true;
+  return code > 0x377 && SPACE_SEPARATOR.test(char);
+}
+
+const SPACE_SEPARATOR = /^\p{Zs}$/u;
+
 /** The code point at an index of a string, as a string of one or two code units. */
 export function charAt(text: string, index: number): string | undefined {
   if (index < 0 || index >= text.length) return undefined;

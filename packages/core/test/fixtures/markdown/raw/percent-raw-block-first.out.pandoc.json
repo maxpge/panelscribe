@@ -12,6 +12,14 @@
       ]
     },
     {
+      "k": "other",
+      "type": "RawBlock",
+      "value": [
+        "html",
+        "<div>"
+      ]
+    },
+    {
       "k": "para",
       "content": [
         {

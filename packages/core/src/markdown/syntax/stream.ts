@@ -16,6 +16,8 @@ declare module 'micromark-util-types' {
     pandocCitationKey: 'pandocCitationKey';
     pandocData: 'pandocData';
     pandocDisplayMath: 'pandocDisplayMath';
+    pandocDivClose: 'pandocDivClose';
+    pandocDivOpen: 'pandocDivOpen';
     pandocEscape: 'pandocEscape';
     pandocInlineMath: 'pandocInlineMath';
     pandocMathData: 'pandocMathData';
@@ -29,6 +31,11 @@ declare module 'micromark-util-types' {
     pandocTableCell: 'pandocTableCell';
     pandocTableCellText: 'pandocTableCellText';
     pandocTableDelimiterRow: 'pandocTableDelimiterRow';
+    pandocSpanAttributes: 'pandocSpanAttributes';
+    pandocSpanEnd: 'pandocSpanEnd';
+    pandocSpanImage: 'pandocSpanImage';
+    pandocSpanMarker: 'pandocSpanMarker';
+    pandocSpanStart: 'pandocSpanStart';
     pandocTextualCitation: 'pandocTextualCitation';
     pandocWhitespace: 'pandocWhitespace';
   }

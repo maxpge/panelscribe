@@ -3,7 +3,13 @@
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { pandocFromMarkdown, pandocSyntax, type SourceRecord } from './syntax/index.js';
 import { hasPandocScheme, htmlTagAt, isMathEnvironment, isPandocBlockTag } from './syntax/raw.js';
-import { createParseState, type ParseState } from './syntax/state.js';
+import {
+  isMathLabel,
+  scanAttributeBlock,
+  stringView,
+  type AttributeBlock,
+} from './syntax/attributes.js';
+import { containerBlockSource, createParseState, type ParseState } from './syntax/state.js';
 import { fenceLanguage } from './syntax/wrap.js';
 import { normalizeText } from './text.js';
 import type { MdPosition, MdRoot, RawInlineReason } from './types.js';
@@ -147,7 +153,7 @@ function trimStart(node: Node | undefined): void {
   start.offset = (start.offset ?? 0) + count;
 }
 
-const INLINE_CONTAINERS = new Set(['emphasis', 'strong', 'link']);
+const INLINE_CONTAINERS = new Set(['emphasis', 'strong', 'link', 'span', 'commentStart']);
 
 function startOffset(node: Node): number {
   return node.position?.start.offset ?? -1;
@@ -200,6 +206,7 @@ class PostPass {
     while (stack.length > 0) {
       const { node, inNote } = stack.pop() as { node: Node; inNote: boolean };
       const children = node.children ?? [];
+      this.divs(children);
       this.joinMarkupLines(children);
       for (let index = 0; index < children.length; index += 1) {
         const child = children[index] as Node;
@@ -213,6 +220,7 @@ class PostPass {
             stack.push({ node: child, inNote: true });
             break;
           case 'list':
+          case 'div':
             stack.push({ node: child, inNote });
             break;
           default:
@@ -225,6 +233,64 @@ class PostPass {
     }
     this.footnoteCalls();
     cleanUp(root);
+  }
+
+  /**
+   * Step P15 (docs/M2B-DESIGN.md): the fences of the fenced divs in one block list become `div`
+   * nodes. A closing fence takes the innermost opening fence of the list. An opening fence with no
+   * closing fence makes a div to the end of the list (rule D9). A closing fence with no opening
+   * fence becomes a paragraph (K2). Step P18: an attribute block of rule AT10 keeps the M2a raw node.
+   */
+  private divs(children: Node[]): void {
+    if (!children.some((child) => child.type === 'divFence')) return;
+    const result: Node[] = [];
+    const frames: { fence: Node; children: Node[] }[] = [];
+    const target = (): Node[] => frames[frames.length - 1]?.children ?? result;
+    for (const child of children) {
+      if (child.type !== 'divFence') {
+        target().push(child);
+      } else if (child.fence === 'open') {
+        frames.push({ fence: child, children: [] });
+      } else {
+        const frame = frames.pop();
+        if (frame) target().push(this.div(frame.fence, frame.children, child));
+        else target().push(fenceParagraph(child));
+      }
+    }
+    for (let frame = frames.pop(); frame; frame = frames.pop()) {
+      target().push(this.div(frame.fence, frame.children, null));
+    }
+    children.length = 0;
+    for (const child of result) children.push(child);
+  }
+
+  /** Make a `div` node, or for rule AT10 the raw block `fenced-div` (step P18). */
+  private div(open: Node, children: Node[], close: Node | null): Node {
+    const block = open.block as AttributeBlock | undefined;
+    const last = close ?? children[children.length - 1] ?? open;
+    const position: MdPosition | undefined =
+      open.position && last.position
+        ? { start: open.position.start, end: last.position.end }
+        : undefined;
+    if (!block || block.attributes === null || block.idItems > 1) {
+      return {
+        type: 'rawBlock',
+        value: containerBlockSource(this.state, startOffset(open), endOffset(last)),
+        reason: 'fenced-div',
+        ...(position ? { position } : {}),
+      };
+    }
+    const attributes = block.attributes;
+    return {
+      type: 'div',
+      attributes: {
+        id: attributes.id,
+        classes: [...attributes.classes],
+        keyValues: attributes.keyValues.map(([key, value]) => [key, value]),
+      },
+      children,
+      ...(position ? { position } : {}),
+    };
   }
 
   /** The steps for one block: P1, P2, P3 (definitions), P12, code, B2. */
@@ -268,7 +334,7 @@ class PostPass {
         return;
       case 'heading':
         this.inline(node, inNote, []);
-        this.closingHashes(node);
+        if (!this.headingAttributes(node)) this.closingHashes(node);
         this.trailingBreak(node);
         return;
       case 'table':
@@ -487,10 +553,11 @@ class PostPass {
     const collect = container.type === 'paragraph' ? calls : this.calls;
     while (stack.length > 0) {
       const node = stack.pop() as Node;
-      const children = node.children ?? [];
+      const children = moveCommentEndContent(node.children ?? []);
       const result: Node[] = [];
       for (const child of children) {
         this.inlineNode(child);
+        commentStart(child);
         if (child.type === 'rawInline' && child.pending === true) {
           this.attributes(child, result, container);
           continue;
@@ -511,9 +578,125 @@ class PostPass {
         if (INLINE_CONTAINERS.has(child.type)) stack.push(child);
         result.push(child);
       }
-      node.children = result;
+      node.children = this.mathLabels(result, node === container && node.type === 'heading');
     }
     return container.type === 'paragraph' ? reason : null;
+  }
+
+  /**
+   * Step P16, rules MA1 to MA3 (docs/M2B-DESIGN.md): a raw inline `math-attributes` with the text
+   * `{#eq:ID}` becomes the label of the display math before it. Only white space with at most one
+   * line end can be between them, and a space, a tab, a line end or a hard break or nothing comes
+   * after it. After a hard break, the attribute block is text. In a heading, the attribute block
+   * at the end of the line is the heading attributes (rule H4).
+   */
+  private mathLabels(children: Node[], headingLine: boolean): Node[] {
+    if (!children.some((child) => child.type === 'rawInline' && child.reason === 'math-attributes'))
+      return children;
+    const result: Node[] = [];
+    for (let index = 0; index < children.length; index += 1) {
+      const child = children[index] as Node;
+      if (child.type !== 'rawInline' || child.reason !== 'math-attributes') {
+        result.push(child);
+        continue;
+      }
+      if (headingLine && index === children.length - 1) {
+        child.reason = 'heading-attributes';
+        result.push(child);
+        continue;
+      }
+      let before = result.length;
+      let hardBreak = false;
+      let lineEnds = 0;
+      for (; before > 0; before -= 1) {
+        const node = result[before - 1] as Node;
+        if (node.type === 'break') hardBreak = true;
+        else if (node.type === 'text' && /^[ \t\n]*$/.test(node.value ?? ''))
+          lineEnds += (node.value ?? '').split('\n').length - 1;
+        else break;
+      }
+      const math = result[before - 1];
+      if (hardBreak) {
+        replaceNode(child, { type: 'text', value: child.value ?? '' });
+        result.push(child);
+        continue;
+      }
+      const next = children[index + 1];
+      const nextValid =
+        next === undefined ||
+        next.type === 'break' ||
+        (next.type === 'text' && /^[ \t\n]/.test(next.value ?? ''));
+      const value = String(child.value ?? '');
+      if (
+        math?.type !== 'displayMath' ||
+        math.attributes !== undefined ||
+        lineEnds > 1 ||
+        !nextValid ||
+        !isMathLabel(value)
+      ) {
+        result.push(child);
+        continue;
+      }
+      math.attributes = { id: value.slice(2, -1), classes: [], keyValues: [] };
+      if (math.position && child.position) math.position.end = child.position.end;
+      result.length = before;
+    }
+    return result;
+  }
+
+  /**
+   * Step P16, rules H1 to H6: the attribute block at the end of a heading line becomes the heading
+   * attributes. The white space before it goes away. In an ATX heading, a closing run of `#` can
+   * come before it (H3). An attribute block of rule AT10 keeps the raw node (step P18). Gives true
+   * if the heading had an attribute block.
+   */
+  private headingAttributes(node: Node): boolean {
+    const children = node.children ?? [];
+    const last = children[children.length - 1];
+    if (last?.type !== 'rawInline' || last.reason !== 'heading-attributes') return false;
+    const block = scanAttributeBlock(stringView(String(last.value ?? '')), 0);
+    if (!block || block.attributes === null || block.idItems > 1) return false;
+    children.pop();
+    const blockStart = startOffset(last);
+    const source = this.state.source;
+    // The white space and a closing run of "#" before the block are not text.
+    let cut = blockStart;
+    while (source[cut - 1] === ' ' || source[cut - 1] === '\t') cut -= 1;
+    if (this.sources.get(node)?.startsWith('#')) {
+      let run = cut;
+      while (source[run - 1] === '#') run -= 1;
+      let slashes = 0;
+      while (source[run - slashes - 1] === '\\') slashes += 1;
+      if (run < cut && slashes % 2 === 0) {
+        cut = run;
+        while (source[cut - 1] === ' ' || source[cut - 1] === '\t') cut -= 1;
+      }
+    }
+    const text = children[children.length - 1];
+    if (text?.type === 'text' && endOffset(text) === blockStart && startOffset(text) <= cut) {
+      const removed = blockStart - Math.max(cut, startOffset(text));
+      const value = String(text.value ?? '');
+      text.value = value.slice(0, Math.max(0, value.length - removed));
+      if (text.position) {
+        text.position.end = {
+          line: text.position.end.line,
+          column: text.position.end.column - removed,
+          offset: text.position.end.offset - removed,
+        };
+      }
+      if (text.value === '') children.pop();
+    } else if (text?.type === 'text' && endOffset(text) === blockStart) {
+      children.pop();
+    }
+    const attributes = block.attributes;
+    if (attributes.id !== null || attributes.classes.length > 0 || attributes.keyValues.length > 0) {
+      node.attributes = {
+        id: attributes.id,
+        classes: [...attributes.classes],
+        keyValues: attributes.keyValues.map(([key, value]) => [key, value]),
+      };
+    }
+    return true;
   }
 
   /** P1 and P2 for one inline node. */
@@ -569,10 +752,15 @@ class PostPass {
       if (previous.position && node.position) previous.position.end = node.position.end;
       return;
     }
-    let mathBefore = previous;
-    if (mathBefore?.type === 'text' && /^[ \t]+$/.test(mathBefore.value ?? '')) {
-      mathBefore = result[result.length - 2];
-    }
+    // White space with a line end or a hard break can come before a label (step P16).
+    let before = result.length;
+    while (
+      before > 0 &&
+      (result[before - 1]?.type === 'break' ||
+        (result[before - 1]?.type === 'text' && /^[ \t\n]+$/.test(result[before - 1]?.value ?? '')))
+    )
+      before -= 1;
+    const mathBefore = result[before - 1];
     let reason: RawInlineReason = 'attributes';
     if (mathBefore?.type === 'displayMath') reason = 'math-attributes';
     else if (container.type === 'heading') reason = 'heading-attributes';
@@ -711,6 +899,55 @@ class PostPass {
     }
     paragraph.children = [raw, ...children.slice(index)];
   }
+}
+
+/** True if the classes of a span node are exactly `name` (rules CA1 and CA2). */
+function hasOnlyClass(node: Node, name: string): boolean {
+  if (node.type !== 'span') return false;
+  const classes = (node.attributes as { classes?: string[] } | undefined)?.classes;
+  return classes !== undefined && classes.length === 1 && classes[0] === name;
+}
+
+/** Step P17, rule CA1: a span with exactly the class `comment-start` is the start of a comment. */
+function commentStart(node: Node): void {
+  if (hasOnlyClass(node, 'comment-start')) node.type = 'commentStart';
+}
+
+/**
+ * Step P17, rules CA2 and CA3: a span with exactly the class `comment-end` is the end of a comment.
+ * Its content goes directly after it. Gives the new list of children.
+ */
+function moveCommentEndContent(children: Node[]): Node[] {
+  if (!children.some((child) => hasOnlyClass(child, 'comment-end'))) return children;
+  const result: Node[] = [];
+  const stack: { list: Node[]; index: number }[] = [{ list: children, index: 0 }];
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1] as { list: Node[]; index: number };
+    const child = top.list[top.index];
+    if (child === undefined) {
+      stack.pop();
+      continue;
+    }
+    top.index += 1;
+    result.push(child);
+    if (hasOnlyClass(child, 'comment-end')) {
+      const content = child.children ?? [];
+      child.type = 'commentEnd';
+      delete child.children;
+      if (content.length > 0) stack.push({ list: content, index: 0 });
+    }
+  }
+  return result;
+}
+
+/** Step P15: a closing fence with no opening fence is a paragraph with the text of the line. */
+function fenceParagraph(fence: Node): Node {
+  const value = String(fence.value ?? '').replace(/[ \t]+$/, '');
+  return {
+    type: 'paragraph',
+    children: [{ type: 'text', value, ...(fence.position ? { position: fence.position } : {}) }],
+    ...(fence.position ? { position: fence.position } : {}),
+  };
 }
 
 /** The P12 reason of a raw inline, or null. */

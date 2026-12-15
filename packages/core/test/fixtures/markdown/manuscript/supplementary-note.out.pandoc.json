@@ -1,0 +1,143 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": "note:s1",
+        "classes": [
+          "supplementary"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "heading",
+          "level": 2,
+          "content": [
+            {
+              "k": "text",
+              "text": "Supplementary Note 1",
+              "marks": []
+            }
+          ],
+          "attributes": {
+            "id": "sec:note1",
+            "classes": [],
+            "keyValues": []
+          }
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "We used these primers",
+              "marks": []
+            },
+            {
+              "k": "note",
+              "blocks": [
+                {
+                  "k": "para",
+                  "content": [
+                    {
+                      "k": "text",
+                      "text": "From the primer bank.",
+                      "marks": []
+                    }
+                  ]
+                }
+              ],
+              "marks": []
+            },
+            {
+              "k": "text",
+              "text": ":",
+              "marks": []
+            }
+          ]
+        },
+        {
+          "k": "table",
+          "align": [
+            "default",
+            "default",
+            "default"
+          ],
+          "widths": null,
+          "head": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "Gene",
+                  "marks": []
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "Forward",
+                  "marks": []
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "Reverse",
+                  "marks": []
+                }
+              ]
+            ]
+          ],
+          "body": [
+            [
+              [
+                {
+                  "k": "text",
+                  "text": "GAPDH",
+                  "marks": []
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "ACCACAGTCCATGCCATCAC",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "k": "text",
+                  "text": "TCCACCACCCTGTTGCTGTA",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "math",
+              "display": true,
+              "tex": "\\Delta C_t = C_t^{X} - C_t^{GAPDH}",
+              "label": "eq:dct",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

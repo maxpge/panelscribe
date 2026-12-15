@@ -1,0 +1,30 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 2,
+      "children": [
+        {
+          "type": "text",
+          "value": "Set {a}"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "depth": 2,
+      "attributes": {
+        "id": "a",
+        "classes": [],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "text",
+          "value": "Set {#b}"
+        }
+      ]
+    }
+  ]
+}

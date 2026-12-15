@@ -6,8 +6,8 @@
 /* eslint-disable @typescript-eslint/no-this-alias -- micromark gives the tokenize context as `this`. The state functions use it later. */
 import type { Code, Construct, Point, State, TokenizeContext } from 'micromark-util-types';
 import type { RawBlockReason } from '../types.js';
-import { scanAttributes } from './attributes.js';
 import { isBlankLine, isLetterOrDigit } from './chars.js';
+import { divIsOpen, isDivCloseLine } from './div.js';
 import { isMathEnvironment } from './raw.js';
 import {
   containerEndOf,
@@ -58,6 +58,8 @@ export interface LineBlockSpec {
   listMarker?: boolean;
   /** The number of next lines that `lookahead` needs. */
   lookaheadLines?: number;
+  /** Rule D8 (docs/M2B-DESIGN.md): a closing fence line ends the block if a div is open. */
+  divEnd?: boolean;
   /**
    * The least number of lines of the block. A block with fewer lines (for example at a lazy line
    * that the lookahead did not see) gives `nok` in the next parse (rule M6).
@@ -91,6 +93,7 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
       let containerEnd = point.offset;
       /** The index of the first line after the blank lines that the block takes. */
       let blankRunEnd = 0;
+      let divOpen = false;
 
       return start;
 
@@ -107,6 +110,7 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
         )
           return nok(code);
         containerEnd = containerEndOf(self.events, point.offset);
+        divOpen = spec.divEnd === true && divIsOpen(state, self);
         if (spec.lookahead) {
           const lines = followingLines(state, containerEnd, spec.lookaheadLines ?? 1);
           if (!spec.lookahead(lines)) return nok(code);
@@ -144,6 +148,7 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
         const index = lineIndexAt(state, containerEnd) + lines;
         const text = lineWithPrefix(state, containerEnd, index);
         if (text === undefined) return false;
+        if (divOpen && isDivCloseLine(text)) return false;
         if (isBlank(text) && session.afterBlank) {
           if (index < blankRunEnd) {
             pending = 'take';
@@ -155,7 +160,12 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
             next += 1;
             after = lineWithPrefix(state, containerEnd, next);
           }
-          if (after === undefined || isBlank(after) || session.afterBlank(after) !== 'take')
+          if (
+            after === undefined ||
+            isBlank(after) ||
+            (divOpen && isDivCloseLine(after)) ||
+            session.afterBlank(after) !== 'take'
+          )
             return false;
           blankRunEnd = next;
           pending = 'take';
@@ -189,25 +199,8 @@ export function lineBlockConstruct(state: ParseState, spec: LineBlockSpec): Cons
 
 // The constructs.
 
-const DIV_OPEN = /^ {0,3}:{3,}[ \t]*(\S.*)$/;
-const DIV_CLOSE = /^ {0,3}:{3,}[ \t]*$/;
-
 function isYamlClose(line: string): boolean {
   return /^(?:---|\.\.\.)[ \t]*$/.test(line);
-}
-
-/** True if a line opens a fenced div (Pandoc `divFenceStart`). */
-export function isDivOpen(text: string): boolean {
-  const match = DIV_OPEN.exec(text);
-  if (!match?.[1]) return false;
-  let restEnd = match[1].length;
-  while (restEnd > 0 && /[ \t:]/.test(match[1][restEnd - 1] ?? '')) restEnd -= 1;
-  const rest = match[1].slice(0, restEnd);
-  if (rest.startsWith('{')) {
-    const scan = scanAttributes(rest, 0);
-    return scan !== null && scan.end === rest.length;
-  }
-  return /^\S+$/.test(rest);
 }
 
 const DEFINITION_LINE = /^ {0,3}[:~]([ \t]|$)/;
@@ -435,7 +428,6 @@ export function createRawBlocks(state: ParseState): {
   lineBlock: Construct;
   definitionList: Construct;
   listMarker: Construct;
-  fencedDiv: Construct;
   yaml: Construct;
   title: Construct;
   tex: Construct;
@@ -453,6 +445,7 @@ export function createRawBlocks(state: ParseState): {
 
   const lineBlock = lineBlockConstruct(state, {
     name: 'pandocLineBlock',
+    divEnd: true,
     reason: 'line-block',
     begin(text) {
       if (!/^\|(?:[ \t]|$)/.test(text)) return null;
@@ -464,6 +457,7 @@ export function createRawBlocks(state: ParseState): {
 
   const definitionList = lineBlockConstruct(state, {
     name: 'pandocDefinitionList',
+    divEnd: true,
     minLines: 2,
     reason: 'definition-list',
     lookaheadLines: 2,
@@ -484,6 +478,7 @@ export function createRawBlocks(state: ParseState): {
 
   const listMarker = lineBlockConstruct(state, {
     name: 'pandocListMarker',
+    divEnd: true,
     reason: 'list-marker',
     listMarker: true,
     begin(text, context) {
@@ -496,29 +491,6 @@ export function createRawBlocks(state: ParseState): {
         manyBlanks: true,
         afterBlank: (line) =>
           indentWidth(line) >= indent || pandocMarkerLength(line) > 0 ? 'take' : 'stop',
-      };
-    },
-  });
-
-  const fencedDiv = lineBlockConstruct(state, {
-    name: 'pandocFencedDiv',
-    reason: 'fenced-div',
-    begin(text, _context, point) {
-      if (!isDivOpen(text)) return null;
-      if (!hasLaterLine(state, 'div-close', point.offset, (line) => DIV_CLOSE.test(line))) {
-        return null;
-      }
-      let depth = 1;
-      return {
-        needsClose: true,
-        next(line) {
-          if (DIV_CLOSE.test(line)) {
-            depth -= 1;
-            return depth === 0 ? 'last' : 'take';
-          }
-          if (isDivOpen(line)) depth += 1;
-          return 'take';
-        },
       };
     },
   });
@@ -587,6 +559,7 @@ export function createRawBlocks(state: ParseState): {
 
   const gridTable = lineBlockConstruct(state, {
     name: 'pandocGridTable',
+    divEnd: true,
     reason: 'pandoc-table',
     begin(text) {
       if (!GRID_TOP.test(text)) return null;
@@ -611,6 +584,7 @@ export function createRawBlocks(state: ParseState): {
 
   const dashTable = lineBlockConstruct(state, {
     name: 'pandocDashTable',
+    divEnd: true,
     minLines: 3,
     reason: 'pandoc-table',
     lookaheadLines: 1,
@@ -635,6 +609,7 @@ export function createRawBlocks(state: ParseState): {
 
   const simpleTable = lineBlockConstruct(state, {
     name: 'pandocSimpleTable',
+    divEnd: true,
     minLines: 3,
     reason: 'pandoc-table',
     lookaheadLines: 2,
@@ -654,7 +629,6 @@ export function createRawBlocks(state: ParseState): {
     lineBlock,
     definitionList,
     listMarker,
-    fencedDiv,
     yaml,
     title,
     tex,

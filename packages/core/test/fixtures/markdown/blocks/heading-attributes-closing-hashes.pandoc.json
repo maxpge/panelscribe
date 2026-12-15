@@ -32,7 +32,12 @@
           "text": "Weight",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "sec:w",
+        "classes": [],
+        "keyValues": []
+      }
     }
   ]
 }

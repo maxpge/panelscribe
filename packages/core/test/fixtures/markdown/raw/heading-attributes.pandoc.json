@@ -10,7 +10,12 @@
           "text": "Imaging",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "sec:imaging",
+        "classes": [],
+        "keyValues": []
+      }
     },
     {
       "k": "heading",
@@ -21,7 +26,14 @@
           "text": "Growth model",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "sec:model",
+        "classes": [
+          "unnumbered"
+        ],
+        "keyValues": []
+      }
     }
   ]
 }

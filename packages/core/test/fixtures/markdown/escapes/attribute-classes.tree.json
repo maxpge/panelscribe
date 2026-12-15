@@ -1,0 +1,68 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "a",
+              "1x",
+              "b"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "text",
+              "value": "a"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "unnumbered"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "text",
+              "value": "b"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "-x"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "text",
+              "value": "d"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

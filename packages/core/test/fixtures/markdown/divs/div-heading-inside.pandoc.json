@@ -1,0 +1,43 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "div",
+      "attributes": {
+        "id": "note:s1",
+        "classes": [
+          "note"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
+        {
+          "k": "heading",
+          "level": 2,
+          "content": [
+            {
+              "k": "text",
+              "text": "Supplementary Note 1",
+              "marks": []
+            }
+          ],
+          "attributes": {
+            "id": "sec:s1",
+            "classes": [],
+            "keyValues": []
+          }
+        },
+        {
+          "k": "para",
+          "content": [
+            {
+              "k": "text",
+              "text": "Text.",
+              "marks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

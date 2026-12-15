@@ -1,0 +1,71 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "table",
+      "align": [
+        "default",
+        "default"
+      ],
+      "widths": null,
+      "head": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "Gene",
+              "marks": []
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "Effect",
+              "marks": []
+            }
+          ]
+        ]
+      ],
+      "body": [
+        [
+          [
+            {
+              "k": "text",
+              "text": "X",
+              "marks": [
+                {
+                  "type": "span",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "gene"
+                    ],
+                    "keyValues": []
+                  }
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "k": "text",
+              "text": "up",
+              "marks": [
+                {
+                  "type": "span",
+                  "attributes": {
+                    "id": "eff:x",
+                    "classes": [
+                      "up"
+                    ],
+                    "keyValues": []
+                  }
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

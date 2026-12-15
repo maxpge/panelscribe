@@ -4,7 +4,16 @@
     {
       "k": "bulletList",
       "items": [
-        []
+        [
+          {
+            "k": "other",
+            "type": "RawBlock",
+            "value": [
+              "html",
+              "<div>"
+            ]
+          }
+        ]
       ]
     },
     {

@@ -1,0 +1,16 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Data {#sec:data}",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}

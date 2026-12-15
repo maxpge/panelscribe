@@ -1,0 +1,136 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "c"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "a"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "c"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "title": null,
+              "children": [
+                {
+                  "type": "text",
+                  "value": "b"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "span",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "c"
+                ],
+                "keyValues": []
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "c"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " d"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "c"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "e"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " f"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "value": " "
+        },
+        {
+          "type": "span",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "c"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "inlineCode",
+              "value": "g"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

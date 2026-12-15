@@ -1,0 +1,177 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "div",
+      "attributes": {
+        "id": "box:a",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "outer"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "div",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "middle"
+                ],
+                "keyValues": []
+              },
+              "children": [
+                {
+                  "type": "div",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "inner"
+                    ],
+                    "keyValues": []
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Text."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Other."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "div",
+      "attributes": {
+        "id": null,
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "start": null,
+          "delimiter": null,
+          "spread": false,
+          "children": [
+            {
+              "type": "listItem",
+              "children": [
+                {
+                  "type": "div",
+                  "attributes": {
+                    "id": null,
+                    "classes": [
+                      "note"
+                    ],
+                    "keyValues": []
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Item."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "div",
+              "attributes": {
+                "id": null,
+                "classes": [
+                  "note"
+                ],
+                "keyValues": []
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Quote."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "div",
+          "attributes": {
+            "id": null,
+            "classes": [
+              "note"
+            ],
+            "keyValues": []
+          },
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Text."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

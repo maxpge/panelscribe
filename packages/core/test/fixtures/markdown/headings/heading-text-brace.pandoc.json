@@ -1,0 +1,32 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Set {a}",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Set {#b}",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "a",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

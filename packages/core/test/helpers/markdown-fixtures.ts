@@ -20,7 +20,10 @@ import type { OracleDocument } from './markdown-oracle.js';
 export const FIXTURE_DIR = fileURLToPath(new URL('../fixtures/markdown/', import.meta.url));
 export const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** The groups and their minimum counts (docs/M2-DESIGN.md Section 12.1). */
+/**
+ * The groups and their minimum counts (docs/M2-DESIGN.md Section 12.1 and docs/M2B-DESIGN.md
+ * Section 12.1). M2b adds 6 known differences, 7 manuscript fixtures and 6 groups.
+ */
 export const GROUP_MINIMUMS = {
   blocks: 18,
   lists: 18,
@@ -32,9 +35,15 @@ export const GROUP_MINIMUMS = {
   raw: 30,
   escapes: 20,
   files: 6,
-  'known-differences': 15,
+  'known-differences': 21,
   security: 2,
-  manuscript: 24,
+  manuscript: 31,
+  divs: 34,
+  spans: 22,
+  attributes: 24,
+  headings: 14,
+  'math-labels': 10,
+  comments: 12,
 } as const;
 
 export type FixtureGroup = keyof typeof GROUP_MINIMUMS;
@@ -57,6 +66,12 @@ export interface FixtureEntry {
   rules: string[];
   tags: FixtureTag[];
   raw: string[];
+  /**
+   * The labels of the input (`listLabels`, docs/M2B-DESIGN.md Section 9.1), if the fixture checks
+   * them. Each item is the source, the label and the prefix ("-" for null), separated by one space.
+   * Then " footnote" or " unused" if the label is in a footnote or in a footnote with no reference.
+   */
+  labels?: string[];
   description: string;
 }
 

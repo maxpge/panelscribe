@@ -6,7 +6,35 @@
       "content": [
         {
           "k": "text",
-          "text": "Text red and a",
+          "text": "Text ",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "<span style=\"color:red\">"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": "red",
+          "marks": []
+        },
+        {
+          "k": "other",
+          "type": "RawInline",
+          "value": [
+            "html",
+            "</span>"
+          ],
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and a",
           "marks": []
         },
         {

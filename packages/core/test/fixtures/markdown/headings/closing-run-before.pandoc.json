@@ -1,0 +1,37 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Data",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:data",
+        "classes": [],
+        "keyValues": []
+      }
+    },
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Code",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:code",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

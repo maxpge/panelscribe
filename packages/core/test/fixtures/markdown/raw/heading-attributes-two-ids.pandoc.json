@@ -1,0 +1,21 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "heading",
+      "level": 2,
+      "content": [
+        {
+          "k": "text",
+          "text": "Methods",
+          "marks": []
+        }
+      ],
+      "attributes": {
+        "id": "sec:m",
+        "classes": [],
+        "keyValues": []
+      }
+    }
+  ]
+}

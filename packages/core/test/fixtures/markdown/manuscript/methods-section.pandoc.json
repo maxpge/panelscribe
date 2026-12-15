@@ -10,7 +10,12 @@
           "text": "Imaging",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "sec:imaging",
+        "classes": [],
+        "keyValues": []
+      }
     },
     {
       "k": "para",
@@ -31,7 +36,12 @@
           "text": "Growth model",
           "marks": []
         }
-      ]
+      ],
+      "attributes": {
+        "id": "sec:model",
+        "classes": [],
+        "keyValues": []
+      }
     },
     {
       "k": "para",
@@ -50,31 +60,39 @@
           "k": "math",
           "display": true,
           "tex": "V(t) = V_0 e^{kt}",
-          "marks": []
-        },
-        {
-          "k": "text",
-          "text": " {#eq:model}",
+          "label": "eq:model",
           "marks": []
         }
       ]
     },
     {
-      "k": "para",
-      "content": [
+      "k": "div",
+      "attributes": {
+        "id": "box:terms",
+        "classes": [
+          "box"
+        ],
+        "keyValues": []
+      },
+      "blocks": [
         {
-          "k": "text",
-          "text": "Terms.",
-          "marks": [
+          "k": "para",
+          "content": [
             {
-              "type": "bold"
+              "k": "text",
+              "text": "Terms.",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Tumour volume is the volume of the tumour in cubic millimetres.",
+              "marks": []
             }
           ]
-        },
-        {
-          "k": "text",
-          "text": " Tumour volume is the volume of the tumour in cubic millimetres.",
-          "marks": []
         }
       ]
     }

@@ -1,0 +1,34 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "k": "para",
+      "content": [
+        {
+          "k": "math",
+          "display": true,
+          "tex": "x",
+          "label": "eq:a",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " and ",
+          "marks": []
+        },
+        {
+          "k": "math",
+          "display": true,
+          "tex": "y",
+          "label": "eq:b",
+          "marks": []
+        },
+        {
+          "k": "text",
+          "text": " give the result.",
+          "marks": []
+        }
+      ]
+    }
+  ]
+}
