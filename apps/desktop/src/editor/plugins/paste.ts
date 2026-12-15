@@ -13,7 +13,13 @@ import * as pmView from '@tiptap/pm/view';
 import type { EditorView } from '@tiptap/pm/view';
 import { checkNode, nodeFromJson } from '@panelscribe/core';
 import { keepCopy, keptSlice, keptSliceForText } from '../schema/clip';
-import { coreAttrsValid, styleBold, styleItalic, styleValue } from '../schema/extensions';
+import {
+  coreAttrsValid,
+  STYLE_COPY_ATTRIBUTE,
+  styleBold,
+  styleItalic,
+  styleValue,
+} from '../schema/extensions';
 import { notice } from './notices';
 
 /** The maximum size of pasted HTML, in characters. A larger paste gives plain text (Section 6.4). */
@@ -84,7 +90,7 @@ const ORDERED_MARKER = /^\(?([0-9]{1,9}|[a-z]{1,4})[.)]$/i;
  */
 function makeWordLists(doc: Document): void {
   const done = new Set<Element>();
-  for (const first of Array.from(doc.body.querySelectorAll('p[style]'))) {
+  for (const first of Array.from(doc.body.querySelectorAll(`p[${STYLE_COPY_ATTRIBUTE}]`))) {
     if (done.has(first) || wordListStyle(first) === null) continue;
     const run: Element[] = [];
     for (let item: Element | null = first; item !== null; item = nextElement(item)) {
@@ -97,7 +103,7 @@ function makeWordLists(doc: Document): void {
       done.add(paragraph);
       const level = Number(/level(\d+)/.exec(wordListStyle(paragraph) ?? '')?.[1] ?? '1');
       let marker = '';
-      for (const span of Array.from(paragraph.querySelectorAll('[style]'))) {
+      for (const span of Array.from(paragraph.querySelectorAll(`[${STYLE_COPY_ATTRIBUTE}]`))) {
         if (span instanceof HTMLElement && styleValue(span, 'mso-list') === 'ignore') {
           marker ||= (span.textContent ?? '').replace(/\s+/g, ' ').trim().split(' ')[0] ?? '';
           span.remove();
@@ -137,6 +143,17 @@ export function pasteDropsContent(html: string): boolean {
 }
 
 /**
+ * Put the name STYLE_COPY_ATTRIBUTE in place of each `style` attribute name in the tags of the HTML
+ * text. Thus no parse sees a style attribute, and the CSP gives no error. A tag with a quoted `>` in
+ * an attribute value keeps its style attribute. Then the CSP gives an error, but it applies no style.
+ */
+export function hideStyleAttributes(html: string): string {
+  return html.replace(/<[a-zA-Z][^<>]*>/g, (tag) =>
+    tag.replace(/(\s)style(\s*=)/gi, `$1${STYLE_COPY_ATTRIBUTE}$2`),
+  );
+}
+
+/**
  * O12 (Section 6.4): change the style attributes of pasted HTML to tags before the parse. Under the
  * production CSP, Chromium does not apply the style attributes of a parsed document, and each style
  * attribute gives a CSP error. A DOMParser document gives no CSP error. The function reads each
@@ -146,13 +163,13 @@ export function pasteDropsContent(html: string): boolean {
  */
 export function cleanPastedHtml(html: string): string {
   if (!/style|<link|<script|<object|<embed|<iframe/i.test(html)) return html;
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = new DOMParser().parseFromString(hideStyleAttributes(html), 'text/html');
   for (const element of Array.from(doc.querySelectorAll(DROPPED_ELEMENTS))) element.remove();
   makeWordLists(doc);
-  for (const element of Array.from(doc.body.querySelectorAll('[style]'))) {
+  for (const element of Array.from(doc.body.querySelectorAll(`[${STYLE_COPY_ATTRIBUTE}]`))) {
     const bold = element instanceof HTMLElement ? styleBold(element) : null;
     const italic = element instanceof HTMLElement ? styleItalic(element) : null;
-    element.removeAttribute('style');
+    element.removeAttribute(STYLE_COPY_ATTRIBUTE);
     const tag = element.tagName.toLowerCase();
     let target = element;
     if ((tag === 'b' || tag === 'strong') && bold === false) target = renameElement(target, 'span');

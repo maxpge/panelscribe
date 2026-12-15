@@ -483,12 +483,20 @@ const Link = Mark.create({
 });
 
 /**
+ * The attribute that keeps the text of a style attribute of pasted HTML. cleanPastedHtml puts this
+ * name in place of `style` before the HTML parse. In some Chromium builds, a style attribute in a
+ * DOMParser document also gives a CSP error.
+ */
+export const STYLE_COPY_ATTRIBUTE = 'data-ps-style';
+
+/**
  * The value of a property in the style attribute of an element, in lower case, or null. The
  * function reads the attribute text: under the production CSP ("style-src 'self'"), Chromium does not
  * apply the style attributes of pasted HTML, thus `element.style` is empty (Section 6.4, O12).
  */
 export function styleValue(element: HTMLElement, property: string): string | null {
-  const text = element.getAttribute('style');
+  // cleanPastedHtml keeps the style text in STYLE_COPY_ATTRIBUTE (see there).
+  const text = element.getAttribute('style') ?? element.getAttribute(STYLE_COPY_ATTRIBUTE);
   if (text === null) return null;
   let value: string | null = null;
   for (const declaration of text.split(';')) {

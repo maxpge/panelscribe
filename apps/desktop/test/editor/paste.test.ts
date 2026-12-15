@@ -8,6 +8,7 @@ import { forgetCopy } from '../../src/editor/schema/clip';
 import {
   checkPastedSlice,
   cleanPastedHtml,
+  hideStyleAttributes,
   PASTE_HTML_LIMIT,
   pasteSlice,
   sliceText,
@@ -512,5 +513,24 @@ describe('Word lists and content that the editor does not keep (O12)', () => {
     paste(current, 'x', '<p><b>Bold</b> text</p><ul><li>One</li></ul>');
     stop();
     expect(notices).toEqual([]);
+  });
+});
+
+describe('hideStyleAttributes (no CSP error at the parse of pasted HTML)', () => {
+  it('renames the style attributes in the tags and keeps the text', () => {
+    expect(
+      hideStyleAttributes('<p style="font-weight:700" data-x="1">style=1 <b STYLE = "a">b</b></p>'),
+    ).toBe(
+      '<p data-ps-style="font-weight:700" data-x="1">style=1 <b data-ps-style = "a">b</b></p>',
+    );
+  });
+
+  it('gives HTML with no style attribute from cleanPastedHtml', () => {
+    const html = cleanPastedHtml(
+      '<b style="font-weight:normal"><span style="font-weight:700">Bold</span> <span style="font-style:italic">it</span></b>',
+    );
+    expect(html).not.toMatch(/style/i);
+    expect(html).toContain('<strong>Bold</strong>');
+    expect(html).toContain('<em>it</em>');
   });
 });
