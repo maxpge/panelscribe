@@ -4,6 +4,7 @@
 // - All fixtures with the tag "pandoc-changes" give one or more places.
 // - All canonical fixtures give no place.
 // - The other fixtures give a maximum of 10 places with no Pandoc change. The test lists them.
+// The speed test is in markdown-performance-export-changes.test.ts.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,13 +16,9 @@ import {
   type ExportChangeRule,
 } from '../src/index.js';
 import { loadFixtures } from './helpers/markdown-fixtures.js';
-import { makeDocument } from './helpers/markdown-document.js';
-import { minimumTimeOf } from './helpers/markdown-performance.js';
 
 /** The maximum number of places in fixtures whose Pandoc reading does not change (Section 16.1). */
 const FALSE_PLACE_LIMIT = 10;
-/** The time limit for the document of M2-DESIGN.md Section 12.5. */
-const DOCUMENT_LIMIT_MS = 200;
 
 /** The canonical text of a file: the text that the editor writes at the first save. */
 function canonicalOf(text: string): string {
@@ -142,17 +139,6 @@ describe('the rules of findExportChanges', () => {
       messageKey: 'validate.export_change_emphasis',
       params: { line: 3, column: 4, excerpt: '**Terms.**Tumour' },
     });
-  });
-
-  it(`checks the document of M2-DESIGN.md Section 12.5 in less than ${DOCUMENT_LIMIT_MS} ms`, () => {
-    const text = makeDocument();
-    const changed = `${text} `;
-    let places = 0;
-    const time = minimumTimeOf(() => {
-      places = findExportChanges(text, changed).length;
-    }, 3);
-    expect(places).toBe(0);
-    expect(time).toBeLessThan(DOCUMENT_LIMIT_MS);
   });
 });
 
